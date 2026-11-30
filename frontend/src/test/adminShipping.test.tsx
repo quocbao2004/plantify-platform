@@ -99,8 +99,8 @@ describe("AdminShippingPage component", () => {
     const trackingCode = await screen.findByText("SHIP-TEST-001");
     expect(trackingCode).toBeDefined();
 
-    // Verify Order code
-    expect(screen.getByText("PL-ORD-12345")).toBeDefined();
+    // Verify Order code (shortened display with full code in title)
+    expect(screen.getByTitle("PL-ORD-12345")).toBeDefined();
 
     // Verify Shipper name
     expect(screen.getAllByText("Trần Văn Shipper").length).toBeGreaterThan(0);

@@ -16,7 +16,7 @@ import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
-import { formatCurrencyVND } from "@/utils/formatCurrency";
+import { formatCurrencyVND, formatShortOrderCode } from "@/utils";
 import {
   useAdminShipments,
   useAdminShippers,
@@ -170,8 +170,11 @@ export const AdminShippingPage: React.FC = () => {
         header: LABELS.admin.SHIPPING_COL_ORDER,
         render: (row) => (
           <div className="space-y-0.5">
-            <span className="font-mono text-xs font-semibold text-surface-800 block">
-              {row.order_code}
+            <span
+              className="font-mono text-xs font-semibold text-surface-800 block whitespace-nowrap"
+              title={row.order_code}
+            >
+              {row.order_code ? `#${formatShortOrderCode(row.order_code)}` : LABELS.admin.STATUS_UNAVAILABLE}
             </span>
             {row.items_count !== undefined && (
               <span className="text-[11px] text-surface-400">
