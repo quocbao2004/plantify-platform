@@ -53,6 +53,13 @@ export interface AdminOrderDetailItem {
   updated_at?: string;
 }
 
+export interface AdminOrderPayment {
+  method: string;
+  status: string;
+  can_resume?: boolean;
+  expired?: boolean;
+}
+
 export interface AdminOrder {
   id: string;
   order_code: string;
@@ -61,6 +68,8 @@ export interface AdminOrder {
   user_name?: string;
   user_phone?: string;
   total_amount: number | string;
+  shipping_fee?: number | string;
+  payment?: AdminOrderPayment | null;
   status: AdminOrderStatus;
   status_display?: string;
   shipping_address: string;
@@ -78,6 +87,8 @@ export interface AdminOrder {
 export interface AdminOrderQueryParams {
   search?: string;
   status?: string;
+  date_from?: string;
+  date_to?: string;
   ordering?: string;
   page?: number;
   page_size?: number;
@@ -251,6 +262,8 @@ export interface AdminReturnRequest {
 export interface AdminReturnQueryParams {
   search?: string;
   status?: string;
+  date_from?: string;
+  date_to?: string;
   request_type?: string;
   reason?: string;
   ordering?: string;
@@ -298,6 +311,8 @@ export interface AdminPlantAssetQueryParams {
   plant_id?: string;
   detail_id?: string;
   status?: string;
+  date_from?: string;
+  date_to?: string;
   health?: string;
   page?: number;
   page_size?: number;
@@ -386,6 +401,8 @@ export interface AdminShipment {
 export interface AdminShipmentQueryParams {
   search?: string;
   status?: string;
+  date_from?: string;
+  date_to?: string;
   shipper?: string;
   ordering?: string;
   page?: number;

@@ -14,6 +14,8 @@ vi.mock("@/services/notifications", () => ({
 vi.mock("lucide-react", () => ({
   ShoppingBag: () => null,
   Clock: () => null,
+  ArrowRight: () => null,
+  Check: () => null,
   PackageCheck: () => null,
   Truck: () => null,
   CheckCircle2: () => null,
@@ -23,6 +25,11 @@ vi.mock("lucide-react", () => ({
   RefreshCw: () => null,
   Search: () => null,
   Filter: () => null,
+  Download: () => null,
+  Sprout: () => null,
+  ChevronLeft: () => null,
+  ChevronRight: () => null,
+  ChevronDown: () => null,
   Package: () => null,
   Calendar: () => null,
   User: () => null,
@@ -118,6 +125,11 @@ describe("AdminOrdersPage component", () => {
     // Expect refresh button from LABELS
     expect(
       screen.getByRole("button", { name: new RegExp(LABELS.admin.ORDERS_ACTION_REFRESH) })
+    ).toBeDefined();
+
+    // Expect shipper column header from LABELS
+    expect(
+      await screen.findByText(LABELS.admin.ORDERS_COL_SHIPPER)
     ).toBeDefined();
   });
 });

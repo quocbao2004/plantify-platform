@@ -46,7 +46,7 @@ export const BadgeCommon: React.FC<BadgeCommonProps> = ({
   return (
     <span
       className={cn(
-        "inline-flex items-center font-medium rounded-full border select-none transition-colors",
+        "inline-flex items-center font-medium rounded-full border select-none transition-colors whitespace-nowrap",
         variants[variant],
         sizes[size],
         className

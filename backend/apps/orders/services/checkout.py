@@ -11,6 +11,14 @@ from apps.payments.providers.vnpay import vnpay_amount, vnpay_enabled
 from config.exceptions import BusinessRuleError, ConflictError
 
 
+ORDER_CODE_PREFIX = "PL"
+ORDER_CODE_HEX_LENGTH = 8
+
+
+def _generate_order_code() -> str:
+    return f"{ORDER_CODE_PREFIX}-{uuid4().hex[:ORDER_CODE_HEX_LENGTH].upper()}"
+
+
 def load_variants(items, *, lock=False):
     variants = PlantsDetail.objects.filter(pk__in=[item["plant_detail"] for item in items])
     variants = variants.select_related("plant__category").order_by("pk")
@@ -102,7 +110,7 @@ def place_order(user, *, items, checkout_key, shipping_fee_confirmed, payment_me
         raise BusinessRuleError("Tổng tiền không nằm trong giới hạn thanh toán VNPay.")
 
     order = PurchaseOrder.objects.create(
-        user=user, checkout_key=checkout_key, order_code=f"PL-{uuid4().hex.upper()}",
+        user=user, checkout_key=checkout_key, order_code=_generate_order_code(),
         total_amount=total, shipping_fee=fee, **delivery,
     )
     for detail in details:
