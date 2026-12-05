@@ -3,12 +3,17 @@ import { Outlet, useLocation } from "react-router-dom";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
 import { ErrorBoundary } from "@/components/common";
+import { env } from "@/config/env";
+import { ChatWidget } from "@/features/chat/ChatWidget";
+import { useAuthStore } from "@/stores/authStore";
 
 export const MainLayout: React.FC = () => {
   const { pathname } = useLocation();
   const isHome = pathname === "/";
   const isAuth = pathname === "/login" || pathname === "/register";
   const isAdmin = pathname.startsWith("/admin");
+  const userId = useAuthStore((state) => state.user?.id);
+  const showChat = env.VITE_CHAT_ENABLED && (isHome || pathname === "/catalog" || pathname.startsWith("/catalog/"));
 
   // Auth pages: no header/footer
   if (isAuth) {
@@ -48,6 +53,7 @@ export const MainLayout: React.FC = () => {
         </ErrorBoundary>
       </main>
       <Footer />
+      {showChat && <ChatWidget key={userId ?? "guest"} />}
     </div>
   );
 };

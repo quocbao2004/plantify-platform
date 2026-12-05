@@ -15,6 +15,7 @@ from drf_spectacular.views import (
 api_v1_patterns = [
     path("accounts/", include("apps.accounts.urls", namespace="accounts")),
     path("catalog/", include("apps.catalog.urls", namespace="catalog")),
+    path("chat/", include("apps.chat.urls", namespace="chat")),
     path("orders/", include("apps.orders.urls", namespace="orders")),
     path("rentals/", include("apps.rentals.urls", namespace="rentals")),
     path("payments/", include("apps.payments.urls", namespace="payments")),

@@ -10,6 +10,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from apps.catalog.models import Category, Plants, PlantsDetail
 from apps.catalog.permissions import IsStaffOrReadOnly
+from apps.catalog.querysets import public_plants
 from apps.catalog.serializers import (
     CategorySerializer,
     PlantsSerializer,
@@ -66,7 +67,7 @@ class PlantsListCreateView(generics.ListCreateAPIView):
         is_active_param = params.get("is_active", "").strip().lower()
         queryset = plant_queryset()
         if not self.request.user.is_staff or is_active_param in ("true", "1"):
-            queryset = queryset.filter(is_active=True, category__is_active=True)
+            queryset = public_plants(queryset)
         elif is_active_param in ("false", "0"):
             queryset = queryset.filter(is_active=False)
 
@@ -114,7 +115,7 @@ class PlantsDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         queryset = super().get_queryset()
         if not self.request.user.is_staff:
-            queryset = queryset.filter(is_active=True, category__is_active=True)
+            queryset = public_plants(queryset)
         return queryset
 
     def get_object(self):
@@ -131,7 +132,7 @@ class PlantsDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class PlantsBySlugView(generics.RetrieveAPIView):
-    queryset = plant_queryset().filter(is_active=True, category__is_active=True)
+    queryset = public_plants(plant_queryset())
     serializer_class = PlantsSerializer
     permission_classes = [permissions.AllowAny]
     lookup_field = "slug"
