@@ -24,7 +24,7 @@ const quote: CartQuote = {
 const order: Order = {
   id: "order-id", order_code: "PL-DEMO", status: "PENDING",
   shipping_fee: "25000.00", total_amount: "324000.00", details: [],
-  recipient_name: "Khách thử", recipient_phone: "0912345678", shipping_address: "Địa chỉ thử",
+  recipient_name: "Khách thử", recipient_phone: "0912345678", shipping_address: "Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
   notes: "", created_at: "", updated_at: "",
 };
 
@@ -63,15 +63,27 @@ it("fills the profile, requires missing fields and opens the created order after
   expect(screen.getByText(/VNPay hiện chưa khả dụng/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Đặt hàng" }));
   expect(await screen.findByText("Nhập số điện thoại nhận hàng.")).toBeVisible();
-  expect(screen.getByText("Nhập địa chỉ nhận hàng.")).toBeVisible();
+  expect(screen.getByText("Chọn Phường/Xã nhận hàng.")).toBeVisible();
+  expect(screen.getByText("Nhập số nhà, tên đường.")).toBeVisible();
   expect(checkout).not.toHaveBeenCalled();
 
   fireEvent.change(screen.getByLabelText("Số điện thoại nhận hàng"), { target: { value: "0912345678" } });
-  fireEvent.change(screen.getByLabelText("Địa chỉ nhận hàng"), { target: { value: "Địa chỉ thử" } });
+  fireEvent.change(screen.getByLabelText(/Phường\/Xã, Quận\/Huyện/), { target: { value: "zxcxzczx" } });
+  fireEvent.change(screen.getByLabelText("Số nhà, tên đường"), { target: { value: "123 Nguyễn Huệ" } });
+  fireEvent.click(screen.getByRole("button", { name: "Đặt hàng" }));
+  expect(await screen.findByText(/Vui lòng chọn Phường\/Xã thuộc TP\. Hồ Chí Minh/)).toBeVisible();
+  expect(checkout).not.toHaveBeenCalled();
+
+  fireEvent.change(screen.getByLabelText(/Phường\/Xã, Quận\/Huyện/), { target: { value: "ben nghe" } });
+  fireEvent.click(await screen.findByRole("option", { name: /Phường Bến Nghé, Quận 1, TP\. Hồ Chí Minh/ }));
+  await vi.waitFor(() => expect(screen.getByRole("button", { name: "Đặt hàng" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Đặt hàng" }));
   expect(await screen.findByText("Mã đơn PL-DEMO")).toBeVisible();
   expect(checkout).toHaveBeenCalledWith(expect.objectContaining({
-    recipient_name: "Khách thử", shipping_address: "Địa chỉ thử", payment_method: "CASH",
+    recipient_name: "Khách thử",
+    shipping_address: "123 Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
+    shipping_district: "Quận 1",
+    payment_method: "CASH",
     items: [{ ...item, unit_price: "299000.00" }],
   }));
   expect(useCartStore.getState().items).toEqual([]);
@@ -91,7 +103,8 @@ it("submits the VNPay payment method and passes through the gateway URL", async 
   />);
 
   expect(screen.getByRole("radio", { name: "Thanh toán qua VNPay" })).toBeEnabled();
-  fireEvent.change(screen.getByLabelText("Địa chỉ nhận hàng"), { target: { value: order.shipping_address } });
+  fireEvent.change(screen.getByLabelText(/Phường\/Xã, Quận\/Huyện/), { target: { value: order.shipping_address } });
+  fireEvent.change(screen.getByLabelText("Số nhà, tên đường"), { target: { value: "123 Nguyễn Huệ" } });
   fireEvent.click(screen.getByRole("button", { name: "Thanh toán qua VNPay" }));
 
   await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledWith(onlineOrder, expect.any(String)));

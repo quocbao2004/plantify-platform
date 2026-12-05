@@ -266,6 +266,37 @@ export const LABELS = {
     SHIPPING: "Phí vận chuyển",
     TOTAL: "Tổng thanh toán",
     SECURITY: "Giao dịch được mã hóa và bảo mật qua cổng thanh toán đối tác.",
+    RECIPIENT_TITLE: "Thông tin người nhận",
+    RECIPIENT_NAME_LABEL: "Tên người nhận",
+    RECIPIENT_NAME_REQUIRED: "Nhập tên người nhận.",
+    RECIPIENT_PHONE_LABEL: "Số điện thoại nhận hàng",
+    RECIPIENT_PHONE_REQUIRED: "Nhập số điện thoại nhận hàng.",
+    RECIPIENT_PHONE_INVALID: "Số điện thoại Việt Nam không hợp lệ.",
+    SHIPPING_ADDRESS_LABEL: "Phường/Xã, Quận/Huyện (TP.HCM)",
+    SHIPPING_ADDRESS_PLACEHOLDER:
+      "Nhập tên Phường/Xã hoặc Quận tại TP.HCM (vd: Bến Nghé, Thủ Đức...)",
+    SHIPPING_ADDRESS_HELPER:
+      "Chỉ hỗ trợ giao hàng trong TP. Hồ Chí Minh. Chọn Phường/Xã từ danh sách gợi ý.",
+    SHIPPING_ADDRESS_REQUIRED: "Chọn Phường/Xã nhận hàng.",
+    STREET_ADDRESS_LABEL: "Số nhà, tên đường",
+    STREET_ADDRESS_PLACEHOLDER:
+      "Ví dụ: 123 Nguyễn Huệ (hoặc Chung cư A, hẻm 12)",
+    STREET_ADDRESS_REQUIRED: "Nhập số nhà, tên đường.",
+    SHIPPING_ADDRESS_INVALID_HCMC:
+      "Vui lòng chọn Phường/Xã thuộc TP. Hồ Chí Minh từ danh sách gợi ý.",
+    SHIPPING_ADDRESS_NO_RESULTS:
+      "Không tìm thấy Phường/Xã phù hợp tại TP. Hồ Chí Minh.",
+    SHIPPING_ADDRESS_CLEAR: "Xóa địa chỉ",
+    NOTES_LABEL: "Ghi chú (không bắt buộc)",
+    PAYMENT_METHOD_TITLE: "Phương thức thanh toán",
+    PAYMENT_VNPAY: "Thanh toán qua VNPay",
+    PAYMENT_VNPAY_UNAVAILABLE:
+      "VNPay hiện chưa khả dụng. Bạn có thể thanh toán khi nhận hàng.",
+    PAYMENT_CASH: "Thanh toán khi nhận hàng (COD)",
+    SUBMIT_ORDER: "Đặt hàng",
+    INSUFFICIENT_STOCK:
+      "Một số cây không đủ số lượng. Hãy quay lại giỏ hàng để cập nhật.",
+    ITEM_UNAVAILABLE: "Cây không còn được bán",
   },
   rentals: {
     TITLE: "Dịch vụ cho thuê cây cảnh trọn gói",

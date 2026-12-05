@@ -5,6 +5,7 @@ from django.conf import settings
 from django.db import transaction
 
 from apps.catalog.models import PlantsDetail
+from apps.orders.constants.shipping import resolve_hcmc_shipping_fee
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_amount, vnpay_enabled
@@ -39,11 +40,11 @@ def get_sale_price(variant):
     return variant.sale_price
 
 
-def shipping_fee():
-    return Decimal(settings.CHECKOUT_SHIPPING_FEE_VND).quantize(Decimal("0.01"))
+def shipping_fee(shipping_district: str = ""):
+    return resolve_hcmc_shipping_fee(shipping_district)
 
 
-def quote_cart(items):
+def quote_cart(items, shipping_district: str = ""):
     variants = load_variants(items)
     lines = []
     subtotal = Decimal("0.00")
@@ -63,7 +64,7 @@ def quote_cart(items):
             "line_total": str(line_total),
             "available_quantity": variant.stock_quantity if price is not None else 0,
         })
-    fee = shipping_fee()
+    fee = shipping_fee(shipping_district)
     return {
         "items": lines, "subtotal": str(subtotal), "shipping_fee": str(fee),
         "total": str(subtotal + fee), "vnpay_enabled": vnpay_enabled(),
@@ -71,7 +72,7 @@ def quote_cart(items):
 
 
 @transaction.atomic
-def place_order(user, *, items, checkout_key, shipping_fee_confirmed, payment_method, **delivery):
+def place_order(user, *, items, checkout_key, shipping_fee_confirmed, payment_method, shipping_district="", **delivery):
     # A user's retries serialize before we lock stock rows in primary-key order.
     type(user).objects.select_for_update().only("pk").get(pk=user.pk)
     existing_order = PurchaseOrder.objects.filter(user=user, checkout_key=checkout_key).first()
@@ -81,7 +82,7 @@ def place_order(user, *, items, checkout_key, shipping_fee_confirmed, payment_me
     if online and not vnpay_enabled():
         raise BusinessRuleError("VNPay chưa được cấu hình.")
 
-    fee = shipping_fee()
+    fee = shipping_fee(shipping_district)
     if fee != shipping_fee_confirmed:
         raise ConflictError("Phí giao hàng đã thay đổi. Hãy kiểm tra lại đơn hàng.")
 
