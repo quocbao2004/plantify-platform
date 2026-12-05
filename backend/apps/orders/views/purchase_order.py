@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.db.models import Q
+from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, serializers
 
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
@@ -48,6 +49,14 @@ class PurchaseOrderListCreateView(generics.ListAPIView):
         order_status = params.get("status", "").strip().upper()
         if order_status and order_status != "ALL":
             queryset = queryset.filter(status=order_status)
+
+        date_from = parse_date(params.get("date_from", "").strip())
+        if date_from is not None:
+            queryset = queryset.filter(created_at__date__gte=date_from)
+
+        date_to = parse_date(params.get("date_to", "").strip())
+        if date_to is not None:
+            queryset = queryset.filter(created_at__date__lte=date_to)
         return queryset
 
 

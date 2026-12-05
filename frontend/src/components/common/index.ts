@@ -13,3 +13,4 @@ export * from "./ModalCommon";
 export * from "./DropdownCommon";
 export * from "./TableCommon";
 export * from "./BadgeCommon";
+export * from "./DateRangeCommon";
