@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from itertools import islice
 from urllib.parse import urlsplit
 
@@ -8,7 +10,8 @@ from apps.catalog.constants.choices import CareLevel
 from apps.catalog.models import Media, PlantsDetail
 from apps.catalog.querysets import public_plants
 
-from .criteria import COLORS, matches_catalog_color, normalize
+from .constants import COLOR_PART, COLOR_TERMS, COLOR_WORD, COLORS
+from .text import normalize
 
 CANDIDATE_LIMIT = 8
 PLACEMENTS = {
@@ -16,6 +19,21 @@ PLACEMENTS = {
     "indoor": ("trong nhà", "nội thất", "trong-nha", "noi-that"),
     "outdoor": ("ngoài trời", "sân vườn", "ngoai-troi", "san-vuon"),
 }
+
+COLOR_SUFFIX = re.compile(rf"\b({COLOR_WORD})(?:\s+(?:tía|tia|thẫm|tham|đậm|dam|nhạt|nhat|đô|do))?$")
+PLANT_COLOR = re.compile(
+    rf"\b(?:{COLOR_PART}|cây|cay)\s+(?:(?:có|co|sắc|sac|ánh|anh)\s+)?(?:(?:màu|mau)\s+)?({COLOR_WORD})\b"
+)
+
+
+def matches_catalog_color(name, description, color):
+    """True when the plant itself (not its pot) has this color: a name ending in it, or "lá/hoa ... đỏ"."""
+    name = unicodedata.normalize("NFC", name.casefold()).strip()
+    suffix = COLOR_SUFFIX.search(name)
+    if suffix and COLOR_TERMS[suffix.group(1)] == color:
+        return True
+    text = unicodedata.normalize("NFC", description.casefold())
+    return any(COLOR_TERMS[match.group(1)] == color for match in PLANT_COLOR.finditer(text))
 
 
 def find_named_plant(text):
@@ -41,7 +59,7 @@ def find_named_plant(text):
     return None
 
 
-def find_candidates(criteria, plant_id=None, *, preferred_ids=(), plants_only=False, semantic_only=False):
+def find_candidates(criteria, plant_id=None, *, preferred_ids=(), plants_only=False):
     price_field = "rental_price" if criteria.get("mode") == "rent" else "sale_price"
     variants = PlantsDetail.objects.filter(
         status=PlantsDetail.PlantStatus.AVAILABLE,
@@ -67,8 +85,6 @@ def find_candidates(criteria, plant_id=None, *, preferred_ids=(), plants_only=Fa
         plants = plants.filter(pk=plant_id)
     elif plants_only:
         plants = plants.exclude(Q(category__name__icontains="phụ kiện") | Q(category__slug__icontains="phu-kien"))
-    if semantic_only:
-        plants = plants.filter(pk__in=preferred_ids)
     if criteria.get("light"):
         plants = plants.filter(light_requirement=criteria["light"])
     if criteria.get("care"):

@@ -2,7 +2,7 @@ from collections import Counter
 from dataclasses import dataclass
 from math import log
 
-from .criteria import normalize
+from .text import normalize
 
 
 @dataclass(frozen=True)

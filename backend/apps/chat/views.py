@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from apps.catalog.constants.choices import CareLevel, LightRequirement
 
-from .criteria import COLORS, MAX_BUDGET, MODES, PLACEMENT_CHOICES, SORT_CHOICES
+from .constants import COLORS, MAX_BUDGET, MODES, PLACEMENT_CHOICES, SORT_CHOICES
 from .limits import allow_chat
 from .service import answer_chat
 

@@ -6,12 +6,12 @@ import time
 import requests
 from django.conf import settings
 
+from .constants import RESULT_LIMIT
 from .limits import allow_gemini
 from .provider import GEMINI_ENDPOINT, IN_FLIGHT
 from .tools import DECLARATIONS
 
 logger = logging.getLogger("plantify")
-RESULT_LIMIT = 4
 MAX_REPLY_CHARS = 2000
 MAX_ROUNDS = 5
 DEADLINE_SECONDS = 25

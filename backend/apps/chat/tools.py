@@ -9,10 +9,11 @@ from apps.catalog.models import PlantsDetail
 from apps.catalog.querysets import public_plants
 
 from .catalog import find_candidates, find_named_plant
-from .criteria import COLORS, MAX_BUDGET, MODES, PLACEMENT_CHOICES, normalize
+from .constants import COLORS, MAX_BUDGET, MODES, PLACEMENT_CHOICES
 from .knowledge import retrieve_care_passage
 from .policies import STORE_POLICIES
 from .privacy import redact_for_gemini
+from .text import normalize
 from .vector_index import retrieve_semantic
 
 SEARCH_LIMIT = 6
