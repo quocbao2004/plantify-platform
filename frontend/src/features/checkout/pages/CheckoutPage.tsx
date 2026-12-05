@@ -17,9 +17,10 @@ export function CheckoutPage() {
   const queryClient = useQueryClient();
   const isFinishing = useRef(false);
   const user = useAuthStore((state) => state.user);
+  const [shippingDistrict, setShippingDistrict] = useState("");
   const [previousAttempt] = useState(() => useCartStore.getState().checkoutAttempt);
   const retryKey = previousAttempt && previousAttempt.userId === user?.id ? previousAttempt.key : undefined;
-  const cart = useCartQuote();
+  const cart = useCartQuote(shippingDistrict);
 
   const profile = useQuery({
     queryKey: ["checkout-profile", user?.id],
@@ -72,6 +73,7 @@ export function CheckoutPage() {
           quote={cart.data}
           quoteReady={!cart.isError && !cart.isFetching}
           onRefreshQuote={() => cart.refetch()}
+          onDistrictChange={setShippingDistrict}
           onSuccess={showOrder}
         />
       ) : <p role="alert">Chưa tải được thông tin thanh toán. Hãy quay lại giỏ hàng và thử lại.</p>}

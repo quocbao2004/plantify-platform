@@ -17,79 +17,27 @@ import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { LinkCommon } from "@/components/common/LinkCommon";
 import { LoadingOverlay } from "@/components/common/LoadingOverlay";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
+import { BadgeCommon } from "@/components/common/BadgeCommon";
+import { SelectCommon } from "@/components/common/SelectCommon";
 import { EmptyState } from "@/components/common/EmptyState";
-import { formatCurrencyVND } from "@/utils";
+import { exportCsv, formatCurrencyVND, formatShortOrderCode } from "@/utils";
 import { useAuthStore } from "@/stores/authStore";
 import { useAdminDashboard } from "../hooks/useAdminDashboard";
+import {
+  ADMIN_DASHBOARD_PERIOD_OPTIONS,
+  CONSULT_STATUS,
+  DASHBOARD_CONSULT_STATUS_MAP,
+  DASHBOARD_ORDER_STATUS_MAP,
+  DASHBOARD_TABS,
+  DEFAULT_ADMIN_DASHBOARD_PERIOD,
+  DEFAULT_DASHBOARD_TAB,
+  type AdminDashboardPeriod,
+  type DashboardTabKey,
+} from "../constants/dashboard";
 import {
   DashboardRecentOrder,
   DashboardRecentConsult,
 } from "../api/adminDashboardApi";
-
-// ─── Constants & Status Mappings ─────────────────────────────────────────────
-
-const ORDER_STATUS_MAP: Record<
-  string,
-  { label: string; className: string; dotColor: string }
-> = {
-  pending: {
-    label: LABELS.admin.STATUS_PENDING,
-    className: "bg-amber-50 text-amber-700 border-amber-200/70",
-    dotColor: "bg-amber-500",
-  },
-  pending_payment: {
-    label: LABELS.admin.STATUS_PENDING,
-    className: "bg-amber-50 text-amber-700 border-amber-200/70",
-    dotColor: "bg-amber-500",
-  },
-  paid: {
-    label: LABELS.admin.STATUS_DONE,
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
-    dotColor: "bg-emerald-500",
-  },
-  delivering: {
-    label: LABELS.admin.STATUS_DELIVERING,
-    className: "bg-blue-50 text-blue-700 border-blue-200/70",
-    dotColor: "bg-blue-500",
-  },
-  done: {
-    label: LABELS.admin.STATUS_DONE,
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
-    dotColor: "bg-emerald-500",
-  },
-  completed: {
-    label: LABELS.admin.STATUS_DONE,
-    className: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
-    dotColor: "bg-emerald-500",
-  },
-  cancelled: {
-    label: LABELS.admin.STATUS_CANCELLED,
-    className: "bg-rose-50 text-rose-700 border-rose-200/70",
-    dotColor: "bg-rose-500",
-  },
-};
-
-const CONSULT_STATUS_MAP: Record<
-  string,
-  { label: string; className: string }
-> = {
-  not_called: {
-    label: LABELS.admin.STATUS_NOT_CALLED,
-    className: "text-amber-600",
-  },
-  supported: {
-    label: LABELS.admin.STATUS_SUPPORTED,
-    className: "text-emerald-600",
-  },
-};
-
-const DASHBOARD_TABS = [
-  { key: "all", label: LABELS.admin.ORDERS_TAB_ALL },
-  { key: "orders", label: LABELS.admin.ORDERS_TAB_ORDERS },
-  { key: "requests", label: LABELS.admin.ORDERS_TAB_REQUESTS },
-] as const;
-
-type TabKey = (typeof DASHBOARD_TABS)[number]["key"];
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -113,25 +61,28 @@ const StatCard: React.FC<{
 
 const StatusBadge: React.FC<{ status: string }> = ({ status }) => {
   const normalized = status.toLowerCase();
-  const config = ORDER_STATUS_MAP[normalized] || {
+  const config = DASHBOARD_ORDER_STATUS_MAP[normalized] || {
     label: status,
-    className: "bg-surface-100 text-surface-700 border-surface-200/80",
+    variant: "default" as const,
     dotColor: "bg-surface-400",
   };
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border shadow-2xs ${config.className}`}
+    <BadgeCommon
+      variant={config.variant}
+      size="sm"
+      dot
+      dotColor={config.dotColor}
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${config.dotColor}`} />
-      <span>{config.label}</span>
-    </span>
+      {config.label}
+    </BadgeCommon>
   );
 };
 
 const ConsultCard: React.FC<{ row: DashboardRecentConsult }> = ({ row }) => {
   const config =
-    CONSULT_STATUS_MAP[row.status] || CONSULT_STATUS_MAP.not_called;
+    DASHBOARD_CONSULT_STATUS_MAP[row.status] ||
+    DASHBOARD_CONSULT_STATUS_MAP[CONSULT_STATUS.NOT_CALLED];
 
   return (
     <div className="p-4 sm:p-5 border-b border-surface-100/80 last:border-0 hover:bg-surface-50/50 transition-colors">
@@ -162,7 +113,7 @@ const ConsultCard: React.FC<{ row: DashboardRecentConsult }> = ({ row }) => {
         </div>
       </div>
       <div className="flex items-center justify-end gap-3 mt-3 pt-2 border-t border-surface-100/60">
-        {row.status === "not_called" ? (
+        {row.status === CONSULT_STATUS.NOT_CALLED ? (
           <ButtonCommon
             variant="ghost"
             size="sm"
@@ -189,30 +140,59 @@ const ConsultCard: React.FC<{ row: DashboardRecentConsult }> = ({ row }) => {
 // ─── Main Dashboard Page ──────────────────────────────────────────────────────
 
 export const AdminDashboardPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<TabKey>("all");
+  const [activeTab, setActiveTab] = useState<DashboardTabKey>(DEFAULT_DASHBOARD_TAB);
+  const [period, setPeriod] = useState<AdminDashboardPeriod>(
+    DEFAULT_ADMIN_DASHBOARD_PERIOD
+  );
   const user = useAuthStore((s) => s.user);
 
   // Fetch real aggregated data from Backend API
-  const { data, isLoading, isFetching, refetch } = useAdminDashboard();
+  const { data, isLoading, isFetching, refetch } = useAdminDashboard(period);
 
   const stats = data?.stats;
   const recentOrders = data?.recent_orders ?? [];
   const recentConsults = data?.recent_consults ?? [];
+
+  const handleExportReport = () => {
+    if (recentOrders.length === 0) return;
+    const headers = [
+      LABELS.admin.ORDERS_COL_ID,
+      LABELS.admin.ORDERS_COL_CUSTOMER,
+      LABELS.admin.ORDERS_COL_PRODUCT,
+      LABELS.admin.ORDERS_COL_NOTE,
+      LABELS.admin.ORDERS_COL_STATUS,
+      LABELS.admin.ORDERS_COL_TOTAL,
+    ];
+    const rows = recentOrders.map((order) => [
+      order.id,
+      order.customer_name,
+      order.product_name,
+      order.special_note || LABELS.admin.NO_NOTE,
+      DASHBOARD_ORDER_STATUS_MAP[order.status.toLowerCase()]?.label ?? order.status,
+      order.total ?? 0,
+    ]);
+    exportCsv(LABELS.admin.DASHBOARD_CSV_FILENAME, headers, rows);
+  };
 
   const orderColumns: TableColumn<DashboardRecentOrder>[] = useMemo(
     () => [
       {
         key: "id",
         header: LABELS.admin.ORDERS_COL_ID,
+        headerClassName: "whitespace-nowrap",
         render: (row) => (
-          <span className="font-mono text-xs font-semibold text-brand tracking-wide bg-brand/5 px-2 py-0.5 rounded border border-brand/15">
-            {row.id}
+          <span
+            className="font-mono text-xs font-semibold text-brand tracking-wide bg-brand/5 px-2 py-0.5 rounded border border-brand/15 whitespace-nowrap inline-block"
+            title={row.id}
+          >
+            #{formatShortOrderCode(row.id)}
           </span>
         ),
       },
       {
         key: "customer_name",
         header: LABELS.admin.ORDERS_COL_CUSTOMER,
+        headerClassName: "whitespace-nowrap",
         render: (row) => (
           <span className="text-xs font-semibold text-surface-900 block truncate max-w-[140px]">
             {row.customer_name}
@@ -222,6 +202,7 @@ export const AdminDashboardPage: React.FC = () => {
       {
         key: "product_name",
         header: LABELS.admin.ORDERS_COL_PRODUCT,
+        headerClassName: "whitespace-nowrap",
         render: (row) => (
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-emerald-50/80 text-brand shrink-0 flex items-center justify-center border border-emerald-100/80 shadow-2xs">
@@ -236,6 +217,7 @@ export const AdminDashboardPage: React.FC = () => {
       {
         key: "special_note",
         header: LABELS.admin.ORDERS_COL_NOTE,
+        headerClassName: "whitespace-nowrap",
         render: (row) => (
           <span className="text-xs text-surface-500 max-w-[160px] truncate block italic">
             {row.special_note || LABELS.admin.NO_NOTE}
@@ -245,11 +227,13 @@ export const AdminDashboardPage: React.FC = () => {
       {
         key: "status",
         header: LABELS.admin.ORDERS_COL_STATUS,
+        headerClassName: "whitespace-nowrap",
         render: (row) => <StatusBadge status={row.status} />,
       },
       {
         key: "total",
         header: LABELS.admin.ORDERS_COL_TOTAL,
+        headerClassName: "whitespace-nowrap",
         align: "right",
         render: (row) => (
           <span className="text-xs font-bold text-surface-900 tracking-tight">
@@ -296,18 +280,21 @@ export const AdminDashboardPage: React.FC = () => {
             <span className="hidden sm:inline">{LABELS.common.RELOAD}</span>
           </ButtonCommon>
 
-          <ButtonCommon
-            variant="outline"
-            size="sm"
-            className="gap-1.5 h-9 px-3.5 text-xs font-medium rounded-lg border-surface-200 bg-white hover:bg-surface-50 shadow-2xs"
-          >
-            <CalendarDays className="w-3.5 h-3.5 text-surface-500" />
-            {LABELS.admin.PERIOD_THIS_MONTH}
-          </ButtonCommon>
+          <div className="w-40">
+            <SelectCommon
+              options={ADMIN_DASHBOARD_PERIOD_OPTIONS}
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as AdminDashboardPeriod)}
+              className="h-9 text-xs font-medium rounded-lg border-surface-200 bg-white shadow-2xs"
+              aria-label={LABELS.admin.PERIOD_FILTER_LABEL}
+            />
+          </div>
 
           <ButtonCommon
             variant="outline"
             size="sm"
+            onClick={handleExportReport}
+            disabled={recentOrders.length === 0}
             className="gap-1.5 h-9 px-3.5 text-xs font-medium rounded-lg border-surface-200 bg-white hover:bg-surface-50 shadow-2xs"
           >
             <Download className="w-3.5 h-3.5 text-surface-500" />
@@ -334,6 +321,13 @@ export const AdminDashboardPage: React.FC = () => {
               {LABELS.admin.STAT_REVENUE_TREND(stats?.revenue_trend_pct ?? 0)}
             </span>
           </div>
+          {stats?.total_refunds ? (
+            <p className="text-[11px] text-surface-400 mt-1">
+              {LABELS.admin.STAT_REVENUE_REFUND_NOTE(
+                formatCurrencyVND(stats.total_refunds)
+              )}
+            </p>
+          ) : null}
         </StatCard>
 
         {/* Đơn hàng */}
@@ -355,7 +349,7 @@ export const AdminDashboardPage: React.FC = () => {
           </p>
         </StatCard>
 
-        {/* Kho cây & sản phẩm */}
+      
         <StatCard
           label={LABELS.admin.STAT_INVENTORY}
           icon={<Leaf className="w-4 h-4" />}
@@ -459,14 +453,11 @@ export const AdminDashboardPage: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
         {/* Orders Table using TableCommon */}
         <div className="xl:col-span-2 bg-white rounded-2xl border border-surface-200/80 shadow-xs overflow-hidden">
-          <div className="px-6 py-4.5 border-b border-surface-100 flex items-center justify-between">
+          <div className="px-6 py-4 border-b border-surface-100 flex items-center justify-between min-h-[64px]">
             <div>
-              <h2 className="text-base font-bold text-surface-900 tracking-tight">
+              <h2 className="text-lg sm:text-xl font-bold text-surface-900 tracking-tight">
                 {LABELS.admin.ORDERS_SECTION_TITLE}
               </h2>
-              <p className="text-xs text-surface-400 mt-0.5">
-                {LABELS.admin.ORDERS_SECTION_DESC}
-              </p>
             </div>
             <LinkCommon
               to="/admin/orders"
@@ -535,14 +526,11 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Consult Panel */}
         <div className="bg-white rounded-2xl border border-surface-200/80 shadow-xs overflow-hidden flex flex-col">
-          <div className="px-6 py-4.5 border-b border-surface-100 flex items-center justify-between">
+          <div className="px-6 py-4 border-b border-surface-100 flex items-center justify-between min-h-[64px]">
             <div>
               <h2 className="text-base font-bold text-surface-900 tracking-tight">
                 {LABELS.admin.CONSULT_TITLE}
               </h2>
-              <p className="text-xs text-surface-400 mt-0.5">
-                {LABELS.admin.CONSULT_DESC}
-              </p>
             </div>
             <span className="w-8 h-8 rounded-lg bg-surface-100 text-surface-500 flex items-center justify-center shrink-0">
               <MessageCircle className="w-4 h-4" />

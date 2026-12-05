@@ -1,15 +1,27 @@
-from .choices import (
-    OrderItemType,
-    OrderStatus,
-    CartStatus,
-    StockReservationStatus,
-    ShipmentStatus,
+from .shipping import (
+    HCMC_DISTRICT_SHIPPING_FEES,
+    HCMC_INNER_DISTRICTS,
+    HCMC_OUTER_DISTRICTS,
+    HCMC_SUBURBAN_DISTRICTS,
+    INVALID_HCMC_DISTRICT_ERROR,
+    SHIPPING_CITY_LABEL,
+    SHIPPING_FEE_INNER_VND,
+    SHIPPING_FEE_OUTER_VND,
+    SHIPPING_FEE_SUBURBAN_VND,
+    is_valid_hcmc_district,
+    resolve_hcmc_shipping_fee,
 )
 
 __all__ = [
-    "OrderItemType",
-    "OrderStatus",
-    "CartStatus",
-    "StockReservationStatus",
-    "ShipmentStatus",
+    "HCMC_DISTRICT_SHIPPING_FEES",
+    "HCMC_INNER_DISTRICTS",
+    "HCMC_OUTER_DISTRICTS",
+    "HCMC_SUBURBAN_DISTRICTS",
+    "INVALID_HCMC_DISTRICT_ERROR",
+    "SHIPPING_CITY_LABEL",
+    "SHIPPING_FEE_INNER_VND",
+    "SHIPPING_FEE_OUTER_VND",
+    "SHIPPING_FEE_SUBURBAN_VND",
+    "is_valid_hcmc_district",
+    "resolve_hcmc_shipping_fee",
 ]

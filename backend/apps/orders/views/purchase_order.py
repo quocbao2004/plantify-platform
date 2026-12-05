@@ -1,5 +1,6 @@
 from django.db import transaction
 from django.db.models import Q
+from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, serializers
 
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
@@ -11,7 +12,7 @@ from config.exceptions import ConflictError
 
 def order_queryset():
     return PurchaseOrder.objects.select_related("user").prefetch_related(
-        "details__plant_detail__plant", "details__plant_detail__media", "transactions",
+        "details__plant_detail__plant", "details__plant_detail__media", "transactions", "ship_tasks__staff__user",
     )
 
 
@@ -48,6 +49,14 @@ class PurchaseOrderListCreateView(generics.ListAPIView):
         order_status = params.get("status", "").strip().upper()
         if order_status and order_status != "ALL":
             queryset = queryset.filter(status=order_status)
+
+        date_from = parse_date(params.get("date_from", "").strip())
+        if date_from is not None:
+            queryset = queryset.filter(created_at__date__gte=date_from)
+
+        date_to = parse_date(params.get("date_to", "").strip())
+        if date_to is not None:
+            queryset = queryset.filter(created_at__date__lte=date_to)
         return queryset
 
 
@@ -69,13 +78,21 @@ class PurchaseOrderDetailView(generics.RetrieveUpdateAPIView):
     def perform_update(self, serializer):
         order = PurchaseOrder.objects.select_for_update().get(pk=serializer.instance.pk)
         serializer.instance = order
+        new_status = serializer.validated_data.get("status", order.status)
         if order.checkout_key is not None:
             if set(serializer.validated_data) - {"status", "notes"}:
                 raise serializers.ValidationError("Chỉ có thể cập nhật trạng thái và ghi chú của đơn checkout.")
-            new_status = serializer.validated_data.get("status", order.status)
             if new_status != order.status and not update_order_status(order.pk, new_status):
                 raise ConflictError("Không thể chuyển đơn sang trạng thái này.")
         serializer.save()
+        if order.checkout_key is None and new_status == PurchaseOrder.OrderStatus.DELIVERING:
+            from apps.orders.services.shipment import ensure_shipment_for_purchase_order
+
+            ensure_shipment_for_purchase_order(order)
+        if order.checkout_key is None and new_status == PurchaseOrder.OrderStatus.COMPLETED:
+            from apps.orders.services.shipment import complete_shipments_for_purchase_order
+
+            complete_shipments_for_purchase_order(order)
 
 
 class PurchaseOrderDetailItemListCreateView(generics.ListAPIView):

@@ -1,4 +1,8 @@
 from rest_framework import serializers
+from apps.orders.constants.shipping import (
+    INVALID_HCMC_DISTRICT_ERROR,
+    is_valid_hcmc_district,
+)
 
 
 class CartLineSerializer(serializers.Serializer):
@@ -8,11 +12,23 @@ class CartLineSerializer(serializers.Serializer):
 
 class CartQuoteSerializer(serializers.Serializer):
     items = CartLineSerializer(many=True, allow_empty=False, max_length=50)
+    shipping_district = serializers.CharField(
+        max_length=100,
+        required=False,
+        allow_blank=True,
+        default="",
+    )
 
     def validate_items(self, items):
         if len({item["plant_detail"] for item in items}) != len(items):
             raise serializers.ValidationError("Mỗi kích cỡ cây chỉ được xuất hiện một lần.")
         return items
+
+    def validate_shipping_district(self, value):
+        cleaned = (value or "").strip()
+        if cleaned and not is_valid_hcmc_district(cleaned):
+            raise serializers.ValidationError(INVALID_HCMC_DISTRICT_ERROR)
+        return cleaned
 
 
 class CheckoutLineSerializer(CartLineSerializer):

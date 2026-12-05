@@ -1,8 +1,11 @@
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
+import type { AdminDashboardPeriod } from "../constants/dashboard";
 
 export interface DashboardSummaryStats {
   revenue: number;
+  gross_revenue?: number;
+  total_refunds?: number;
   revenue_trend_pct: number;
   total_orders: number;
   pending_orders: number;
@@ -39,9 +42,12 @@ export interface AdminDashboardResponse {
 }
 
 export const adminDashboardApi = {
-  getSummary: async (): Promise<AdminDashboardResponse> => {
+  getSummary: async (
+    period?: AdminDashboardPeriod
+  ): Promise<AdminDashboardResponse> => {
     const { data } = await httpClient.get<any>(
-      API_ENDPOINTS.ADMIN.DASHBOARD
+      API_ENDPOINTS.ADMIN.DASHBOARD,
+      { params: period ? { period } : undefined }
     );
     if (data && data.data && data.data.stats) {
       return data.data;
