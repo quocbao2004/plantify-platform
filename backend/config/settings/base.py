@@ -5,6 +5,7 @@ Shared across local, test, and production environments.
 
 import os
 from datetime import timedelta
+from ipaddress import ip_network
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -51,6 +52,7 @@ LOCAL_APPS = [
     "apps.orders",
     "apps.rentals",
     "apps.payments",
+    "apps.chat",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -165,6 +167,35 @@ VNPAY_PAYMENT_URL = os.getenv("VNPAY_PAYMENT_URL", "https://sandbox.vnpayment.vn
 VNPAY_QUERY_URL = os.getenv("VNPAY_QUERY_URL", "https://sandbox.vnpayment.vn/merchant_webapi/api/transaction")
 VNPAY_RETURN_URL = os.getenv("VNPAY_RETURN_URL", "").strip()
 VNPAY_ORDERS_URL = os.getenv("VNPAY_ORDERS_URL", "").strip()
+
+# Storefront chat
+CHAT_ENABLED = os.getenv("CHAT_ENABLED", "true").lower() == "true"
+CHAT_REDIS_URL = os.getenv("CHAT_REDIS_URL", "").strip()
+CHAT_TRUSTED_PROXIES = tuple(
+    ip_network(network.strip()) for network in os.getenv("CHAT_TRUSTED_PROXIES", "").split(",") if network.strip()
+)
+CHAT_REQUESTS_PER_MINUTE = max(1, int(os.getenv("CHAT_REQUESTS_PER_MINUTE", "15")))
+CHAT_GEMINI_DAILY_LIMIT = max(0, int(os.getenv("CHAT_GEMINI_DAILY_LIMIT", "500")))
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+# How catalog edits reach the chat vector index: async (background thread), inline, or off.
+CHAT_VECTOR_SYNC = os.getenv("CHAT_VECTOR_SYNC", "async").strip().lower()
+if CHAT_VECTOR_SYNC not in {"async", "inline", "off"}:
+    CHAT_VECTOR_SYNC = "async"
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "chat": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "plantify-chat",
+    },
+}
+if CHAT_REDIS_URL:
+    CACHES["chat"] = {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": CHAT_REDIS_URL,
+        "KEY_PREFIX": "plantify-chat",
+        "OPTIONS": {"socket_connect_timeout": 1, "socket_timeout": 1},
+    }
 
 # Django REST Framework
 REST_FRAMEWORK = {

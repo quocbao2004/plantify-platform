@@ -15,6 +15,9 @@ DATABASES = {
     }
 }
 
+# Never call Gemini from catalog fixtures; chat tests opt in per test.
+CHAT_VECTOR_SYNC = "off"
+
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
 ]

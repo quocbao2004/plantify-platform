@@ -7,6 +7,7 @@ const envSchema = z.object({
   VITE_API_TIMEOUT: z.coerce.number().default(15000),
   VITE_GOOGLE_CLIENT_ID: z.string().optional().default(""),
   VITE_FACEBOOK_APP_ID: z.string().optional().default(""),
+  VITE_CHAT_ENABLED: z.enum(["true", "false"]).default("true").transform((value) => value === "true"),
 });
 
 const parseEnv = () => {

@@ -106,3 +106,53 @@ VNPAY_ORDERS_URL=http://127.0.0.1:3000/orders
 ```powershell
 .\.venv\Scripts\python.exe manage.py reconcile_vnpay <ma-giao-dich> --server-ip <ip-cua-backend>
 ```
+
+## Chat tư vấn cây với Gemini
+
+Widget chat xuất hiện trên trang chủ và catalog. Chatbot dùng **Gemini function calling**: Gemini đóng vai chuyên viên bán hàng và tự gọi các công cụ trong `apps/chat/tools.py` để lấy dữ liệu thật:
+
+- `search_products`: tìm sản phẩm còn hàng theo nhu cầu (tìm ngữ nghĩa bằng pgvector + bộ lọc ngân sách, ánh sáng, độ khó, vị trí, màu, mua/thuê, loại trừ sản phẩm đã gợi ý).
+- `get_product_detail`: mô tả, hướng dẫn chăm của shop, các kích thước/chiều cao, giá bán, giá thuê, còn hàng.
+- `get_care_knowledge`: tài liệu chăm cây đã kiểm duyệt (trả kèm nguồn).
+- `get_store_policy`: chính sách đặt hàng, thanh toán, giao hàng, thuê cây trong `apps/chat/policies.py` (lấy từ `docs/business/quy-trinh-nghiep-vu-cho-thue-cay.md`; phí ship đơn mua đọc từ `CHECKOUT_SHIPPING_FEE_VND`).
+
+Mỗi tin nhắn tối đa 5 vòng gọi công cụ. Frontend gửi kèm 6 lượt hội thoại gần nhất (kèm id sản phẩm đã hiển thị) để hiểu câu nối tiếp. Gemini chỉ được hiển thị thẻ của sản phẩm mà công cụ đã trả về, nên giá và tồn kho luôn lấy từ database. Khi Gemini lỗi, hết hạn mức hoặc chưa có khóa, chat báo trợ lý đang bận và dùng tìm kiếm theo từ khóa để vẫn hiện sản phẩm phù hợp. Mỗi tin nhắn tốn 2-3 request Gemini, nên gói miễn phí dễ gặp lỗi 429; production nên bật Cloud Billing.
+
+Chat dùng RAG cho danh mục công khai và hướng dẫn chăm cây đã duyệt. Django ẩn các mẫu thông tin cá nhân thường gặp trong câu hỏi, tạo embedding rồi truy xuất bằng độ tương đồng cosine trong PostgreSQL. Truy xuất theo từ khóa và bộ lọc catalog hỗ trợ câu hỏi có mã, tên hoặc yêu cầu cụ thể. Gemini nhận câu hỏi đã xử lý cùng đoạn hướng dẫn và dữ liệu ứng viên hiện tại. Giao diện hiển thị sản phẩm và nguồn do Django xác thực.
+
+Thêm các biến sau vào `backend/.env` rồi khởi động lại Django. Tạo khóa tại [Google AI Studio](https://aistudio.google.com/apikey) và giữ khóa trong cấu hình bí mật của backend.
+
+```dotenv
+CHAT_ENABLED=true
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+CHAT_REDIS_URL=
+CHAT_TRUSTED_PROXIES=
+CHAT_REQUESTS_PER_MINUTE=15
+CHAT_GEMINI_DAILY_LIMIT=500
+```
+
+Trong production, điền `CHAT_REDIS_URL` trỏ tới Redis dùng chung để bật Gemini và áp dụng hạn mức qua nhiều worker. Hạn mức Gemini tính theo ngày UTC. Đặt `CHAT_GEMINI_DAILY_LIMIT=0` để dùng riêng catalog.
+
+Nếu triển khai sau reverse proxy, đặt giới hạn body 32 KiB ở ingress. Điền `CHAT_TRUSTED_PROXIES` bằng các CIDR thực tế của proxy tin cậy, phân cách bằng dấu phẩy. Các proxy này phải ghi đè hoặc nối địa chỉ kết nối thực vào `X-Forwarded-For`. Khi biến này để trống, Django tính theo địa chỉ kết nối trực tiếp. Tắt cả `CHAT_ENABLED` và `VITE_CHAT_ENABLED` khi cần ẩn tính năng.
+
+Bật PostgreSQL/pgvector và lập chỉ mục sau khi đặt khóa Gemini.
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate chat
+.\.venv\Scripts\python.exe manage.py index_chat_knowledge
+```
+
+**Tự đồng bộ vector.** Khi admin thêm, sửa, xóa cây hoặc sửa danh mục (đổi tên, ẩn/hiện), `apps/chat/sync.py` đưa các cây liên quan vào hàng đợi sau khi transaction commit. Một luồng nền tạo lại embedding cho cây mới hoặc có nội dung thay đổi (so bằng hash nên không tốn request khi nội dung không đổi) và xóa vector của cây bị ẩn/xóa. Trang admin không phải chờ Gemini; nếu lỗi chỉ ghi log cảnh báo. Biến `CHAT_VECTOR_SYNC`: `async` (mặc định), `inline` (chạy ngay trong request, dùng khi debug) hoặc `off`. Giá, tồn kho, kích thước không nằm trong vector nên luôn lấy trực tiếp từ database.
+
+Các thay đổi không phát signal (`QuerySet.update`, import hàng loạt, SQL trực tiếp), thay đổi tài liệu chăm cây trong `knowledge.py`, và các lần đồng bộ bị lỗi được bù bằng lệnh `index_chat_knowledge` (chỉ xử lý phần thay đổi). Nên lên lịch chạy mỗi đêm, ví dụ trên Windows:
+
+```powershell
+schtasks /Create /SC DAILY /ST 02:00 /TN "Plantify chat index" /TR "D:\LVTN\plantify-platform\backend\.venv\Scripts\python.exe D:\LVTN\plantify-platform\backend\manage.py index_chat_knowledge"
+```
+
+Trên Linux dùng cron: `0 2 * * * cd /path/to/backend && .venv/bin/python manage.py index_chat_knowledge`. Khi dự án cài Celery, có thể chuyển hàm `schedule` trong `sync.py` thành task Celery và lịch đêm thành Celery beat.
+
+Bảng `plantify_rag.documents` lưu vector 768 chiều của tài liệu công khai trong schema riêng. Django dùng vector truy vấn trong bộ nhớ. Hạn mức Gemini tính cả lượt tạo embedding truy vấn và lượt soạn câu trả lời. SQLite dùng truy xuất theo từ khóa và catalog.
+
+Khi đưa vào production, chọn dự án có Cloud Billing và kiểm tra điều khoản xử lý dữ liệu cho môi trường triển khai. [Điều khoản Gemini API](https://ai.google.dev/gemini-api/terms)
