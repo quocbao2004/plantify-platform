@@ -4,7 +4,7 @@ import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { LABELS, PRODUCT_LABELS, STORE_HOTLINE } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
 import React, { useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ShoppingCart,
@@ -20,16 +20,21 @@ import { LoadingOverlay } from "@/components/common";
 import { formatCurrencyVND } from "@/utils";
 import { CARE_LEVEL_LABELS, LIGHT_REQUIREMENT_LABELS } from "../constants";
 import { MAX_CART_QUANTITY, useCartStore } from "@/features/cart/cartStore";
+import { RentalRequestModal, RENTAL_DEPOSIT_RATE } from "@/features/rentals";
+import { useAuthStore } from "@/stores/authStore";
 import { notify } from "@/services/notifications";
 
 export const ProductDetailPage: React.FC = () => {
   const { idOrSlug } = useParams<{ idOrSlug: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const addItem = useCartStore((state) => state.addItem);
   const cartItems = useCartStore((state) => state.items);
   const { data: product, isLoading, error } = useProductDetail(idOrSlug || "");
   const [quantityInput, setQuantityInput] = useState("1");
+  const [isRentalModalOpen, setIsRentalModalOpen] = useState(false);
 
   if (isLoading) {
     return (
@@ -60,8 +65,12 @@ export const ProductDetailPage: React.FC = () => {
   const selectedVariant = product.variants?.find((variant) => variant.id === selectedVariantId)
     ?? product.variants?.[0];
   const salePrice = selectedVariant ? selectedVariant.sale_price_vnd : product.min_sale_price_vnd;
+  const rentalPrice = selectedVariant?.deposit_vnd ?? product.min_rental_price_vnd ?? 0;
+  const estimatedDeposit = salePrice ? Math.round(salePrice * RENTAL_DEPOSIT_RATE) : 0;
+  const showBuySection = product.service_type !== "RENT_ONLY";
+  const showRentButton = product.service_type !== "BUY_ONLY";
   const stock = selectedVariant?.stock_quantity ?? 0;
-  const canSell = Boolean(selectedVariant?.can_sell && selectedVariant.is_active && product.is_active);
+  const canSell = Boolean(showBuySection && selectedVariant?.can_sell && selectedVariant.is_active && product.is_active);
   const quantity = Number(quantityInput);
   const validQuantity = Number.isSafeInteger(quantity) && quantity >= 1;
   const quantityInCart = cartItems.find((item) => item.plant_detail === selectedVariant?.id)?.quantity ?? 0;
@@ -131,19 +140,31 @@ export const ProductDetailPage: React.FC = () => {
 
           {/* Pricing Box */}
           <div className="p-4 rounded-md bg-surface-100/60 border border-surface-200 space-y-2">
-            <div className="flex items-baseline gap-2">
-              <span className="text-xs text-surface-500">
-                {LABELS.catalog.SALE_PRICE}
-              </span>
-              <span className="text-2xl font-bold text-accent-700">
-                {salePrice ? formatCurrencyVND(salePrice) : LABELS.common.CONTACT}
-              </span>
-            </div>
-            {selectedVariant?.deposit_vnd ? (
+            {showBuySection && (
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs text-surface-500">
+                  {LABELS.catalog.SALE_PRICE}
+                </span>
+                <span className="text-2xl font-bold text-accent-700">
+                  {salePrice ? formatCurrencyVND(salePrice) : LABELS.common.CONTACT}
+                </span>
+              </div>
+            )}
+            {showRentButton && rentalPrice > 0 ? (
+              <div className="flex items-baseline gap-2">
+                <span className="text-xs text-surface-500">
+                  {LABELS.catalog.RENTAL_PRICE_MONTHLY}
+                </span>
+                <span className="text-lg font-bold text-brand-dark">
+                  {formatCurrencyVND(rentalPrice)}
+                </span>
+              </div>
+            ) : null}
+            {showRentButton && estimatedDeposit > 0 ? (
               <div className="text-xs text-surface-600">
                 <span>{LABELS.catalog.RENTAL_DEPOSIT} </span>
                 <span className="font-semibold">
-                  {formatCurrencyVND(selectedVariant.deposit_vnd)}
+                  {formatCurrencyVND(estimatedDeposit)}
                 </span>
               </div>
             ) : null}
@@ -205,7 +226,7 @@ export const ProductDetailPage: React.FC = () => {
           {/* Action Buttons */}
           {canSell && (
             <TextFieldCommon
-              label="Số lượng"
+              label={LABELS.catalog.QUANTITY_LABEL}
               type="number"
               inputMode="numeric"
               min={1}
@@ -218,30 +239,51 @@ export const ProductDetailPage: React.FC = () => {
             />
           )}
           <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-surface-200">
-            {needsContact ? (
-              <LinkCommon href={`tel:${STORE_HOTLINE.replace(/\s/g, "")}`} variant="primary" size="lg" className="flex-1">
-                <Phone className="w-4 h-4" aria-hidden="true" />
-                {LABELS.catalog.CONTACT_TO_ORDER}
-              </LinkCommon>
-            ) : (
+            {showBuySection &&
+              (needsContact ? (
+                <LinkCommon href={`tel:${STORE_HOTLINE.replace(/\s/g, "")}`} variant="primary" size="lg" className="flex-1">
+                  <Phone className="w-4 h-4" aria-hidden="true" />
+                  {LABELS.catalog.CONTACT_TO_ORDER}
+                </LinkCommon>
+              ) : (
+                <ButtonCommon
+                  variant="primary"
+                  size="lg"
+                  className="flex-1"
+                  onClick={addPlantToCart}
+                  disabled={!canAddToCart}
+                >
+                  <ShoppingCart className="w-4 h-4" aria-hidden="true" />
+                  {canSell ? LABELS.catalog.ADD_TO_CART : LABELS.catalog.UNAVAILABLE_FOR_PURCHASE}
+                </ButtonCommon>
+              ))}
+            {showRentButton && (
               <ButtonCommon
-                variant="primary"
+                variant={showBuySection ? "outline" : "primary"}
                 size="lg"
                 className="flex-1"
-                onClick={addPlantToCart}
-                disabled={!canAddToCart}
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    navigate("/login", { state: { from: location } });
+                    return;
+                  }
+                  setIsRentalModalOpen(true);
+                }}
               >
-                <ShoppingCart className="w-4 h-4" aria-hidden="true" />
-                {canSell ? LABELS.catalog.ADD_TO_CART : LABELS.catalog.UNAVAILABLE_FOR_PURCHASE}
+                <ShieldCheck className="w-4 h-4" />
+                {LABELS.catalog.RENT}
               </ButtonCommon>
             )}
-            <ButtonCommon variant="outline" size="lg" className="flex-1">
-              <ShieldCheck className="w-4 h-4" />
-              {LABELS.catalog.RENT}
-            </ButtonCommon>
           </div>
         </div>
       </div>
+
+      <RentalRequestModal
+        open={isRentalModalOpen}
+        onClose={() => setIsRentalModalOpen(false)}
+        product={product}
+        variant={selectedVariant}
+      />
     </div>
   );
 };

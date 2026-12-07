@@ -1,9 +1,17 @@
 import { BaseEntity } from "@/types";
 
-export type OrderStatus = "PENDING" | "PAID" | "PROCESSING" | "DELIVERING" | "COMPLETED" | "CANCELLED";
+export type OrderStatus =
+  | "PENDING"
+  | "PAID"
+  | "PROCESSING"
+  | "DELIVERING"
+  | "COMPLETED"
+  | "CANCELLED";
 
 export interface OrderItem extends BaseEntity {
   plant_name: string;
+  plant_size?: string;
+  primary_image?: string | null;
   plant_detail_info: { size: string };
   quantity: number;
   unit_price: string;
@@ -18,6 +26,8 @@ export interface Order extends BaseEntity {
   recipient_name: string;
   recipient_phone: string;
   shipping_address: string;
+  shipper_name?: string;
+  shipper_phone?: string;
   notes: string;
   details: OrderItem[];
   payment?: {
@@ -27,4 +37,53 @@ export interface Order extends BaseEntity {
     expired: boolean;
   } | null;
   payment_url?: string;
+}
+
+export type ReturnRequestType = "EXCHANGE" | "REFUND" | "CARE_SUPPORT";
+
+export type ReturnRequestReason =
+  | "DAMAGED_TRANSIT"
+  | "WRONG_ITEM"
+  | "DISEASE_14D"
+  | "NOT_AS_DESCRIBED"
+  | "OTHER";
+
+export type ReturnRequestStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "REJECTED"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export interface UserReturnRequest extends BaseEntity {
+  return_code: string;
+  order: string;
+  order_code: string;
+  order_detail: string | null;
+  plant_name?: string;
+  plant_sku?: string;
+  plant_size?: string;
+  plant_image?: string | null;
+  request_type: ReturnRequestType;
+  request_type_display?: string;
+  reason: ReturnRequestReason;
+  reason_display?: string;
+  status: ReturnRequestStatus;
+  status_display?: string;
+  quantity: number;
+  refund_amount: string | number;
+  customer_notes?: string;
+  proof_images?: string[];
+  admin_notes?: string;
+  resolution_action?: string;
+}
+
+export interface CreateReturnRequestPayload {
+  order: string;
+  order_detail: string;
+  request_type: ReturnRequestType;
+  reason: ReturnRequestReason;
+  quantity: number;
+  customer_notes: string;
+  proof_images: string[];
 }

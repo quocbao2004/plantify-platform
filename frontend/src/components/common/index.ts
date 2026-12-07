@@ -15,3 +15,4 @@ export * from "./TableCommon";
 export * from "./BadgeCommon";
 export * from "./DateRangeCommon";
 export * from "./AddressAutocompleteCommon";
+export * from "./DocumentTemplateEditorCommon";

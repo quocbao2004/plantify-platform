@@ -20,6 +20,7 @@ import {
   AdminCategoriesPage,
   AdminReturnsPage,
   AdminShippingPage,
+  AdminContractsPage,
 } from "@/features/admin";
 
 export const router = createBrowserRouter([
@@ -69,6 +70,7 @@ export const router = createBrowserRouter([
               { path: "categories", element: <AdminCategoriesPage /> },
               { path: "returns", element: <AdminReturnsPage /> },
               { path: "shipping", element: <AdminShippingPage /> },
+              { path: "contracts", element: <AdminContractsPage /> },
             ],
           },
         ],

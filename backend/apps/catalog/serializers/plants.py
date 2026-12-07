@@ -1,5 +1,6 @@
 import uuid
 from rest_framework import serializers
+from apps.catalog.constants.choices import PlantServiceType
 from apps.catalog.models import Category, Plants, PlantsDetail, Media
 from apps.catalog.utils.plant_code import (
     generate_plant_code_prefix,
@@ -73,6 +74,9 @@ class PlantsSerializer(serializers.ModelSerializer):
     primary_asset_code = serializers.SerializerMethodField()
     assets_count = serializers.SerializerMethodField()
     units_sold = serializers.IntegerField(read_only=True)
+    service_type_display = serializers.CharField(source="get_service_type_display", read_only=True)
+    can_buy = serializers.SerializerMethodField()
+    can_rent = serializers.SerializerMethodField()
 
     class Meta:
         model = Plants
@@ -86,6 +90,10 @@ class PlantsSerializer(serializers.ModelSerializer):
             "care_guide",
             "care_level",
             "light_requirement",
+            "service_type",
+            "service_type_display",
+            "can_buy",
+            "can_rent",
             "is_active",
             "details",
             "variants",
@@ -101,6 +109,12 @@ class PlantsSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "slug", "created_at", "updated_at"]
+
+    def get_can_buy(self, obj):
+        return obj.service_type in (PlantServiceType.BUY_ONLY, PlantServiceType.BOTH)
+
+    def get_can_rent(self, obj):
+        return obj.service_type in (PlantServiceType.RENT_ONLY, PlantServiceType.BOTH)
 
     def get_primary_asset_code(self, obj):
         first_detail = next(iter(obj.details.all()), None)
@@ -168,8 +182,10 @@ class PlantsSerializer(serializers.ModelSerializer):
                 "sale_price_vnd": float(d.sale_price) if d.sale_price is not None else 0,
                 "deposit_vnd": float(d.rental_price) if d.rental_price is not None else 0,
                 "stock_quantity": d.stock_quantity,
-                "can_sell": bool(d.sale_price and d.sale_price > 0),
-                "can_rent": bool(d.rental_price and d.rental_price > 0),
+                "can_sell": obj.service_type in (PlantServiceType.BUY_ONLY, PlantServiceType.BOTH)
+                and bool(d.sale_price and d.sale_price > 0),
+                "can_rent": obj.service_type in (PlantServiceType.RENT_ONLY, PlantServiceType.BOTH)
+                and bool(d.rental_price and d.rental_price > 0),
                 "is_active": d.status == PlantsDetail.PlantStatus.AVAILABLE,
                 "rental_rates": [],
             })
@@ -179,6 +195,9 @@ class PlantsSerializer(serializers.ModelSerializer):
         primary_image_url = self.initial_data.get("primary_image") or self.initial_data.get("primary_image_url")
         sale_price = self.initial_data.get("sale_price") or self.initial_data.get("price")
         rental_price = self.initial_data.get("rental_price")
+        service_type = validated_data.get("service_type", PlantServiceType.BOTH)
+        if service_type == PlantServiceType.BUY_ONLY:
+            rental_price = 0
         stock_quantity = int(self.initial_data.get("stock_quantity") or 1)
 
         plant = Plants.objects.create(**validated_data)
@@ -227,6 +246,9 @@ class PlantsSerializer(serializers.ModelSerializer):
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
+
+        if instance.service_type == PlantServiceType.BUY_ONLY:
+            rental_price = 0
 
         prefix = generate_plant_code_prefix(instance.name)
         detail = instance.details.first()

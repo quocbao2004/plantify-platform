@@ -14,6 +14,7 @@ import {
   HelpCircle,
   Bell,
   Home,
+  FileText,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { LinkCommon } from "@/components/common/LinkCommon";
@@ -55,6 +56,7 @@ const AdminSidebar: React.FC = () => {
   const isOrders = pathname.startsWith("/admin/orders");
   const isShipping = pathname.startsWith("/admin/shipping");
   const isReturns = pathname.startsWith("/admin/returns");
+  const isContracts = pathname.startsWith("/admin/contracts");
   const isPlants = pathname.startsWith("/admin/plants");
   const isCategories = pathname.startsWith("/admin/categories");
   const isConsults = pathname.startsWith("/admin/consults");
@@ -108,6 +110,12 @@ const AdminSidebar: React.FC = () => {
           label={LABELS.admin.SIDEBAR_RETURNS}
           active={isReturns}
           to="/admin/returns"
+        />
+        <NavItem
+          icon={<FileText />}
+          label={LABELS.admin.NAV_CONTRACTS}
+          active={isContracts}
+          to="/admin/contracts"
         />
         <NavItem
           icon={<Leaf />}

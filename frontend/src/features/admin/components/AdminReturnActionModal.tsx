@@ -23,6 +23,18 @@ interface AdminReturnActionModalProps {
   onConfirm: (payload: UpdateAdminReturnPayload) => void;
 }
 
+const formatVndInput = (raw: string | number): string => {
+  const digits = String(raw).replace(/\D/g, "");
+  if (!digits) return "";
+  return new Intl.NumberFormat("vi-VN").format(Number(digits));
+};
+
+const parseVndInput = (formatted: string): number | undefined => {
+  const digits = formatted.replace(/\D/g, "");
+  if (!digits) return undefined;
+  return Number(digits);
+};
+
 export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
   returnRequest,
   open,
@@ -40,7 +52,9 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
       setSelectedStatus(returnRequest.status);
       setSelectedResolution(returnRequest.resolution_action || "RESEND_NEW_PLANT");
       setRefundAmount(
-        returnRequest.refund_amount ? String(returnRequest.refund_amount) : ""
+        returnRequest.refund_amount
+          ? formatVndInput(Math.round(Number(returnRequest.refund_amount)))
+          : ""
       );
       setAdminNotes(returnRequest.admin_notes || "");
     }
@@ -61,7 +75,7 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
     onConfirm({
       status: selectedStatus,
       resolution_action: selectedResolution,
-      refund_amount: refundAmount ? parseFloat(refundAmount) || 0 : undefined,
+      refund_amount: parseVndInput(refundAmount),
       admin_notes: adminNotes.trim() || undefined,
     });
   };
@@ -138,11 +152,17 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
           <TextFieldCommon
             id="return-refund-amount"
             label={LABELS.admin.RETURNS_LABEL_REFUND_AMOUNT}
-            type="number"
+            type="text"
+            inputMode="numeric"
             value={refundAmount}
-            onChange={(e) => setRefundAmount(e.target.value)}
+            onChange={(e) => setRefundAmount(formatVndInput(e.target.value))}
             placeholder={LABELS.admin.PLANTS_FORM_PRICE_PLACEHOLDER}
-            className="text-xs"
+            className="text-xs font-medium"
+            rightElement={
+              <span className="text-xs font-medium text-surface-400 select-none">
+                {LABELS.common.CURRENCY_VND_CODE}
+              </span>
+            }
           />
         )}
 

@@ -136,6 +136,7 @@ export function normalizeProduct(product: ApiProduct, apiBaseUrl: string): Produ
     primary_image: primaryImage,
     min_sale_price_vnd: positiveNumber(product.min_sale_price_vnd) ?? positiveNumber(product.sale_price)
       ?? (salePrices.length ? Math.min(...salePrices) : undefined),
+    min_rental_price_vnd: positiveNumber(product.min_rental_price_vnd) ?? positiveNumber(product.rental_price),
     variants,
     images,
   };
