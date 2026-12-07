@@ -1,0 +1,265 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { QueryProvider } from "@/app/providers/QueryProvider";
+import { AdminMaintenancePage } from "@/features/admin/pages/AdminMaintenancePage";
+import { adminMaintenanceApi } from "@/features/admin/api/adminMaintenanceApi";
+import { adminStaffApi } from "@/features/admin/api/adminStaffApi";
+import { StaffTasksPage } from "@/features/staff/pages/StaffTasksPage";
+import { staffTasksApi } from "@/features/staff/api/staffTasksApi";
+import { AdminCreateUserModal } from "@/features/admin/components/AdminCreateUserModal";
+import { ProofImageUploader } from "@/features/staff/components/ProofImageUploader";
+import { LABELS } from "@/constants/labels";
+
+vi.mock("@/services/notifications", () => ({
+  notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
+}));
+
+vi.mock("lucide-react", () => ({
+  CalendarClock: () => null,
+  CheckCircle2: () => null,
+  Play: () => null,
+  RefreshCw: () => null,
+  Search: () => null,
+  Sparkles: () => null,
+  UserCheck: () => null,
+  CalendarCheck: () => null,
+  Truck: () => null,
+  ChevronDown: () => null,
+  ChevronLeft: () => null,
+  ChevronRight: () => null,
+  X: () => null,
+  Sprout: () => null,
+  AlertCircle: () => null,
+  UploadCloud: () => null,
+  Loader2: () => null,
+  Trash2: () => null,
+}));
+
+vi.mock("@/features/admin/api/adminMaintenanceApi", () => ({
+  adminMaintenanceApi: {
+    getTasks: vi.fn(),
+    updateTask: vi.fn(),
+    autoAssignTasks: vi.fn(),
+    runScheduler: vi.fn(),
+  },
+}));
+
+vi.mock("@/features/admin/api/adminStaffApi", () => ({
+  adminStaffApi: {
+    getStaffList: vi.fn(),
+    updateStaff: vi.fn(),
+  },
+}));
+
+vi.mock("@/features/staff/api/staffTasksApi", () => ({
+  staffTasksApi: {
+    getMyTasks: vi.fn(),
+    startDelivery: vi.fn(),
+    submitPOD: vi.fn(),
+    startMaintenance: vi.fn(),
+    completeMaintenance: vi.fn(),
+    uploadImage: vi.fn(),
+  },
+}));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  if (typeof HTMLDialogElement !== "undefined") {
+    HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    });
+    HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    });
+  }
+});
+
+afterEach(cleanup);
+
+describe("AdminMaintenancePage", () => {
+  it("renders scheduled maintenance tasks and triggers auto-assign", async () => {
+    vi.mocked(adminMaintenanceApi.getTasks).mockResolvedValue({
+      count: 1,
+      next: null,
+      previous: null,
+      results: [
+        {
+          id: "task-1",
+          rental_contract: "contract-1",
+          contract_code: "HD-001",
+          delivery_address: "123 Nguyễn Huệ, Quận 1",
+          recipient_name: "Anh Nam",
+          recipient_phone: "0909111222",
+          plant_names: ["Kim tiền"],
+          staff: null,
+          staff_name: "",
+          staff_phone: "",
+          task_code: "MT-1234",
+          task_type: "PERIODIC_CARE",
+          title: "Chăm sóc định kỳ lần 1",
+          scheduled_date: "2026-12-08T09:00:00Z",
+          status: "SCHEDULED",
+          health_status: "GOOD",
+          reschedule_count: 0,
+          created_at: "2026-12-07T08:00:00Z",
+          updated_at: "2026-12-07T08:00:00Z",
+        },
+      ],
+    });
+    vi.mocked(adminStaffApi.getStaffList).mockResolvedValue([]);
+    vi.mocked(adminMaintenanceApi.autoAssignTasks).mockResolvedValue({
+      success: true,
+      maintenance_processed: 1,
+      maintenance_assigned: 1,
+    });
+
+    render(
+      <MemoryRouter>
+        <QueryProvider>
+          <AdminMaintenancePage />
+        </QueryProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("MT-1234")).toBeDefined();
+
+    fireEvent.click(screen.getByText(LABELS.admin.MAINTENANCE_ACTION_AUTO_ASSIGN));
+    await waitFor(() => {
+      expect(adminMaintenanceApi.autoAssignTasks).toHaveBeenCalledWith({ horizon_days: 7 });
+    });
+  });
+});
+
+describe("StaffTasksPage", () => {
+  it("renders assigned shipments and switches to maintenance tab", async () => {
+    vi.mocked(staffTasksApi.getMyTasks).mockResolvedValue({
+      success: true,
+      staff: {
+        id: "staff-1",
+        staff_code: "NV-001",
+        is_available: true,
+        max_daily_tasks: 8,
+        service_areas: ["Quận 1"],
+      },
+      summary: {
+        open_shipments: 1,
+        pending_confirm_shipments: 0,
+        open_maintenance: 1,
+      },
+      shipments: [
+        {
+          id: "ship-1",
+          ship_code: "SHIP-001",
+          order_code: "PL-100",
+          status: "ASSIGNED",
+          recipient_name: "Chị Lan",
+          recipient_phone: "0909222333",
+          delivery_address: "10 Lê Lợi, Quận 1",
+          cod_amount: 0,
+          cod_collected: 0,
+          created_at: "2026-12-07T08:00:00Z",
+          updated_at: "2026-12-07T08:00:00Z",
+        },
+      ],
+      maintenance_tasks: [
+        {
+          id: "mt-1",
+          rental_contract: "c-1",
+          contract_code: "HD-009",
+          delivery_address: "20 Pasteur, Quận 1",
+          recipient_name: "Công ty XYZ",
+          recipient_phone: "0909444555",
+          plant_names: ["Bàng Singapore"],
+          task_code: "MT-999",
+          task_type: "PERIODIC_CARE",
+          title: "Chăm sóc định kỳ lần 1",
+          scheduled_date: "2026-12-08T09:00:00Z",
+          status: "SCHEDULED",
+          health_status: "GOOD",
+          reschedule_count: 0,
+          created_at: "2026-12-07T08:00:00Z",
+          updated_at: "2026-12-07T08:00:00Z",
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter>
+        <QueryProvider>
+          <StaffTasksPage />
+        </QueryProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/SHIP-001/)).toBeDefined();
+    fireEvent.click(screen.getByText(/Chăm sóc & Bảo trì/));
+    expect(await screen.findByText(/MT-999/)).toBeDefined();
+  });
+});
+
+describe("AdminCreateUserModal", () => {
+  it("validates and submits new user payload", () => {
+    const onSubmit = vi.fn();
+    render(
+      <AdminCreateUserModal
+        open
+        defaultRole="DELIVERY"
+        roleOptions={[
+          { value: "CUSTOMER", label: "Khách hàng" },
+          { value: "DELIVERY", label: "Nhân viên giao hàng" },
+        ]}
+        onClose={vi.fn()}
+        onSubmit={onSubmit}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("email@plantify.vn"), {
+      target: { value: "shipper2@plantify.vn" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Nguyễn Văn A"), {
+      target: { value: "Trần Văn Giao" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(LABELS.admin.ACCOUNTS_CREATE_PASSWORD_PLACEHOLDER), {
+      target: { value: "Password123!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: LABELS.admin.ACCOUNTS_CREATE_SUBMIT }));
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      email: "shipper2@plantify.vn",
+      full_name: "Trần Văn Giao",
+      phone: undefined,
+      password: "Password123!",
+      role: "DELIVERY",
+      is_active: true,
+    });
+  });
+});
+
+describe("ProofImageUploader", () => {
+  it("uploads image file from device and passes returned url", async () => {
+    vi.mocked(staffTasksApi.uploadImage).mockResolvedValue({
+      url: "http://localhost:8001/media/plants/pod.jpg",
+      relative_url: "/media/plants/pod.jpg",
+    });
+    const onChange = vi.fn();
+
+    render(
+      <ProofImageUploader
+        id="test-pod-upload"
+        label="Ảnh bằng chứng giao cây (POD)"
+        value=""
+        onChange={onChange}
+      />
+    );
+
+    const input = document.getElementById("test-pod-upload") as HTMLInputElement;
+    const file = new File(["img"], "pod.jpg", { type: "image/jpeg" });
+    fireEvent.change(input, { target: { files: [file] } });
+
+    await waitFor(() => {
+      expect(staffTasksApi.uploadImage).toHaveBeenCalledWith(file);
+      expect(onChange).toHaveBeenCalledWith("http://localhost:8001/media/plants/pod.jpg");
+    });
+  });
+});

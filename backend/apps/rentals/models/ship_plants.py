@@ -72,6 +72,11 @@ class ShipPlants(UUIDTimeStampedModel):
         blank=True,
         verbose_name="Thời gian dự kiến giao",
     )
+    assigned_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Thời điểm phân công",
+    )
     delivered_date = models.DateTimeField(
         null=True,
         blank=True,
@@ -81,6 +86,10 @@ class ShipPlants(UUIDTimeStampedModel):
         null=True,
         blank=True,
         verbose_name="Thời gian Admin xác nhận hoàn tất",
+    )
+    reschedule_count = models.PositiveSmallIntegerField(
+        default=0,
+        verbose_name="Số lần hẹn lại giao nhận",
     )
     delivery_address = models.TextField(
         verbose_name="Địa chỉ giao nhận",

@@ -18,6 +18,8 @@ export interface Order extends BaseEntity {
   recipient_name: string;
   recipient_phone: string;
   shipping_address: string;
+  shipper_name?: string;
+  shipper_phone?: string;
   notes: string;
   details: OrderItem[];
   payment?: {

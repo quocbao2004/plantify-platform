@@ -1,0 +1,59 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { staffTasksApi } from "../api/staffTasksApi";
+import { CompleteCarePayload, SubmitPODPayload } from "../types";
+import { MESSAGES } from "@/constants/messages";
+
+export const STAFF_TASKS_QUERY_KEY = ["staff-my-tasks"] as const;
+
+export const useStaffMyTasks = (statusFilter: "OPEN" | "ALL" = "OPEN") => {
+  return useQuery({
+    queryKey: [...STAFF_TASKS_QUERY_KEY, statusFilter],
+    queryFn: () => staffTasksApi.getMyTasks(statusFilter),
+  });
+};
+
+export const useStartDelivery = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (shipmentId: string) => staffTasksApi.startDelivery(shipmentId),
+    meta: { successMessage: MESSAGES.STAFF_TASK_STARTED },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};
+
+export const useSubmitShipmentPOD = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shipmentId, payload }: { shipmentId: string; payload: SubmitPODPayload }) =>
+      staffTasksApi.submitPOD(shipmentId, payload),
+    meta: { successMessage: MESSAGES.STAFF_TASK_COMPLETED },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};
+
+export const useStartMaintenance = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (taskId: string) => staffTasksApi.startMaintenance(taskId),
+    meta: { successMessage: MESSAGES.STAFF_TASK_STARTED },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};
+
+export const useCompleteMaintenance = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ taskId, payload }: { taskId: string; payload: CompleteCarePayload }) =>
+      staffTasksApi.completeMaintenance(taskId, payload),
+    meta: { successMessage: MESSAGES.STAFF_TASK_COMPLETED },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};

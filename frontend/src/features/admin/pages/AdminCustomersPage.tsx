@@ -12,18 +12,24 @@ import {
   RefreshCw,
   Truck,
   Wrench,
+  SlidersHorizontal,
+  UserPlus,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon, type SelectOption } from "@/components/common/SelectCommon";
+import { CheckboxCommon } from "@/components/common/CheckboxCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { ModalCommon } from "@/components/common/ModalCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { MESSAGES, VALIDATION_MESSAGES } from "@/constants/messages";
 import { notify } from "@/services/notifications";
-import { useAdminUsers, useUpdateAdminUser } from "../hooks/useAdminUsers";
-import { AdminUser } from "../types";
+import { useAdminUsers, useCreateAdminUser, useUpdateAdminUser } from "../hooks/useAdminUsers";
+import { useAdminStaffList, useUpdateAdminStaff } from "../hooks/useAdminStaff";
+import { AdminStaffConfigModal } from "../components/AdminStaffConfigModal";
+import { AdminCreateUserModal } from "../components/AdminCreateUserModal";
+import { AdminStaffProfile, AdminUser } from "../types";
 
 type AccountTab = "CUSTOMERS" | "STAFF";
 
@@ -58,6 +64,12 @@ export const AdminCustomersPage: React.FC = () => {
 
   // Selected user for Lock/Unlock Confirm Modal
   const [targetToggleUser, setTargetToggleUser] = useState<AdminUser | null>(null);
+  const [configStaff, setConfigStaff] = useState<AdminStaffProfile | null>(null);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+
+  const { data: staffProfiles = [] } = useAdminStaffList();
+  const { mutate: updateStaffConfig, isPending: isUpdatingStaffConfig } = useUpdateAdminStaff();
+  const { mutate: createUser, isPending: isCreatingUser } = useCreateAdminUser();
 
   // Determine role query:
   // Tab Khách hàng: full role CUSTOMER
@@ -243,11 +255,6 @@ export const AdminCustomersPage: React.FC = () => {
     { value: "ADMIN", label: LABELS.admin.CUSTOMERS_ROLE_ADMIN },
   ];
 
-  const statusEditOptions: readonly SelectOption[] = [
-    { value: "true", label: LABELS.admin.CUSTOMERS_STATUS_ACTIVE },
-    { value: "false", label: LABELS.admin.CUSTOMERS_STATUS_BLOCKED },
-  ];
-
   // Định nghĩa các cột cho TableCommon dựa theo activeTab
   const columns: TableColumn<AdminUser>[] = useMemo(
     () => [
@@ -357,6 +364,24 @@ export const AdminCustomersPage: React.FC = () => {
               <Eye className="w-4 h-4" />
             </ButtonCommon>
 
+            {/* Staff workload/area config button on STAFF tab */}
+            {activeTab === "STAFF" && (() => {
+              const matchedStaff = staffProfiles.find((s) => s.user.id === user.id);
+              if (!matchedStaff) return null;
+              return (
+                <ButtonCommon
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfigStaff(matchedStaff)}
+                  className="w-8 h-8 p-0 rounded-lg text-surface-500 hover:text-brand hover:bg-brand/10 transition-colors"
+                  title={LABELS.admin.STAFF_CONFIG_BTN}
+                  aria-label={LABELS.admin.STAFF_CONFIG_BTN}
+                >
+                  <SlidersHorizontal className="w-4 h-4" />
+                </ButtonCommon>
+              );
+            })()}
+
             {/* Edit button */}
             <ButtonCommon
               variant="ghost"
@@ -422,6 +447,16 @@ export const AdminCustomersPage: React.FC = () => {
               ? LABELS.admin.ACCOUNTS_TOTAL_CUSTOMERS(totalCount)
               : LABELS.admin.ACCOUNTS_TOTAL_STAFF(totalCount)}
           </span>
+
+          <ButtonCommon
+            variant="brand"
+            size="sm"
+            onClick={() => setIsCreateModalOpen(true)}
+            className="gap-1.5 h-9 px-3.5 text-xs font-semibold rounded-lg shadow-2xs"
+          >
+            <UserPlus className="w-3.5 h-3.5" />
+            <span>{LABELS.admin.ACCOUNTS_ACTION_CREATE}</span>
+          </ButtonCommon>
 
           <ButtonCommon
             variant="outline"
@@ -755,8 +790,8 @@ export const AdminCustomersPage: React.FC = () => {
               required
             />
 
-            {/* Role & Status */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Role & Active Status */}
+            <div className="space-y-3">
               <SelectCommon
                 label={LABELS.admin.CUSTOMERS_EDIT_ROLE}
                 options={roleEditOptions}
@@ -766,17 +801,20 @@ export const AdminCustomersPage: React.FC = () => {
                 }
               />
 
-              <SelectCommon
-                label={LABELS.admin.CUSTOMERS_EDIT_STATUS}
-                options={statusEditOptions}
-                value={String(editFormData.is_active)}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    is_active: e.target.value === "true",
-                  }))
-                }
-              />
+              <div className="pt-1">
+                <CheckboxCommon
+                  id="edit-user-is-active"
+                  label={LABELS.admin.CUSTOMERS_FILTER_ACTIVE}
+                  checked={editFormData.is_active}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      is_active: e.target.checked,
+                    }))
+                  }
+                  labelClassName="text-xs font-medium text-surface-700"
+                />
+              </div>
             </div>
 
             {/* Modal actions */}
@@ -805,6 +843,32 @@ export const AdminCustomersPage: React.FC = () => {
           </FormCommon>
         )}
       </ModalCommon>
+
+      <AdminStaffConfigModal
+        staff={configStaff}
+        open={Boolean(configStaff)}
+        isLoading={isUpdatingStaffConfig}
+        onClose={() => setConfigStaff(null)}
+        onSubmit={(id, payload) => {
+          updateStaffConfig(
+            { id, payload },
+            { onSuccess: () => setConfigStaff(null) }
+          );
+        }}
+      />
+
+      <AdminCreateUserModal
+        open={isCreateModalOpen}
+        defaultRole={activeTab === "STAFF" ? "STAFF" : "CUSTOMER"}
+        isLoading={isCreatingUser}
+        roleOptions={roleEditOptions}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSubmit={(payload) => {
+          createUser(payload, {
+            onSuccess: () => setIsCreateModalOpen(false),
+          });
+        }}
+      />
     </div>
   );
 };

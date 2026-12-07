@@ -32,25 +32,81 @@ class RentalOrderDetailSerializer(serializers.ModelSerializer):
 
 class MaintenanceTaskSerializer(serializers.ModelSerializer):
     staff_info = StaffSerializer(source="staff", read_only=True)
+    staff_name = serializers.CharField(source="staff.user.full_name", read_only=True, default="")
+    staff_phone = serializers.CharField(source="staff.user.phone", read_only=True, default="")
+    contract_code = serializers.CharField(source="rental_contract.contract_code", read_only=True, default="")
+    delivery_address = serializers.CharField(source="rental_contract.rental_order.delivery_address", read_only=True, default="")
+    recipient_name = serializers.CharField(source="rental_contract.rental_order.recipient_name", read_only=True, default="")
+    recipient_phone = serializers.CharField(source="rental_contract.rental_order.recipient_phone", read_only=True, default="")
+    task_type_display = serializers.CharField(source="get_task_type_display", read_only=True)
+    status_display = serializers.CharField(source="get_status_display", read_only=True)
+    health_status_display = serializers.CharField(source="get_health_status_display", read_only=True)
+    plant_names = serializers.SerializerMethodField()
 
     class Meta:
         model = MaintenanceTask
         fields = [
             "id",
             "rental_contract",
+            "contract_code",
+            "delivery_address",
+            "recipient_name",
+            "recipient_phone",
+            "plant_names",
             "staff",
             "staff_info",
+            "staff_name",
+            "staff_phone",
             "task_code",
+            "task_type",
+            "task_type_display",
             "title",
             "scheduled_date",
+            "assigned_at",
             "completed_date",
             "status",
+            "status_display",
             "health_status",
+            "health_status_display",
+            "proof_image",
+            "reschedule_count",
             "notes",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "task_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
+
+    def get_plant_names(self, obj):
+        order = getattr(obj.rental_contract, "rental_order", None)
+        if not order or not hasattr(order, "details"):
+            return []
+        return [
+            d.plant_detail.plant.name
+            for d in order.details.all()[:5]
+            if d.plant_detail and d.plant_detail.plant
+        ]
+
+
+class CompleteMaintenanceTaskInputSerializer(serializers.Serializer):
+    health_status = serializers.ChoiceField(choices=MaintenanceTask.HealthStatus.choices)
+    proof_image = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class RescheduleMaintenanceTaskInputSerializer(serializers.Serializer):
+    scheduled_date = serializers.DateTimeField()
+    reason = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class ReportPlantIssueInputSerializer(serializers.Serializer):
+    description = serializers.CharField(min_length=5, max_length=1000)
+    scheduled_date = serializers.DateTimeField(required=False, allow_null=True)
+
+
+class AutoAssignTasksInputSerializer(serializers.Serializer):
+    task_ids = serializers.ListField(child=serializers.UUIDField(), required=False, default=list)
+    horizon_days = serializers.IntegerField(min_value=1, max_value=90, required=False, default=7)
+    force = serializers.BooleanField(required=False, default=False)
 
 
 class ShipPlantsSerializer(serializers.ModelSerializer):
@@ -84,8 +140,10 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "status",
             "status_display",
             "scheduled_date",
+            "assigned_at",
             "delivered_date",
             "confirmed_date",
+            "reschedule_count",
             "delivery_address",
             "recipient_name",
             "recipient_phone",
@@ -100,7 +158,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "ship_code", "created_at", "updated_at"]
+        read_only_fields = ["id", "ship_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
 
     def to_internal_value(self, data):
         if hasattr(data, "copy"):

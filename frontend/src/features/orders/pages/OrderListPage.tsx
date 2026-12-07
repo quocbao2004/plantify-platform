@@ -106,6 +106,19 @@ export function OrderListPage() {
           </ul>
           <p className="break-words text-sm">{order.recipient_name} · {order.recipient_phone}</p>
           <p className="break-words text-sm text-surface-600">{order.shipping_address}</p>
+          {(order.status === "DELIVERING" || order.shipper_name) && (
+            <div className="mt-2 rounded-md border border-surface-200 bg-surface-50 px-3 py-2 text-xs text-surface-700">
+              <span className="font-semibold text-surface-900">Người giao hàng: </span>
+              {order.shipper_name ? (
+                <span>
+                  {order.shipper_name}
+                  {order.shipper_phone ? ` · ${order.shipper_phone}` : ""}
+                </span>
+              ) : (
+                <span className="text-surface-500">Đang điều phối nhân viên giao hàng</span>
+              )}
+            </div>
+          )}
           {order.notes && <p className="break-words text-sm text-surface-600">{order.notes}</p>}
           {order.payment?.method === "VNPAY" && (
             <div className="mt-3 space-y-2 border-t border-surface-200 pt-3 text-sm">
