@@ -1,4 +1,5 @@
 from .rentals import (
+    ContractTemplateSerializer,
     RentalOrderSerializer,
     RentalOrderDetailSerializer,
     RentalContractSerializer,
@@ -7,6 +8,7 @@ from .rentals import (
 )
 
 __all__ = [
+    "ContractTemplateSerializer",
     "RentalOrderSerializer",
     "RentalOrderDetailSerializer",
     "RentalContractSerializer",

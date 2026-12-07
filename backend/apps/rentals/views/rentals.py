@@ -43,13 +43,29 @@ class RentalOrderDetailView(generics.RetrieveUpdateDestroyAPIView):
 class RentalContractListCreateView(generics.ListCreateAPIView):
     serializer_class = RentalContractSerializer
     permission_classes = [permissions.IsAuthenticated]
-    queryset = RentalContract.objects.all().select_related("rental_order").prefetch_related("maintenance_tasks", "ship_tasks")
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = RentalContract.objects.all().select_related(
+            "rental_order__user", "template"
+        ).prefetch_related("maintenance_tasks", "ship_tasks")
+        if not user.is_staff:
+            queryset = queryset.filter(rental_order__user=user)
+        return queryset
 
 
 class RentalContractDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = RentalContractSerializer
     permission_classes = [permissions.IsAuthenticated]
-    queryset = RentalContract.objects.all().select_related("rental_order").prefetch_related("maintenance_tasks", "ship_tasks")
+
+    def get_queryset(self):
+        user = self.request.user
+        queryset = RentalContract.objects.all().select_related(
+            "rental_order__user", "template"
+        ).prefetch_related("maintenance_tasks", "ship_tasks")
+        if not user.is_staff:
+            queryset = queryset.filter(rental_order__user=user)
+        return queryset
 
 
 class MaintenanceTaskListCreateView(generics.ListCreateAPIView):

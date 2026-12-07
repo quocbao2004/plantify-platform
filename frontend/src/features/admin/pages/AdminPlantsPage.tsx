@@ -33,6 +33,8 @@ import {
   ADMIN_PLANT_STATUS_CONFIG,
   ADMIN_PLANT_STATUS_FILTER_OPTIONS,
   ADMIN_PLANT_TABS,
+  ADMIN_PLANT_SERVICE_TYPE_CONFIG,
+  ADMIN_PLANT_SERVICE_TYPE_FILTER_OPTIONS,
 } from "../constants/plants";
 import { AdminPlantFormModal } from "../components/AdminPlantFormModal";
 import { AdminPlantDetailModal } from "../components/AdminPlantDetailModal";
@@ -42,6 +44,7 @@ export const AdminPlantsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [serviceTypeFilter, setServiceTypeFilter] = useState<string>("ALL");
   const [activeTab, setActiveTab] = useState<string>("ALL");
 
   // Modals state
@@ -67,6 +70,7 @@ export const AdminPlantsPage: React.FC = () => {
     search: searchTerm.trim() || undefined,
     category: categoryFilter !== "ALL" ? categoryFilter : undefined,
     is_active: effectiveIsActive,
+    service_type: serviceTypeFilter !== "ALL" ? serviceTypeFilter : undefined,
   });
 
   const { data: categoriesData } = useAdminCategories();
@@ -195,14 +199,48 @@ export const AdminPlantsPage: React.FC = () => {
         ),
       },
       {
+        key: "service_type",
+        header: LABELS.admin.PLANTS_COL_SERVICE_TYPE,
+        align: "center",
+        render: (row) => {
+          const serviceConfig =
+            ADMIN_PLANT_SERVICE_TYPE_CONFIG[row.service_type || "BOTH"];
+          return (
+            <BadgeCommon variant={serviceConfig.variant} size="sm">
+              {serviceConfig.label}
+            </BadgeCommon>
+          );
+        },
+      },
+      {
         key: "price",
         header: LABELS.admin.PLANTS_COL_PRICE,
         align: "right",
-        render: (row) => (
-          <span className="font-bold text-brand-dark font-serif text-xs">
-            {formatCurrencyVND(row.sale_price ?? 0)}
-          </span>
-        ),
+        render: (row) => {
+          const serviceType = row.service_type || "BOTH";
+          return (
+            <div className="space-y-0.5">
+              {serviceType !== "RENT_ONLY" && (
+                <p className="font-bold text-brand-dark font-serif text-xs">
+                  {formatCurrencyVND(row.sale_price ?? 0)}
+                </p>
+              )}
+              {serviceType !== "BUY_ONLY" && (row.rental_price ?? 0) > 0 && (
+                <p className="text-[11px] font-medium text-amber-700">
+                  {formatCurrencyVND(row.rental_price ?? 0)}{" "}
+                  <span className="text-surface-400">
+                    {LABELS.admin.PLANTS_RENTAL_PER_MONTH_SHORT}
+                  </span>
+                </p>
+              )}
+              {serviceType === "RENT_ONLY" && (row.rental_price ?? 0) <= 0 && (
+                <p className="font-bold text-brand-dark font-serif text-xs">
+                  {formatCurrencyVND(0)}
+                </p>
+              )}
+            </div>
+          );
+        },
       },
       {
         key: "variants",
@@ -430,6 +468,16 @@ export const AdminPlantsPage: React.FC = () => {
                 options={categoryFilterOptions}
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
+                className="h-9 text-xs"
+              />
+            </div>
+
+            {/* Service Type Filter */}
+            <div className="w-40">
+              <SelectCommon
+                options={ADMIN_PLANT_SERVICE_TYPE_FILTER_OPTIONS}
+                value={serviceTypeFilter}
+                onChange={(e) => setServiceTypeFilter(e.target.value)}
                 className="h-9 text-xs"
               />
             </div>

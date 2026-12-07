@@ -1,11 +1,16 @@
 from django.db import transaction
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, serializers
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from apps.orders.constants.returns import CANCEL_ORDER_ONLY_PENDING_ERROR
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.orders.serializers import PurchaseOrderDetailSerializer, PurchaseOrderSerializer
-from apps.orders.services.checkout import update_order_status
+from apps.orders.services.checkout import restore_stock, update_order_status
+from apps.orders.services.shipment import cancel_shipments_for_purchase_order
 from apps.payments.models import Transaction
 from config.exceptions import ConflictError
 
@@ -107,3 +112,29 @@ class PurchaseOrderDetailItemListCreateView(generics.ListAPIView):
         if self.request.user.is_staff:
             return queryset
         return queryset.filter(purchase_order__user=self.request.user)
+
+
+class CustomerCancelOrderView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        order = get_object_or_404(
+            PurchaseOrder.objects.select_for_update(),
+            pk=pk,
+            user=request.user,
+        )
+        if order.status != PurchaseOrder.OrderStatus.PENDING:
+            raise ConflictError(CANCEL_ORDER_ONLY_PENDING_ERROR)
+
+        if order.checkout_key is not None:
+            if not update_order_status(order.pk, PurchaseOrder.OrderStatus.CANCELLED):
+                raise ConflictError(CANCEL_ORDER_ONLY_PENDING_ERROR)
+            order.refresh_from_db()
+        else:
+            restore_stock(order)
+            cancel_shipments_for_purchase_order(order)
+            order.status = PurchaseOrder.OrderStatus.CANCELLED
+            order.save(update_fields=["status", "updated_at"])
+
+        return Response(PurchaseOrderSerializer(order).data)

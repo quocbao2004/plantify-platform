@@ -1,5 +1,6 @@
 from django.db import models
 from apps.common.models.base import UUIDTimeStampedModel
+from .contract_template import ContractTemplate
 from .rental_order import RentalOrder
 
 
@@ -53,6 +54,19 @@ class RentalContract(UUIDTimeStampedModel):
     )
     terms_and_conditions = models.TextField(blank=True, verbose_name="Điều khoản hợp đồng")
     contract_file_url = models.URLField(max_length=500, blank=True, verbose_name="File hợp đồng (PDF)")
+    template = models.ForeignKey(
+        ContractTemplate,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="contracts",
+        verbose_name="Mẫu hợp đồng sử dụng",
+    )
+    contract_data = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="Dữ liệu thuộc tính động của hợp đồng",
+    )
 
     class Meta:
         db_table = "rental_contracts"

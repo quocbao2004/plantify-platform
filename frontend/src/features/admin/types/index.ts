@@ -149,6 +149,8 @@ export interface AdminPlantDetailItem {
   }>;
 }
 
+export type AdminPlantServiceType = "BUY_ONLY" | "RENT_ONLY" | "BOTH";
+
 export interface AdminPlant {
   id: string;
   category: string;
@@ -157,6 +159,10 @@ export interface AdminPlant {
   slug: string;
   description?: string;
   care_guide?: string;
+  service_type?: AdminPlantServiceType;
+  service_type_display?: string;
+  can_buy?: boolean;
+  can_rent?: boolean;
   is_active: boolean;
   details?: AdminPlantDetailItem[];
   primary_image?: string | null;
@@ -178,6 +184,7 @@ export interface AdminPlantQueryParams {
   search?: string;
   category?: string;
   is_active?: string;
+  service_type?: string;
   ordering?: string;
   page?: number;
   page_size?: number;
@@ -188,6 +195,7 @@ export interface CreateAdminPlantPayload {
   category: string;
   description?: string;
   care_guide?: string;
+  service_type?: AdminPlantServiceType;
   is_active?: boolean;
   primary_image?: string;
   sale_price?: number;
@@ -200,6 +208,7 @@ export interface UpdateAdminPlantPayload {
   category?: string;
   description?: string;
   care_guide?: string;
+  service_type?: AdminPlantServiceType;
   is_active?: boolean;
   primary_image?: string;
   sale_price?: number;
@@ -417,4 +426,114 @@ export interface UpdateAdminShipmentPayload {
   shipper_notes?: string;
   admin_notes?: string;
   cod_collected?: number;
+}
+
+// ─── Admin Rental Contracts & Templates Types ──────────────────────────────
+
+export interface AdminContractTemplate {
+  id: string;
+  name: string;
+  description: string;
+  content_html: string;
+  header_text: string;
+  footer_text: string;
+  repeat_header_footer: boolean;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdateContractTemplatePayload {
+  name?: string;
+  description?: string;
+  content_html?: string;
+  header_text?: string;
+  footer_text?: string;
+  repeat_header_footer?: boolean;
+  is_default?: boolean;
+}
+
+export interface AdminRentalOrder {
+  id: string;
+  order_code: string;
+  user_email: string;
+  start_date: string;
+  end_date: string;
+  total_rental_amount: number | string;
+  deposit_amount: number | string;
+  status: string;
+  delivery_address: string;
+  recipient_name: string;
+  recipient_phone: string;
+  notes?: string;
+  details?: Array<{
+    id: string;
+    quantity: number;
+    rental_price: number | string;
+    plant_detail_info?: {
+      sku?: string;
+      size?: string;
+      sale_price?: number | string;
+      plant_name?: string;
+    };
+  }>;
+}
+
+export interface AdminRentalContract {
+  id: string;
+  rental_order: string;
+  order_code?: string;
+  customer_name?: string;
+  customer_phone?: string;
+  template?: string | null;
+  template_name?: string;
+  contract_code: string;
+  signed_date?: string | null;
+  start_date: string;
+  end_date: string;
+  total_value: number | string;
+  deposit_amount: number | string;
+  status: "DRAFT" | "ACTIVE" | "COMPLETED" | "TERMINATED";
+  status_display?: string;
+  contract_data?: Record<string, unknown>;
+  terms_and_conditions?: string;
+  contract_file_url?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateRentalContractPayload {
+  rental_order: string;
+  template?: string;
+  contract_code: string;
+  start_date: string;
+  end_date: string;
+  total_value: number;
+  deposit_amount: number;
+  status?: string;
+  contract_data: Record<string, unknown>;
+  terms_and_conditions?: string;
+}
+
+export interface ContractPreviewPayload {
+  template_id?: string;
+  rental_order_id?: string;
+  content_html?: string;
+  contract_code?: string;
+  start_date?: string;
+  end_date?: string;
+  total_value?: number;
+  deposit_amount?: number;
+  contract_data?: Record<string, unknown>;
+}
+
+export interface ContractPreviewResponse {
+  template_id: string;
+  template_name: string;
+  header_text: string;
+  footer_text: string;
+  repeat_header_footer: boolean;
+  deposit_amount: string;
+  deposit_percent: number;
+  rendered_html: string;
 }

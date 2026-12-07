@@ -1,8 +1,10 @@
 from django.urls import path
 from apps.orders.views import (
+    CustomerCancelOrderView,
     PurchaseOrderListCreateView,
     PurchaseOrderDetailView,
     PurchaseOrderDetailItemListCreateView,
+    ReturnProofUploadView,
     ReturnRequestListCreateView,
     ReturnRequestDetailView,
     ShipmentListCreateView,
@@ -20,6 +22,7 @@ urlpatterns = [
     # Purchase Orders (Customer & Staff)
     path("purchase-orders/", PurchaseOrderListCreateView.as_view(), name="purchase-order-list"),
     path("purchase-orders/<uuid:pk>/", PurchaseOrderDetailView.as_view(), name="purchase-order-detail"),
+    path("purchase-orders/<uuid:pk>/cancel/", CustomerCancelOrderView.as_view(), name="purchase-order-cancel"),
     path("purchase-order-details/", PurchaseOrderDetailItemListCreateView.as_view(), name="purchase-order-detail-items"),
 
     # Admin Aliases
@@ -28,6 +31,7 @@ urlpatterns = [
 
     # Return & Exchange Requests
     path("return-requests/", ReturnRequestListCreateView.as_view(), name="return-request-list"),
+    path("return-requests/upload-proof/", ReturnProofUploadView.as_view(), name="return-proof-upload"),
     path("return-requests/<uuid:pk>/", ReturnRequestDetailView.as_view(), name="return-request-detail"),
     path("admin/returns/", ReturnRequestListCreateView.as_view(), name="admin-return-list"),
     path("admin/returns/<uuid:pk>/", ReturnRequestDetailView.as_view(), name="admin-return-detail"),
