@@ -13,7 +13,7 @@ import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { LinkCommon } from "@/components/common/LinkCommon";
 import { formatCurrencyVND } from "@/utils/formatCurrency";
-import { AdminShipment } from "../types";
+import { AdminShipment, AdminShipmentStatus } from "../types";
 import { ADMIN_SHIPMENT_STATUS, ADMIN_SHIPMENT_STATUS_CONFIG } from "../constants/shipping";
 
 interface AdminShipmentDetailModalProps {
@@ -55,6 +55,28 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
     typeof shipment.cod_collected === "string"
       ? parseFloat(shipment.cod_collected) || 0
       : shipment.cod_collected;
+
+  const shipperFullName =
+    shipment.staff_info?.user?.full_name || shipment.shipper_name || shipment.staff_name || "";
+  const shipperPhone =
+    shipment.staff_info?.user?.phone || shipment.shipper_phone || shipment.staff_phone || "";
+  const shipperEmail =
+    shipment.staff_info?.user?.email || shipment.shipper_email || "";
+  const shipperCode = shipment.staff_info?.staff_code || "";
+  const isShippingOrBeyond = new Set<AdminShipmentStatus>([
+    ADMIN_SHIPMENT_STATUS.ASSIGNED,
+    ADMIN_SHIPMENT_STATUS.SHIPPING,
+    ADMIN_SHIPMENT_STATUS.DELIVERING,
+    ADMIN_SHIPMENT_STATUS.DELIVERED_PENDING_CONFIRM,
+    ADMIN_SHIPMENT_STATUS.DELIVERED,
+    ADMIN_SHIPMENT_STATUS.COMPLETED,
+  ]).has(shipment.status);
+  const formattedAssignedAt = shipment.assigned_at
+    ? new Intl.DateTimeFormat("vi-VN", {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }).format(new Date(shipment.assigned_at))
+    : null;
 
   return (
     <ModalCommon
@@ -172,9 +194,10 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
               </div>
               <div className="pt-2 border-t border-surface-100 flex justify-between items-center">
                 <span className="text-surface-500 font-semibold">{LABELS.admin.SHIPPING_LABEL_SHIPPER}</span>
-                {(shipment.shipper_name || shipment.staff_name) ? (
+                {shipperFullName ? (
                   <span className="font-bold text-surface-900">
-                    {shipment.shipper_name || shipment.staff_name} ({shipment.shipper_phone || shipment.staff_phone || shipment.shipper_email})
+                    {shipperFullName}
+                    {shipperPhone ? ` (${shipperPhone})` : ""}
                   </span>
                 ) : (
                   <BadgeCommon variant="warning" size="sm">
@@ -185,6 +208,56 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
             </div>
           </div>
         </div>
+
+        {/* Dedicated Shipper Info Card when Assigned / Delivering / Completed */}
+        {(isShippingOrBeyond || Boolean(shipperFullName)) && (
+          <div className="p-4 rounded-xl border border-sky-200/80 bg-sky-50/40 space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-sky-100">
+              <div className="flex items-center gap-2">
+                <Truck className="w-4 h-4 text-sky-700" />
+                <h4 className="text-xs font-bold text-sky-900 uppercase tracking-wider">
+                  Thông tin người giao hàng
+                </h4>
+              </div>
+              {shipperCode && (
+                <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded bg-white border border-sky-200 text-sky-800">
+                  {shipperCode}
+                </span>
+              )}
+            </div>
+
+            {shipperFullName ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="flex justify-between sm:block">
+                  <span className="text-surface-500 block">Họ và tên</span>
+                  <span className="font-semibold text-surface-900">{shipperFullName}</span>
+                </div>
+                <div className="flex justify-between sm:block">
+                  <span className="text-surface-500 block">Số điện thoại</span>
+                  <span className="font-mono font-medium text-surface-900">
+                    {shipperPhone || LABELS.admin.STATUS_UNAVAILABLE}
+                  </span>
+                </div>
+                {shipperEmail && (
+                  <div className="flex justify-between sm:block">
+                    <span className="text-surface-500 block">Email</span>
+                    <span className="text-surface-800">{shipperEmail}</span>
+                  </div>
+                )}
+                {formattedAssignedAt && (
+                  <div className="flex justify-between sm:block">
+                    <span className="text-surface-500 block">Thời gian nhận đơn</span>
+                    <span className="text-surface-800">{formattedAssignedAt}</span>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="text-xs text-amber-700 font-medium">
+                Đơn đang ở trạng thái giao nhưng chưa có thông tin người giao hàng.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Proof of Delivery (POD) Section */}
         <div className="p-4 rounded-xl border border-surface-200/80 bg-white space-y-3">

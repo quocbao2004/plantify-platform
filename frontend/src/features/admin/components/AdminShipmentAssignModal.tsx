@@ -49,11 +49,15 @@ export const AdminShipmentAssignModal: React.FC<AdminShipmentAssignModalProps> =
     });
   };
 
+  const deliveryShippers = shippers.filter((s) =>
+    s.user_role ? s.user_role === "DELIVERY" : s.role === "DELIVERY" || s.role === "Nhân viên giao hàng"
+  );
+
   const shipperOptions = [
     { value: "", label: LABELS.admin.SHIPPING_LABEL_SELECT_SHIPPER_PLACEHOLDER, disabled: true },
-    ...shippers.map((s) => ({
+    ...deliveryShippers.map((s) => ({
       value: s.id,
-      label: `${s.full_name} (${s.phone || s.email}) - ${s.role}`,
+      label: `${s.full_name} (${s.phone || s.email})`,
     })),
   ];
 

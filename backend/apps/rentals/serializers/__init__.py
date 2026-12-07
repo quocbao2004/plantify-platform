@@ -1,15 +1,23 @@
 from .rentals import (
-    RentalOrderSerializer,
-    RentalOrderDetailSerializer,
-    RentalContractSerializer,
+    AutoAssignTasksInputSerializer,
+    CompleteMaintenanceTaskInputSerializer,
     MaintenanceTaskSerializer,
+    RentalContractSerializer,
+    RentalOrderDetailSerializer,
+    RentalOrderSerializer,
+    ReportPlantIssueInputSerializer,
+    RescheduleMaintenanceTaskInputSerializer,
     ShipPlantsSerializer,
 )
 
 __all__ = [
-    "RentalOrderSerializer",
-    "RentalOrderDetailSerializer",
-    "RentalContractSerializer",
+    "AutoAssignTasksInputSerializer",
+    "CompleteMaintenanceTaskInputSerializer",
     "MaintenanceTaskSerializer",
+    "RentalContractSerializer",
+    "RentalOrderDetailSerializer",
+    "RentalOrderSerializer",
+    "ReportPlantIssueInputSerializer",
+    "RescheduleMaintenanceTaskInputSerializer",
     "ShipPlantsSerializer",
 ]

@@ -5,6 +5,7 @@ import {
   AdminShipment,
   AdminShipper,
   AdminShipmentQueryParams,
+  AutoAssignResponse,
   UpdateAdminShipmentPayload,
 } from "../types";
 
@@ -99,5 +100,16 @@ export const adminShippingApi = {
       return data;
     }
     return [];
+  },
+
+  autoAssignShipments: async (payload?: {
+    shipment_ids?: string[];
+    force?: boolean;
+  }): Promise<AutoAssignResponse> => {
+    const { data } = await httpClient.post<AutoAssignResponse>(
+      API_ENDPOINTS.ADMIN.SHIPMENTS_AUTO_ASSIGN,
+      payload ?? {}
+    );
+    return data;
   },
 };

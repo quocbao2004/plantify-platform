@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryProvider } from "@/app/providers/QueryProvider";
 import { AdminShippingPage } from "@/features/admin/pages/AdminShippingPage";
@@ -26,6 +26,8 @@ vi.mock("lucide-react", () => ({
   FileText: () => null,
   DollarSign: () => null,
   Image: () => null,
+  Sparkles: () => null,
+  MoreHorizontal: () => null,
   X: () => null,
 }));
 
@@ -35,6 +37,7 @@ vi.mock("@/features/admin/api/adminShippingApi", () => ({
     getShipmentDetail: vi.fn(),
     updateShipment: vi.fn(),
     getShippers: vi.fn(),
+    autoAssignShipments: vi.fn(),
   },
 }));
 
@@ -104,5 +107,23 @@ describe("AdminShippingPage component", () => {
 
     // Verify Shipper name
     expect(screen.getAllByText("Trần Văn Shipper").length).toBeGreaterThan(0);
+
+    // Open 3-dot action menu and verify action items
+    fireEvent.click(screen.getByRole("button", { name: LABELS.admin.SHIPPING_COL_ACTIONS }));
+    expect(screen.getByRole("menuitem", { name: LABELS.admin.SHIPPING_ACTION_VIEW })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: LABELS.admin.SHIPPING_ACTION_ASSIGN })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: LABELS.admin.SHIPPING_ACTION_CONFIRM_POD })).toBeDefined();
+
+    // Open detail modal and verify shipper info section for DELIVERING shipment
+    if (typeof HTMLDialogElement !== "undefined") {
+      HTMLDialogElement.prototype.showModal = vi.fn(function (this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      });
+      HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
+        this.removeAttribute("open");
+      });
+    }
+    fireEvent.click(screen.getByRole("menuitem", { name: LABELS.admin.SHIPPING_ACTION_VIEW }));
+    expect(screen.getByText("Thông tin người giao hàng")).toBeDefined();
   });
 });
