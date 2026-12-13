@@ -11,7 +11,7 @@ import { TextareaCommon } from "@/components/common/TextareaCommon";
 import { AdminReturnRequest, AdminReturnStatus, UpdateAdminReturnPayload } from "../types";
 import {
   ADMIN_RETURN_STATUS_CONFIG,
-  ADMIN_RETURN_ACTION_STATUS_OPTIONS,
+  ADMIN_RETURN_NEXT_STATUSES,
   ADMIN_RETURN_RESOLUTION_OPTIONS,
 } from "../constants/returns";
 
@@ -22,6 +22,15 @@ interface AdminReturnActionModalProps {
   onClose: () => void;
   onConfirm: (payload: UpdateAdminReturnPayload) => void;
 }
+
+const formatVndInput = (raw: string | number): string => {
+  const digits = String(raw).replace(/\D/g, "");
+  if (!digits) return "";
+  return new Intl.NumberFormat("vi-VN").format(Number(digits));
+};
+
+const parseVndInput = (formatted: string): number =>
+  Number(formatted.replace(/\D/g, ""));
 
 export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
   returnRequest,
@@ -38,9 +47,14 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
   useEffect(() => {
     if (returnRequest) {
       setSelectedStatus(returnRequest.status);
-      setSelectedResolution(returnRequest.resolution_action || "RESEND_NEW_PLANT");
+      setSelectedResolution(
+        returnRequest.resolution_action ||
+          (returnRequest.request_type === "REFUND" ? "REFUND_PAYMENT" : "RESEND_NEW_PLANT")
+      );
       setRefundAmount(
-        returnRequest.refund_amount ? String(returnRequest.refund_amount) : ""
+        returnRequest.refund_amount
+          ? formatVndInput(Math.round(Number(returnRequest.refund_amount)))
+          : ""
       );
       setAdminNotes(returnRequest.admin_notes || "");
     }
@@ -56,12 +70,18 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
 
   const nextConfig = ADMIN_RETURN_STATUS_CONFIG[selectedStatus] ?? currentConfig;
 
+  const statusOptions = [
+    returnRequest.status,
+    ...ADMIN_RETURN_NEXT_STATUSES[returnRequest.status],
+  ].map((value) => ({ value, label: ADMIN_RETURN_STATUS_CONFIG[value].label }));
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onConfirm({
       status: selectedStatus,
       resolution_action: selectedResolution,
-      refund_amount: refundAmount ? parseFloat(refundAmount) || 0 : undefined,
+      refund_amount:
+        selectedResolution === "REFUND_PAYMENT" ? parseVndInput(refundAmount) : 0,
       admin_notes: adminNotes.trim() || undefined,
     });
   };
@@ -119,7 +139,7 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
           label={LABELS.admin.RETURNS_FILTER_STATUS}
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value as AdminReturnStatus)}
-          options={ADMIN_RETURN_ACTION_STATUS_OPTIONS}
+          options={statusOptions}
           className="w-full text-xs"
         />
 
@@ -138,11 +158,17 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
           <TextFieldCommon
             id="return-refund-amount"
             label={LABELS.admin.RETURNS_LABEL_REFUND_AMOUNT}
-            type="number"
+            type="text"
+            inputMode="numeric"
             value={refundAmount}
-            onChange={(e) => setRefundAmount(e.target.value)}
+            onChange={(e) => setRefundAmount(formatVndInput(e.target.value))}
             placeholder={LABELS.admin.PLANTS_FORM_PRICE_PLACEHOLDER}
-            className="text-xs"
+            className="text-xs font-medium"
+            rightElement={
+              <span className="text-xs font-medium text-surface-400 select-none">
+                {LABELS.common.CURRENCY_VND_CODE}
+              </span>
+            }
           />
         )}
 

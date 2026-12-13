@@ -5,6 +5,7 @@ from .purchase_order import (
     PurchaseOrderDetailItemListCreateView,
 )
 from .return_request import (
+    ReturnProofUploadView,
     ReturnRequestListCreateView,
     ReturnRequestDetailView,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "PurchaseOrderListCreateView",
     "PurchaseOrderDetailView",
     "PurchaseOrderDetailItemListCreateView",
+    "ReturnProofUploadView",
     "ReturnRequestListCreateView",
     "ReturnRequestDetailView",
     "ShipmentAutoAssignView",

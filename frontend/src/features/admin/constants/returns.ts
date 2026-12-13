@@ -65,6 +65,7 @@ export const ADMIN_RETURN_FILTER_STATUS_OPTIONS = [
   { value: "APPROVED", label: LABELS.admin.RETURNS_STATUS_APPROVED },
   { value: "COMPLETED", label: LABELS.admin.RETURNS_STATUS_COMPLETED },
   { value: "REJECTED", label: LABELS.admin.RETURNS_STATUS_REJECTED },
+  { value: "CANCELLED", label: LABELS.admin.RETURNS_STATUS_CANCELLED },
 ] as const;
 
 export const ADMIN_RETURN_FILTER_TYPE_OPTIONS = [
@@ -80,9 +81,11 @@ export const ADMIN_RETURN_RESOLUTION_OPTIONS = [
   { value: "REJECT_REQUEST", label: LABELS.admin.RETURNS_RESOLUTION_REJECT },
 ] as const;
 
-export const ADMIN_RETURN_ACTION_STATUS_OPTIONS = [
-  { value: "PENDING", label: LABELS.admin.RETURNS_STATUS_PENDING },
-  { value: "APPROVED", label: LABELS.admin.RETURNS_STATUS_APPROVED },
-  { value: "COMPLETED", label: LABELS.admin.RETURNS_STATUS_COMPLETED },
-  { value: "REJECTED", label: LABELS.admin.RETURNS_STATUS_REJECTED },
-] as const;
+/** Các trạng thái Admin được chuyển tới, khớp với kiểm tra ở backend. */
+export const ADMIN_RETURN_NEXT_STATUSES: Record<AdminReturnStatus, readonly AdminReturnStatus[]> = {
+  PENDING: ["APPROVED", "REJECTED"],
+  APPROVED: ["COMPLETED", "REJECTED"],
+  COMPLETED: [],
+  REJECTED: [],
+  CANCELLED: [],
+};
