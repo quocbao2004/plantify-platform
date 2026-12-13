@@ -4,6 +4,7 @@ export type LightRequirement = "LOW" | "MEDIUM" | "BRIGHT_INDIRECT" | "DIRECT";
 export type CareLevel = "EASY" | "MODERATE" | "DIFFICULT";
 export type PlantSize = "SMALL" | "MEDIUM" | "LARGE" | "EXTRA_LARGE";
 export type BillingUnit = "DAY" | "WEEK" | "MONTH";
+export type PlantServiceType = "BUY_ONLY" | "RENT_ONLY" | "BOTH";
 
 export interface Category extends BaseEntity {
   name: string;
@@ -53,6 +54,9 @@ export interface Product extends BaseEntity {
   primary_image?: string;
   min_sale_price_vnd?: number;
   min_rental_price_vnd?: number;
+  service_type?: PlantServiceType;
+  can_buy?: boolean;
+  can_rent?: boolean;
   units_sold?: number;
   is_active: boolean;
   variants?: ProductVariant[];

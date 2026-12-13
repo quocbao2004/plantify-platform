@@ -60,7 +60,7 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
 class PlantsListCreateView(generics.ListCreateAPIView):
     serializer_class = PlantsSerializer
     permission_classes = [IsStaffOrReadOnly]
-    filterset_fields = ["care_level", "light_requirement"]
+    filterset_fields = ["care_level", "light_requirement", "service_type"]
 
     def get_queryset(self):
         params = self.request.query_params
@@ -70,6 +70,11 @@ class PlantsListCreateView(generics.ListCreateAPIView):
             queryset = public_plants(queryset)
         elif is_active_param in ("false", "0"):
             queryset = queryset.filter(is_active=False)
+
+        # Service type filter (BUY_ONLY / RENT_ONLY / BOTH)
+        service_type = params.get("service_type", "").strip().upper()
+        if service_type in {"BUY_ONLY", "RENT_ONLY", "BOTH"}:
+            queryset = queryset.filter(service_type=service_type)
 
         # Search filter
         search = params.get("search", "").strip()

@@ -34,6 +34,20 @@ class HomeCatalogTests(TestCase):
         response = self.client.get(self.plants_url, {"care_level": "EASY"})
         self.assertEqual([item["slug"] for item in response.data["data"]], [self.plant.slug])
 
+    def test_service_type_filters_catalog_and_limits_buying(self):
+        self.variant.rental_price = 50000
+        self.variant.save()
+        for service_type, can_buy, can_rent in (
+            ("BUY_ONLY", True, False), ("RENT_ONLY", False, True), ("BOTH", True, True),
+        ):
+            Plants.objects.filter(pk=self.plant.pk).update(service_type=service_type)
+            response = self.client.get(self.plants_url, {"service_type": service_type})
+            self.assertEqual(response.status_code, 200)
+            item = next(item for item in response.data["data"] if item["slug"] == self.plant.slug)
+            self.assertEqual((item["can_buy"], item["can_rent"]), (can_buy, can_rent))
+            variant = item["variants"][0]
+            self.assertEqual((variant["can_sell"], variant["can_rent"]), (can_buy, can_rent))
+
     def test_popularity_counts_purchases_and_excludes_cancelled_orders(self):
         user = get_user_model().objects.create_user(email="buyer@example.com")
         other_variant = PlantsDetail.objects.create(plant=self.other, sku="BS-M", sale_price=549000)

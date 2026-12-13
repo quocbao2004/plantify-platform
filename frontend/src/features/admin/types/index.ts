@@ -158,6 +158,8 @@ export interface AdminPlantDetailItem {
   }>;
 }
 
+export type AdminPlantServiceType = "BUY_ONLY" | "RENT_ONLY" | "BOTH";
+
 export interface AdminPlant {
   id: string;
   category: string;
@@ -166,6 +168,10 @@ export interface AdminPlant {
   slug: string;
   description?: string;
   care_guide?: string;
+  service_type?: AdminPlantServiceType;
+  service_type_display?: string;
+  can_buy?: boolean;
+  can_rent?: boolean;
   is_active: boolean;
   details?: AdminPlantDetailItem[];
   primary_image?: string | null;
@@ -187,6 +193,7 @@ export interface AdminPlantQueryParams {
   search?: string;
   category?: string;
   is_active?: string;
+  service_type?: string;
   ordering?: string;
   page?: number;
   page_size?: number;
@@ -197,6 +204,7 @@ export interface CreateAdminPlantPayload {
   category: string;
   description?: string;
   care_guide?: string;
+  service_type?: AdminPlantServiceType;
   is_active?: boolean;
   primary_image?: string;
   sale_price?: number;
@@ -209,6 +217,7 @@ export interface UpdateAdminPlantPayload {
   category?: string;
   description?: string;
   care_guide?: string;
+  service_type?: AdminPlantServiceType;
   is_active?: boolean;
   primary_image?: string;
   sale_price?: number;

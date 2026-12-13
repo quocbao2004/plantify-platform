@@ -141,6 +141,37 @@ describe("catalog API contract", () => {
     client.clear();
   });
 
+  it.each([
+    ["BUY_ONLY", true, false],
+    ["RENT_ONLY", false, true],
+    ["BOTH", true, true],
+  ])("shows the actions allowed for a %s plant", async (serviceType, canBuy, canRent) => {
+    const variant = { id: "size-s", size_display: "Size S", sale_price_vnd: 200000, deposit_vnd: 50000,
+      can_sell: canBuy, is_active: true, stock_quantity: 5 };
+    vi.spyOn(httpClient, "get").mockResolvedValue({
+      data: { ...product, service_type: serviceType, variants: [variant] },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={[`/catalog/${product.slug}`]}>
+          <Routes>
+            <Route path="/catalog/:idOrSlug" element={<ProductDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByRole("heading", { name: product.name });
+    const count = (shown: boolean) => (shown ? 1 : 0);
+    expect(screen.queryAllByRole("button", { name: LABELS.catalog.ADD_TO_CART })).toHaveLength(count(canBuy));
+    expect(screen.queryAllByText("200.000 ₫")).toHaveLength(count(canBuy));
+    expect(screen.queryAllByRole("button", { name: LABELS.catalog.RENT })).toHaveLength(count(canRent));
+    expect(screen.queryAllByText("50.000 ₫")).toHaveLength(count(canRent));
+    expect(screen.queryAllByText("40.000 ₫")).toHaveLength(count(canRent));
+    client.clear();
+  });
+
   it("shows empty sections when the database catalog has no records", async () => {
     vi.spyOn(httpClient, "get").mockResolvedValue({ data: [] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

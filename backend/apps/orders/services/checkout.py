@@ -4,6 +4,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.db import transaction
 
+from apps.catalog.constants.choices import PlantServiceType
 from apps.catalog.models import PlantsDetail
 from apps.orders.constants.shipping import resolve_hcmc_shipping_fee
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
@@ -33,6 +34,7 @@ def get_sale_price(variant):
         variant is None
         or not variant.plant.is_active
         or not variant.plant.category.is_active
+        or variant.plant.service_type == PlantServiceType.RENT_ONLY
         or variant.status != PlantsDetail.PlantStatus.AVAILABLE
         or variant.sale_price <= 0
     ):

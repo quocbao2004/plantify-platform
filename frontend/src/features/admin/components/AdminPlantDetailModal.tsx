@@ -18,7 +18,10 @@ import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { BadgeCommon, type BadgeVariant } from "@/components/common/BadgeCommon";
 import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { AdminPlant, AdminPlantAsset } from "../types";
-import { ADMIN_PLANT_STATUS_CONFIG } from "../constants/plants";
+import {
+  ADMIN_PLANT_STATUS_CONFIG,
+  ADMIN_PLANT_SERVICE_TYPE_CONFIG,
+} from "../constants/plants";
 import { useAdminAssets, useBatchGenerateAssets } from "../hooks/useAdminAssets";
 import { AdminPlantAssetQRModal } from "./AdminPlantAssetQRModal";
 import { AdminBatchGenerateAssetsModal } from "./AdminBatchGenerateAssetsModal";
@@ -156,7 +159,19 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <BadgeCommon
+                variant={
+                  ADMIN_PLANT_SERVICE_TYPE_CONFIG[plant.service_type || "BOTH"]
+                    .variant
+                }
+                size="md"
+              >
+                {
+                  ADMIN_PLANT_SERVICE_TYPE_CONFIG[plant.service_type || "BOTH"]
+                    .label
+                }
+              </BadgeCommon>
               <BadgeCommon
                 variant={statusConfig.variant}
                 size="md"
