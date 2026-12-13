@@ -9,7 +9,7 @@ interface OrderPage {
 }
 
 export const orderApi = {
-  async list(params: { page?: number; checkout_key?: string; payment_ref?: string }, signal?: AbortSignal) {
+  async list(params: { page?: number; status?: string; checkout_key?: string; payment_ref?: string }, signal?: AbortSignal) {
     const { data } = await httpClient.get<OrderPage>(API_ENDPOINTS.ORDERS.ORDERS, { params: { ...params, mine: true }, signal });
     return data;
   },
@@ -20,5 +20,9 @@ export const orderApi = {
   async resumeVnpay(orderId: string) {
     const { data } = await httpClient.post<{ payment_url: string }>(API_ENDPOINTS.PAYMENTS.VNPAY + orderId + "/resume/");
     return data.payment_url;
+  },
+  async cancelOrder(orderId: string) {
+    const { data } = await httpClient.post<Order>(API_ENDPOINTS.ORDERS.CANCEL(orderId));
+    return data;
   },
 };

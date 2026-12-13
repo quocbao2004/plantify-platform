@@ -28,6 +28,8 @@ export const MESSAGES = {
   ORDER_STATUS_UPDATED: "Cập nhật trạng thái đơn hàng thành công.",
   ORDER_STATUS_UPDATE_ERROR: "Không thể cập nhật trạng thái đơn hàng. Vui lòng thử lại sau.",
   ORDER_DETAIL_FETCH_ERROR: "Không thể lấy thông tin chi tiết đơn hàng. Vui lòng thử lại sau.",
+  ORDER_CANCELLED_SUCCESS: "Đã hủy đơn hàng thành công.",
+  ORDER_CANCEL_ERROR: "Không thể hủy đơn hàng này. Vui lòng thử lại sau.",
   PLANT_CREATED: "Thêm cây cảnh mới thành công.",
   PLANT_CREATE_ERROR: "Không thể thêm cây cảnh. Vui lòng kiểm tra lại thông tin.",
   PLANT_UPDATED: "Cập nhật thông tin cây cảnh thành công.",

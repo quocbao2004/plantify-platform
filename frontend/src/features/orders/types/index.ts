@@ -4,6 +4,8 @@ export type OrderStatus = "PENDING" | "PAID" | "PROCESSING" | "DELIVERING" | "CO
 
 export interface OrderItem extends BaseEntity {
   plant_name: string;
+  plant_size?: string;
+  primary_image?: string | null;
   plant_detail_info: { size: string };
   quantity: number;
   unit_price: string;

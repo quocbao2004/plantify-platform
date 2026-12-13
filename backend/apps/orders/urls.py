@@ -1,5 +1,6 @@
 from django.urls import path
 from apps.orders.views import (
+    CustomerCancelOrderView,
     PurchaseOrderListCreateView,
     PurchaseOrderDetailView,
     PurchaseOrderDetailItemListCreateView,
@@ -23,6 +24,7 @@ urlpatterns = [
     # Purchase Orders (Customer & Staff)
     path("purchase-orders/", PurchaseOrderListCreateView.as_view(), name="purchase-order-list"),
     path("purchase-orders/<uuid:pk>/", PurchaseOrderDetailView.as_view(), name="purchase-order-detail"),
+    path("purchase-orders/<uuid:pk>/cancel/", CustomerCancelOrderView.as_view(), name="purchase-order-cancel"),
     path("purchase-order-details/", PurchaseOrderDetailItemListCreateView.as_view(), name="purchase-order-detail-items"),
 
     # Admin Aliases

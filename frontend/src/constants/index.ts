@@ -48,6 +48,7 @@ export const API_ENDPOINTS = {
     CART_QUOTE: "/orders/cart/quote/",
     CHECKOUT: "/orders/checkout/",
     ORDERS: "/orders/purchase-orders/",
+    CANCEL: (id: string) => `/orders/purchase-orders/${id}/cancel/`,
     SHIPMENTS: "/orders/shipments/",
   },
   RENTALS: {
