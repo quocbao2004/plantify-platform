@@ -24,7 +24,7 @@ def ensure_shipment_for_purchase_order(order: PurchaseOrder) -> ShipPlants:
         and payment.status != Transaction.TransactionStatus.SUCCESS
     )
 
-    return ShipPlants.objects.create(
+    shipment = ShipPlants.objects.create(
         purchase_order=order,
         ship_type=ShipPlants.ShipType.PURCHASE,
         status=ShipPlants.ShipStatus.PENDING,
@@ -34,6 +34,10 @@ def ensure_shipment_for_purchase_order(order: PurchaseOrder) -> ShipPlants:
         cod_amount=order.total_amount if is_cod else 0,
         notes=order.notes or "",
     )
+    from apps.rentals.services.task_assignment import auto_assign_shipment
+
+    assigned = auto_assign_shipment(shipment.pk)
+    return assigned or shipment
 
 
 def cancel_shipments_for_purchase_order(order: PurchaseOrder) -> None:

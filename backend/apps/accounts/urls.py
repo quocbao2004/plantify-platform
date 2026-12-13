@@ -7,7 +7,12 @@ from apps.accounts.views.auth import (
     GoogleLoginView,
 )
 from apps.accounts.views.profile import ProfileView
-from apps.accounts.views.admin_users import AdminUserListView, AdminUserDetailView
+from apps.accounts.views.admin_users import (
+    AdminStaffDetailView,
+    AdminStaffListView,
+    AdminUserDetailView,
+    AdminUserListView,
+)
 from apps.accounts.views.admin_dashboard import AdminDashboardSummaryView
 
 app_name = "accounts"
@@ -30,4 +35,6 @@ urlpatterns = [
     path("admin/dashboard/", AdminDashboardSummaryView.as_view(), name="admin-dashboard-summary"),
     path("admin/users/", AdminUserListView.as_view(), name="admin-user-list"),
     path("admin/users/<uuid:id>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
+    path("admin/staff/", AdminStaffListView.as_view(), name="admin-staff-list"),
+    path("admin/staff/<uuid:id>/", AdminStaffDetailView.as_view(), name="admin-staff-detail"),
 ]

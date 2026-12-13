@@ -23,6 +23,8 @@ export const MESSAGES = {
     "Không thể cập nhật trạng thái tài khoản. Vui lòng thử lại sau.",
   USER_UPDATED: "Cập nhật thông tin tài khoản thành công.",
   USER_UPDATE_ERROR: "Không thể cập nhật thông tin tài khoản. Vui lòng thử lại sau.",
+  USER_CREATED: "Tạo tài khoản mới thành công.",
+  USER_CREATE_ERROR: "Không thể tạo tài khoản. Vui lòng kiểm tra lại thông tin.",
   ORDER_STATUS_UPDATED: "Cập nhật trạng thái đơn hàng thành công.",
   ORDER_STATUS_UPDATE_ERROR: "Không thể cập nhật trạng thái đơn hàng. Vui lòng thử lại sau.",
   ORDER_DETAIL_FETCH_ERROR: "Không thể lấy thông tin chi tiết đơn hàng. Vui lòng thử lại sau.",
@@ -40,6 +42,17 @@ export const MESSAGES = {
   SHIPMENT_CONFIRMED_SUCCESS: "Đã duyệt bằng chứng và hoàn tất đơn hàng thành công.",
   SHIPMENT_CONFIRMED_ERROR: "Không thể duyệt hoàn tất đơn hàng. Vui lòng thử lại sau.",
   SHIPMENT_DETAIL_FETCH_ERROR: "Không thể tải chi tiết vận đơn. Vui lòng thử lại sau.",
+  SHIPMENT_AUTO_ASSIGN_SUCCESS: (assigned: number, total: number) =>
+    `Đã tự động phân công ${assigned}/${total} vận đơn.`,
+  SHIPMENT_AUTO_ASSIGN_NONE: "Không có vận đơn chờ phân công hoặc chưa có nhân viên giao hàng rảnh.",
+  MAINTENANCE_UPDATED_SUCCESS: "Đã cập nhật nhiệm vụ chăm sóc cây.",
+  MAINTENANCE_AUTO_ASSIGN_SUCCESS: (assigned: number, total: number) =>
+    `Đã tự động phân công ${assigned}/${total} lịch chăm sóc.`,
+  SCHEDULER_RUN_SUCCESS: (returnsCreated: number, tasksGenerated: number, assignedTotal: number) =>
+    `Đã chạy lịch tự động: ${returnsCreated} thu hồi, ${tasksGenerated} lịch chăm sóc, phân công ${assignedTotal} việc.`,
+  STAFF_CONFIG_UPDATED: "Đã cập nhật cấu hình phân công nhân viên.",
+  STAFF_TASK_STARTED: "Đã bắt đầu thực hiện công việc.",
+  STAFF_TASK_COMPLETED: "Đã hoàn thành và gửi báo cáo công việc.",
   CATEGORY_CREATED: "Thêm danh mục cây thành công.",
   CATEGORY_CREATE_ERROR: "Không thể thêm danh mục cây. Vui lòng thử lại.",
   CATEGORY_UPDATED: "Cập nhật danh mục cây thành công.",

@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, type ReactNode } from "react";
+import React, { useState, useRef, useEffect, useCallback, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ButtonCommon, type ButtonVariant, type ButtonSize } from "./ButtonCommon";
 
 export interface DropdownCommonProps {
@@ -24,6 +25,12 @@ export interface DropdownCommonProps {
   triggerSize?: ButtonSize;
   /** Class name bổ sung cho trigger button */
   triggerClassName?: string;
+  /** Accessible label cho trigger button */
+  triggerAriaLabel?: string;
+  /** Title cho trigger button */
+  triggerTitle?: string;
+  /** Render menu via portal so overflow-hidden tables do not clip it */
+  usePortal?: boolean;
 }
 
 export const DropdownCommon: React.FC<DropdownCommonProps> = ({
@@ -38,29 +45,57 @@ export const DropdownCommon: React.FC<DropdownCommonProps> = ({
   triggerVariant = "unstyled",
   triggerSize = "unstyled",
   triggerClassName = "",
+  triggerAriaLabel,
+  triggerTitle,
+  usePortal = false,
 }) => {
   const [internalOpen, setInternalOpen] = useState(false);
+  const [portalStyle, setPortalStyle] = useState<React.CSSProperties>({});
   const isControlled = controlledOpen !== undefined;
   const open = isControlled ? controlledOpen : internalOpen;
   const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  const setOpen = (next: boolean) => {
-    if (!isControlled) {
-      setInternalOpen(next);
-    }
-    onOpenChange?.(next);
-  };
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (!isControlled) {
+        setInternalOpen(next);
+      }
+      onOpenChange?.(next);
+    },
+    [isControlled, onOpenChange]
+  );
+
+  const updatePortalPosition = useCallback(() => {
+    if (!usePortal || !containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const openUpward = window.innerHeight - rect.bottom < 180 && rect.top > 180;
+    const nextStyle: React.CSSProperties = {
+      position: "fixed",
+      zIndex: 60,
+      ...(openUpward
+        ? { bottom: window.innerHeight - rect.top + 6 }
+        : { top: rect.bottom + 6 }),
+      ...(align === "right"
+        ? { right: Math.max(8, window.innerWidth - rect.right) }
+        : { left: Math.max(8, rect.left) }),
+    };
+    setPortalStyle(nextStyle);
+  }, [align, usePortal]);
 
   useEffect(() => {
     if (!open) return;
+    updatePortalPosition();
 
     const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node;
       if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        containerRef.current?.contains(target) ||
+        menuRef.current?.contains(target)
       ) {
-        setOpen(false);
+        return;
       }
+      setOpen(false);
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -72,47 +107,68 @@ export const DropdownCommon: React.FC<DropdownCommonProps> = ({
     document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("touchstart", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    if (usePortal) {
+      window.addEventListener("scroll", updatePortalPosition, true);
+      window.addEventListener("resize", updatePortalPosition);
+    }
 
     return () => {
       document.removeEventListener("mousedown", handlePointerDown);
       document.removeEventListener("touchstart", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      if (usePortal) {
+        window.removeEventListener("scroll", updatePortalPosition, true);
+        window.removeEventListener("resize", updatePortalPosition);
+      }
     };
-  }, [open]);
+  }, [open, setOpen, updatePortalPosition, usePortal]);
+
+  const menuElement = open ? (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-orientation="vertical"
+      style={usePortal ? portalStyle : undefined}
+      onClick={(e) => {
+        if (
+          closeOnItemClick &&
+          (e.target as HTMLElement).closest("a, button")
+        ) {
+          setOpen(false);
+        }
+      }}
+      className={`${
+        usePortal
+          ? ""
+          : `absolute ${align === "right" ? "right-0" : "left-0"} top-full mt-2 z-50`
+      } min-w-[190px] rounded-xl bg-white shadow-xl ring-1 ring-black/5 border border-surface-200/80 py-1.5 animate-in fade-in duration-150 ${menuClassName}`}
+    >
+      {children}
+    </div>
+  ) : null;
 
   return (
-<div ref={containerRef} className={`relative inline-block ${className}`}>
+    <div ref={containerRef} className={`relative inline-block ${className}`}>
       <ButtonCommon
         type="button"
         variant={triggerVariant}
         size={triggerSize}
-        onClick={() => setOpen(!open)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(!open);
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
+        aria-label={triggerAriaLabel}
+        title={triggerTitle}
         className={triggerClassName}
       >
         {trigger}
       </ButtonCommon>
 
-      {open && (
-        <div
-          role="menu"
-          aria-orientation="vertical"
-          onClick={(e) => {
-            if (
-              closeOnItemClick &&
-              (e.target as HTMLElement).closest("a, button")
-            ) {
-              setOpen(false);
-            }
-          }}
-          className={`absolute ${
-            align === "right" ? "right-0" : "left-0"
-          } top-full mt-2 min-w-[220px] rounded-xl bg-white shadow-xl ring-1 ring-black/5 border border-surface-200/80 py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 ${menuClassName}`}
-        >
-          {children}
-        </div>
-      )}
+      {usePortal && typeof document !== "undefined" && menuElement
+        ? createPortal(menuElement, document.body)
+        : menuElement}
     </div>
   );
 };

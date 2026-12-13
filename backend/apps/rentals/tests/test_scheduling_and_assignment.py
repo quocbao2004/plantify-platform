@@ -1,0 +1,296 @@
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from io import StringIO
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.accounts.constants.choices import UserRole
+from apps.accounts.models import Staff
+from apps.catalog.constants.choices import CareLevel
+from apps.catalog.models import Category, Plants, PlantsDetail
+from apps.rentals.models import (
+    MaintenanceTask,
+    RentalContract,
+    RentalOrder,
+    RentalOrderDetail,
+    ShipPlants,
+)
+from apps.rentals.services import (
+    extract_district_from_address,
+    generate_maintenance_schedule,
+    resolve_contract_care_interval_days,
+    run_daily_rental_schedule_cycle,
+)
+
+User = get_user_model()
+
+
+class SchedulingAndAssignmentTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.admin = User.objects.create_superuser(
+            email="admin-sched@plantify.vn", password="Password123!", full_name="Admin"
+        )
+        cls.customer = User.objects.create_user(
+            email="customer-sched@plantify.vn", password="Password123!", full_name="Khách A", phone="0901000001"
+        )
+        cls.other_customer = User.objects.create_user(
+            email="customer-b@plantify.vn", password="Password123!", full_name="Khách B", phone="0901000002"
+        )
+
+        cls.care_user_q1 = User.objects.create_user(
+            email="care-q1@plantify.vn",
+            password="Password123!",
+            full_name="NV Chăm Q1",
+            phone="0901000011",
+            role=UserRole.STAFF,
+            is_staff=True,
+        )
+        cls.care_staff_q1 = Staff.objects.create(
+            user=cls.care_user_q1,
+            staff_code="NV-CARE-Q1",
+            service_areas=["Quận 1", "Quận 3"],
+            max_daily_tasks=2,
+            is_available=True,
+        )
+
+        cls.care_user_q10 = User.objects.create_user(
+            email="care-q10@plantify.vn",
+            password="Password123!",
+            full_name="NV Chăm Q10",
+            phone="0901000012",
+            role=UserRole.WARRANTY,
+            is_staff=True,
+        )
+        cls.care_staff_q10 = Staff.objects.create(
+            user=cls.care_user_q10,
+            staff_code="NV-CARE-Q10",
+            service_areas=["Quận 10"],
+            max_daily_tasks=5,
+            is_available=True,
+        )
+
+        cls.delivery_user = User.objects.create_user(
+            email="ship-q1@plantify.vn",
+            password="Password123!",
+            full_name="NV Giao Q1",
+            phone="0901000013",
+            role=UserRole.DELIVERY,
+            is_staff=True,
+        )
+        cls.delivery_staff = Staff.objects.create(
+            user=cls.delivery_user,
+            staff_code="NV-DEL-Q1",
+            service_areas=["Quận 1"],
+            max_daily_tasks=5,
+            is_available=True,
+        )
+
+        category = Category.objects.create(name="Cây văn phòng")
+        cls.easy_plant = Plants.objects.create(
+            category=category, name="Lưỡi hổ", care_level=CareLevel.EASY
+        )
+        cls.hard_plant = Plants.objects.create(
+            category=category, name="Dương xỉ", care_level=CareLevel.DIFFICULT
+        )
+        cls.easy_detail = PlantsDetail.objects.create(
+            plant=cls.easy_plant, sku="LH-S", size="S", sale_price=200000, rental_price=80000, stock_quantity=10
+        )
+        cls.hard_detail = PlantsDetail.objects.create(
+            plant=cls.hard_plant, sku="DX-M", size="M", sale_price=400000, rental_price=150000, stock_quantity=10
+        )
+
+    def setUp(self):
+        self.client = APIClient()
+
+    def _create_active_contract(self, *, code_suffix="001", address="123 Nguyễn Huệ, Quận 1, TP.HCM", start_offset=0, days=35):
+        start_d = timezone.localdate() + timedelta(days=start_offset)
+        end_d = start_d + timedelta(days=days)
+        order = RentalOrder.objects.create(
+            user=self.customer,
+            order_code=f"RO-{code_suffix}",
+            start_date=start_d,
+            end_date=end_d,
+            total_rental_amount=Decimal("600000.00"),
+            deposit_amount=Decimal("300000.00"),
+            status=RentalOrder.RentalStatus.ACTIVE,
+            delivery_address=address,
+            recipient_name="Anh Minh",
+            recipient_phone="0909888777",
+        )
+        RentalOrderDetail.objects.create(
+            rental_order=order,
+            plant_detail=self.easy_detail,
+            quantity=1,
+            rental_price=Decimal("80000.00"),
+            rental_duration_days=days,
+            total_price=Decimal("80000.00"),
+        )
+        RentalOrderDetail.objects.create(
+            rental_order=order,
+            plant_detail=self.hard_detail,
+            quantity=1,
+            rental_price=Decimal("150000.00"),
+            rental_duration_days=days,
+            total_price=Decimal("150000.00"),
+        )
+        return RentalContract.objects.create(
+            rental_order=order,
+            contract_code=f"HD-{code_suffix}",
+            start_date=start_d,
+            end_date=end_d,
+            total_value=Decimal("600000.00"),
+            deposit_amount=Decimal("300000.00"),
+            status=RentalContract.ContractStatus.ACTIVE,
+        )
+
+    def test_extract_district_avoids_partial_number_collision(self):
+        self.assertEqual(extract_district_from_address("250 Lý Thường Kiệt, Quận 10, TP.HCM"), "quan 10")
+        self.assertEqual(extract_district_from_address("10 Lê Lợi, Quận 1, TP.HCM"), "quan 1")
+        self.assertEqual(extract_district_from_address("1 Võ Văn Ngân, Thủ Đức, TP.HCM"), "tp. thu duc")
+
+    def test_generate_schedule_picks_shortest_interval_and_assigns_horizon_with_area_match(self):
+        contract = self._create_active_contract(code_suffix="SCHED-1", address="88 Đồng Khởi, Quận 1, TP.HCM", days=35)
+        self.assertEqual(resolve_contract_care_interval_days(contract), 7)
+
+        tasks = generate_maintenance_schedule(contract, auto_assign_days=10)
+        self.assertGreaterEqual(len(tasks), 4)
+
+        # No task scheduled on Sunday
+        for t in tasks:
+            self.assertNotEqual(timezone.localdate(t.scheduled_date).weekday(), 6)
+
+        # First visit falls within 10-day horizon -> auto-assigned to Q1 staff (area match!)
+        first_task = tasks[0]
+        self.assertEqual(first_task.staff_id, self.care_staff_q1.id)
+
+        # Distant future task (>10 days out) stays unassigned until closer to date
+        far_task = tasks[-1]
+        if (timezone.localdate(far_task.scheduled_date) - timezone.localdate()).days > 11:
+            self.assertIsNone(far_task.staff_id)
+
+        # Idempotent re-run does not duplicate tasks
+        duplicate_run = generate_maintenance_schedule(contract, auto_assign_days=10)
+        self.assertEqual(duplicate_run, [])
+
+    def test_daily_capacity_limit_overflows_to_next_available_staff(self):
+        # care_staff_q1 has max_daily_tasks = 2
+        target_dt = timezone.now() + timedelta(days=1)
+        if target_dt.weekday() == 6:
+            target_dt += timedelta(days=1)
+
+        contracts = [
+            self._create_active_contract(code_suffix=f"CAP-{i}", address="50 Nguyễn Huệ, Quận 1", days=14)
+            for i in range(3)
+        ]
+        created = []
+        for idx, c in enumerate(contracts):
+            t = MaintenanceTask.objects.create(
+                rental_contract=c,
+                title=f"Care {idx}",
+                scheduled_date=target_dt,
+            )
+            created.append(t)
+
+        self.client.force_authenticate(self.admin)
+        resp = self.client.post(
+            reverse("api_v1:rentals:maintenance-task-auto-assign"),
+            {"task_ids": [str(t.id) for t in created]},
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data["assigned_count"], 3)
+
+        q1_count = MaintenanceTask.objects.filter(id__in=[t.id for t in created], staff=self.care_staff_q1).count()
+        q10_count = MaintenanceTask.objects.filter(id__in=[t.id for t in created], staff=self.care_staff_q10).count()
+        self.assertEqual(q1_count, 2)
+        self.assertEqual(q10_count, 1)
+
+    def test_staff_task_execution_permissions_and_reschedule_rule(self):
+        contract = self._create_active_contract(code_suffix="PERM-1", address="100 Thành Thái, Quận 10", days=20)
+        visit_dt = timezone.make_aware(
+            datetime.combine(timezone.localdate() + timedelta(days=2), time(hour=9)),
+            timezone.get_current_timezone(),
+        )
+        if visit_dt.weekday() == 6:
+            visit_dt += timedelta(days=1)
+
+        task = MaintenanceTask.objects.create(
+            rental_contract=contract,
+            staff=self.care_staff_q10,
+            title="Chăm sóc định kỳ",
+            scheduled_date=visit_dt,
+        )
+
+        # Another staff (Q1) cannot view or start Q10's task
+        self.client.force_authenticate(self.care_user_q1)
+        self.assertEqual(
+            self.client.post(reverse("api_v1:rentals:maintenance-task-start", args=[task.id])).status_code,
+            403,
+        )
+
+        # Customer can reschedule once within ±3 days (non-Sunday)
+        self.client.force_authenticate(self.customer)
+        new_dt = visit_dt + timedelta(days=1)
+        if new_dt.weekday() == 6:
+            new_dt += timedelta(days=1)
+        resched_resp = self.client.post(
+            reverse("api_v1:rentals:maintenance-task-reschedule", args=[task.id]),
+            {"scheduled_date": new_dt.isoformat(), "reason": "Khách đi công tác"},
+            format="json",
+        )
+        self.assertEqual(resched_resp.status_code, 200, resched_resp.data)
+        self.assertEqual(resched_resp.data["data"]["reschedule_count"], 1)
+
+        # Second reschedule by customer is rejected (BR-26)
+        second_resched = self.client.post(
+            reverse("api_v1:rentals:maintenance-task-reschedule", args=[task.id]),
+            {"scheduled_date": (new_dt + timedelta(days=1)).isoformat()},
+            format="json",
+        )
+        self.assertEqual(second_resched.status_code, 400)
+
+        # Assigned staff (Q10) sees it in my-tasks and can start -> complete
+        self.client.force_authenticate(self.care_user_q10)
+        my_tasks_resp = self.client.get(reverse("api_v1:rentals:staff-my-tasks"))
+        self.assertEqual(my_tasks_resp.status_code, 200)
+        self.assertEqual(len(my_tasks_resp.data["maintenance_tasks"]), 1)
+
+        start_resp = self.client.post(reverse("api_v1:rentals:maintenance-task-start", args=[task.id]))
+        self.assertEqual(start_resp.status_code, 200)
+        self.assertEqual(start_resp.data["data"]["status"], MaintenanceTask.TaskStatus.IN_PROGRESS)
+
+        complete_resp = self.client.post(
+            reverse("api_v1:rentals:maintenance-task-complete", args=[task.id]),
+            {
+                "health_status": MaintenanceTask.HealthStatus.GOOD,
+                "proof_image": "https://example.com/care-ok.jpg",
+                "notes": "Đã tưới và lau lá",
+            },
+            format="json",
+        )
+        self.assertEqual(complete_resp.status_code, 200)
+        self.assertEqual(complete_resp.data["data"]["status"], MaintenanceTask.TaskStatus.COMPLETED)
+
+    def test_daily_scheduler_creates_and_assigns_return_for_expired_contract(self):
+        expired_contract = self._create_active_contract(
+            code_suffix="EXP-1",
+            address="45 Lê Lợi, Quận 1, TP.HCM",
+            start_offset=-35,
+            days=30,
+        )
+        out = StringIO()
+        call_command("run_rental_scheduler", stdout=out)
+
+        return_ship = ShipPlants.objects.filter(
+            rental_contract=expired_contract,
+            ship_type=ShipPlants.ShipType.RETURN,
+        ).first()
+        self.assertIsNotNone(return_ship)
+        self.assertEqual(return_ship.staff_id, self.delivery_staff.id)
+        self.assertEqual(return_ship.status, ShipPlants.ShipStatus.ASSIGNED)

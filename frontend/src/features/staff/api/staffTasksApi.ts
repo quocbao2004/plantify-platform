@@ -1,0 +1,65 @@
+import { httpClient } from "@/services/api";
+import { API_ENDPOINTS } from "@/constants";
+import { AdminMaintenanceTask, AdminShipment } from "@/features/admin/types";
+import { CompleteCarePayload, StaffMyTasksResponse, SubmitPODPayload } from "../types";
+
+export const staffTasksApi = {
+  getMyTasks: async (status?: "OPEN" | "ALL"): Promise<StaffMyTasksResponse> => {
+    const { data } = await httpClient.get<StaffMyTasksResponse>(
+      API_ENDPOINTS.RENTALS.STAFF_MY_TASKS,
+      { params: status ? { status } : undefined }
+    );
+    return data;
+  },
+
+  startDelivery: async (shipmentId: string): Promise<AdminShipment> => {
+    const { data } = await httpClient.post<{ data: AdminShipment }>(
+      `${API_ENDPOINTS.ORDERS.SHIPMENTS}${shipmentId}/start/`
+    );
+    return data.data;
+  },
+
+  submitPOD: async (shipmentId: string, payload: SubmitPODPayload): Promise<AdminShipment> => {
+    const { data } = await httpClient.post<{ data: AdminShipment }>(
+      `${API_ENDPOINTS.ORDERS.SHIPMENTS}${shipmentId}/submit-pod/`,
+      payload
+    );
+    return data.data;
+  },
+
+  startMaintenance: async (taskId: string): Promise<AdminMaintenanceTask> => {
+    const { data } = await httpClient.post<{ data: AdminMaintenanceTask }>(
+      `${API_ENDPOINTS.RENTALS.MAINTENANCE_TASKS}${taskId}/start/`
+    );
+    return data.data;
+  },
+
+  completeMaintenance: async (
+    taskId: string,
+    payload: CompleteCarePayload
+  ): Promise<AdminMaintenanceTask> => {
+    const { data } = await httpClient.post<{ data: AdminMaintenanceTask }>(
+      `${API_ENDPOINTS.RENTALS.MAINTENANCE_TASKS}${taskId}/complete/`,
+      payload
+    );
+    return data.data;
+  },
+
+  uploadImage: async (
+    file: File
+  ): Promise<{ url: string; relative_url?: string; filename?: string }> => {
+    const formData = new FormData();
+    formData.append("file", file);
+    const { data } = await httpClient.post<{
+      success?: boolean;
+      url: string;
+      relative_url?: string;
+      filename?: string;
+    }>(API_ENDPOINTS.CATALOG.UPLOAD_IMAGE, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    });
+    return data;
+  },
+};

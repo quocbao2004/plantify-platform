@@ -1,12 +1,16 @@
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, serializers as drf_serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.accounts.models import User, Staff
-from apps.accounts.constants.choices import UserRole
+from apps.accounts.constants.choices import STAFF_ROLES, UserRole
+from apps.accounts.permissions.admin import IsAdminOnly
+from apps.accounts.services.staff_sync import sync_staff_profile_for_user
 from apps.orders.models import PurchaseOrder
 from apps.rentals.models.ship_plants import ShipPlants
+from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.serializers.rentals import ShipPlantsSerializer
 
 
@@ -122,8 +126,10 @@ class ShipmentDetailView(generics.RetrieveUpdateDestroyAPIView):
         new_staff = validated_data.get("staff", old_staff)
 
         # Auto timestamps
-        if new_staff and not old_staff and not instance.scheduled_date:
-            serializer.validated_data["scheduled_date"] = timezone.now()
+        if new_staff and new_staff != old_staff:
+            serializer.validated_data["assigned_at"] = timezone.now()
+            if not instance.scheduled_date:
+                serializer.validated_data["scheduled_date"] = timezone.now()
 
         if new_status == ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM and not instance.delivered_date:
             serializer.validated_data["delivered_date"] = timezone.now()
@@ -132,6 +138,9 @@ class ShipmentDetailView(generics.RetrieveUpdateDestroyAPIView):
             serializer.validated_data["confirmed_date"] = timezone.now()
 
         shipment = serializer.save()
+        if new_staff and new_staff != old_staff:
+            new_staff.last_assigned_at = timezone.now()
+            new_staff.save(update_fields=["last_assigned_at", "updated_at"])
 
         # Sync purchase order status if linked
         if shipment.purchase_order:
@@ -156,13 +165,25 @@ class ShipmentDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 class ShipperListView(APIView):
     """
-    List staff personnel (shippers/delivery crew) available for assignment.
+    List active delivery personnel (role=DELIVERY) available for shipment assignment.
     """
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
+        missing_delivery_users = User.objects.filter(
+            is_active=True,
+            role=UserRole.DELIVERY,
+            staff_profile__isnull=True,
+        )
+        for u in missing_delivery_users:
+            sync_staff_profile_for_user(u)
+
         staff_qs = (
-            Staff.objects.filter(is_available=True)
+            Staff.objects.filter(
+                is_available=True,
+                user__is_active=True,
+                user__role=UserRole.DELIVERY,
+            )
             .select_related("user")
             .order_by("user__full_name")
         )
@@ -173,38 +194,148 @@ class ShipperListView(APIView):
                 "full_name": s.user.full_name,
                 "email": s.user.email,
                 "phone": s.user.phone or "",
-                "role": s.position or s.user.role,
+                "role": s.position or s.user.get_role_display(),
+                "user_role": s.user.role,
                 "staff_code": s.staff_code,
             }
             for s in staff_qs
         ]
 
-        # If no staff records yet, auto-create Staff profiles for active delivery/staff/admin users
-        if not data:
-            users = User.objects.filter(
-                is_active=True,
-                role__in=[UserRole.DELIVERY, UserRole.STAFF, UserRole.ADMIN],
-            ).order_by("full_name")
-            for u in users:
-                staff_obj, _ = Staff.objects.get_or_create(
-                    user=u,
-                    defaults={
-                        "staff_code": f"NV-{str(u.id)[:8].upper()}",
-                        "position": u.role,
-                        "is_available": True,
-                    },
-                )
-                if staff_obj.is_available:
-                    data.append(
-                        {
-                            "id": staff_obj.id,
-                            "user_id": u.id,
-                            "full_name": u.full_name,
-                            "email": u.email,
-                            "phone": u.phone or "",
-                            "role": staff_obj.position or u.role,
-                            "staff_code": staff_obj.staff_code,
-                        }
-                    )
-
         return Response({"success": True, "data": data})
+
+
+class _ShipmentAutoAssignInputSerializer(drf_serializers.Serializer):
+    shipment_ids = drf_serializers.ListField(
+        child=drf_serializers.UUIDField(),
+        required=False,
+        default=list,
+    )
+    force = drf_serializers.BooleanField(required=False, default=False)
+
+
+class _ShipmentPODInputSerializer(drf_serializers.Serializer):
+    proof_image = drf_serializers.CharField(required=False, allow_blank=True, default="")
+    cod_collected = drf_serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        required=False,
+        min_value=0,
+    )
+    shipper_notes = drf_serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class ShipmentAutoAssignView(APIView):
+    """
+    Admin endpoint to automatically assign pending ShipPlants records to available delivery staff.
+    """
+    permission_classes = [IsAdminOnly]
+
+    def post(self, request):
+        serializer = _ShipmentAutoAssignInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        shipment_ids = serializer.validated_data.get("shipment_ids") or []
+        force = serializer.validated_data.get("force", False)
+
+        from apps.orders.services.shipment import sync_delivering_purchase_orders
+        from apps.rentals.services.task_assignment import auto_assign_shipment
+
+        sync_delivering_purchase_orders()
+
+        queryset = ShipPlants.objects.all()
+        if shipment_ids:
+            queryset = queryset.filter(pk__in=shipment_ids)
+        else:
+            queryset = queryset.filter(status=ShipPlants.ShipStatus.PENDING, staff__isnull=True)
+
+        target_ids = list(queryset.order_by("scheduled_date", "created_at").values_list("id", flat=True))
+        assigned_shipments = []
+        skipped_count = 0
+
+        for sid in target_ids:
+            result = auto_assign_shipment(sid, force=force)
+            if result is not None and result.staff_id is not None:
+                assigned_shipments.append(result)
+            else:
+                skipped_count += 1
+
+        return Response(
+            {
+                "success": True,
+                "processed_count": len(target_ids),
+                "assigned_count": len(assigned_shipments),
+                "skipped_count": skipped_count,
+                "data": ShipPlantsSerializer(assigned_shipments, many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class ShipmentStartDeliveryView(APIView):
+    """Assigned delivery staff marks shipment as SHIPPING."""
+    permission_classes = [permissions.IsAuthenticated, IsAssignedStaffOrAdmin]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        shipment = generics.get_object_or_404(
+            ShipPlants.objects.select_for_update(of=("self",)).select_related("staff__user", "purchase_order"),
+            pk=pk,
+        )
+        self.check_object_permissions(request, shipment)
+
+        if shipment.status not in (ShipPlants.ShipStatus.PENDING, ShipPlants.ShipStatus.ASSIGNED):
+            return Response(
+                {"error": {"message": "Vận đơn không ở trạng thái có thể bắt đầu giao."}},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        shipment.status = ShipPlants.ShipStatus.SHIPPING
+        shipment.save(update_fields=["status", "updated_at"])
+        if shipment.purchase_order and shipment.purchase_order.status != PurchaseOrder.OrderStatus.DELIVERING:
+            shipment.purchase_order.status = PurchaseOrder.OrderStatus.DELIVERING
+            shipment.purchase_order.save(update_fields=["status", "updated_at"])
+
+        return Response({"success": True, "data": ShipPlantsSerializer(shipment).data})
+
+
+class ShipmentSubmitPODView(APIView):
+    """Assigned delivery staff submits proof of delivery (POD) for Admin confirmation."""
+    permission_classes = [permissions.IsAuthenticated, IsAssignedStaffOrAdmin]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        shipment = generics.get_object_or_404(
+            ShipPlants.objects.select_for_update(of=("self",)).select_related("staff__user", "purchase_order"),
+            pk=pk,
+        )
+        self.check_object_permissions(request, shipment)
+
+        if shipment.status not in (ShipPlants.ShipStatus.ASSIGNED, ShipPlants.ShipStatus.SHIPPING):
+            return Response(
+                {"error": {"message": "Vận đơn không ở trạng thái có thể nộp bằng chứng giao hàng."}},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        input_ser = _ShipmentPODInputSerializer(data=request.data)
+        input_ser.is_valid(raise_exception=True)
+        validated = input_ser.validated_data
+
+        shipment.status = ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM
+        shipment.delivered_date = timezone.now()
+        if "proof_image" in validated:
+            shipment.proof_image = validated["proof_image"]
+        if "cod_collected" in validated:
+            shipment.cod_collected = validated["cod_collected"]
+        if "shipper_notes" in validated:
+            shipment.shipper_notes = validated["shipper_notes"]
+        shipment.save(
+            update_fields=[
+                "status",
+                "delivered_date",
+                "proof_image",
+                "cod_collected",
+                "shipper_notes",
+                "updated_at",
+            ]
+        )
+
+        return Response({"success": True, "data": ShipPlantsSerializer(shipment).data})

@@ -1,6 +1,22 @@
 """
-Celery background tasks for rental lifecycle alerts.
+Background tasks for rental lifecycle scheduling and auto-assignment.
+Compatible with Celery Beat when installed, and runnable directly via Django management command.
 """
+from config.celery import app as celery_app
+from apps.rentals.services.care_scheduler import run_daily_rental_schedule_cycle
+from apps.rentals.services.task_assignment import auto_assign_pending_workloads
+
+
 def check_rental_expirations():
-    """Scaffold background task for reminding upcoming rental returns."""
-    pass
+    """Run daily rental scheduling: return shipments, upcoming maintenance, and auto-assignment."""
+    return run_daily_rental_schedule_cycle()
+
+
+def assign_pending_rental_tasks():
+    """Auto-assign unassigned pending shipments and upcoming maintenance tasks."""
+    return auto_assign_pending_workloads()
+
+
+if celery_app is not None:
+    check_rental_expirations = celery_app.task(name="rentals.check_rental_expirations")(check_rental_expirations)
+    assign_pending_rental_tasks = celery_app.task(name="rentals.assign_pending_rental_tasks")(assign_pending_rental_tasks)

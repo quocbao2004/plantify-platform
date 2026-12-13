@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   ShoppingBag,
   Truck,
+  CalendarClock,
   RotateCcw,
   Leaf,
   FolderTree,
@@ -51,9 +52,10 @@ const AdminSidebar: React.FC = () => {
   const { pathname } = useLocation();
 
   const isOverview = pathname === "/admin" || pathname === "/admin/";
-  const isCustomers = pathname.startsWith("/admin/customers");
+  const isAccounts = pathname.startsWith("/admin/accounts");
   const isOrders = pathname.startsWith("/admin/orders");
   const isShipping = pathname.startsWith("/admin/shipping");
+  const isMaintenance = pathname.startsWith("/admin/maintenance");
   const isReturns = pathname.startsWith("/admin/returns");
   const isPlants = pathname.startsWith("/admin/plants");
   const isCategories = pathname.startsWith("/admin/categories");
@@ -104,6 +106,12 @@ const AdminSidebar: React.FC = () => {
           to="/admin/shipping"
         />
         <NavItem
+          icon={<CalendarClock />}
+          label={LABELS.admin.SIDEBAR_MAINTENANCE}
+          active={isMaintenance}
+          to="/admin/maintenance"
+        />
+        <NavItem
           icon={<RotateCcw />}
           label={LABELS.admin.SIDEBAR_RETURNS}
           active={isReturns}
@@ -130,8 +138,8 @@ const AdminSidebar: React.FC = () => {
         <NavItem
           icon={<Users />}
           label={LABELS.admin.SIDEBAR_CUSTOMERS}
-          active={isCustomers}
-          to="/admin/customers"
+          active={isAccounts}
+          to="/admin/accounts"
         />
         <NavItem
           icon={<Settings />}

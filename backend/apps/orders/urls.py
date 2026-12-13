@@ -5,8 +5,11 @@ from apps.orders.views import (
     PurchaseOrderDetailItemListCreateView,
     ReturnRequestListCreateView,
     ReturnRequestDetailView,
-    ShipmentListCreateView,
+    ShipmentAutoAssignView,
     ShipmentDetailView,
+    ShipmentListCreateView,
+    ShipmentStartDeliveryView,
+    ShipmentSubmitPODView,
     ShipperListView,
 )
 from apps.orders.views.checkout import CartQuoteView, CheckoutView
@@ -35,7 +38,10 @@ urlpatterns = [
     # Shipments & Logistics Dispatch
     path("shipments/", ShipmentListCreateView.as_view(), name="shipment-list"),
     path("shipments/<uuid:pk>/", ShipmentDetailView.as_view(), name="shipment-detail"),
+    path("shipments/<uuid:pk>/start/", ShipmentStartDeliveryView.as_view(), name="shipment-start"),
+    path("shipments/<uuid:pk>/submit-pod/", ShipmentSubmitPODView.as_view(), name="shipment-submit-pod"),
     path("admin/shipments/", ShipmentListCreateView.as_view(), name="admin-shipment-list"),
+    path("admin/shipments/auto-assign/", ShipmentAutoAssignView.as_view(), name="admin-shipment-auto-assign"),
     path("admin/shipments/<uuid:pk>/", ShipmentDetailView.as_view(), name="admin-shipment-detail"),
     path("admin/shippers/", ShipperListView.as_view(), name="admin-shipper-list"),
 ]

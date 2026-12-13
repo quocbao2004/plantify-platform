@@ -36,6 +36,20 @@ class Staff(UUIDTimeStampedModel):
         default=True,
         verbose_name="Sẵn sàng nhận việc",
     )
+    service_areas = models.JSONField(
+        default=list,
+        blank=True,
+        verbose_name="Khu vực phụ trách (Quận/Huyện)",
+    )
+    max_daily_tasks = models.PositiveSmallIntegerField(
+        default=8,
+        verbose_name="Số công việc tối đa mỗi ngày",
+    )
+    last_assigned_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Thời điểm nhận việc gần nhất",
+    )
     notes = models.TextField(
         blank=True,
         verbose_name="Ghi chú",

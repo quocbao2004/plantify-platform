@@ -9,9 +9,12 @@ import {
   RefreshCw,
   Search,
   Package,
+  Sparkles,
+  MoreHorizontal,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { DropdownCommon } from "@/components/common/DropdownCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
@@ -20,6 +23,7 @@ import { formatCurrencyVND, formatShortOrderCode } from "@/utils";
 import {
   useAdminShipments,
   useAdminShippers,
+  useAutoAssignAdminShipments,
   useUpdateAdminShipment,
 } from "../hooks/useAdminShipping";
 import {
@@ -66,6 +70,7 @@ export const AdminShippingPage: React.FC = () => {
   const shippers = shippersData || [];
 
   const { mutate: updateShipment, isPending: isUpdating } = useUpdateAdminShipment();
+  const { mutate: autoAssignShipments, isPending: isAutoAssigning } = useAutoAssignAdminShipments();
 
   const shipments = useMemo(() => data?.results ?? [], [data?.results]);
   const totalCount = data?.count ?? shipments.length;
@@ -276,56 +281,56 @@ export const AdminShippingPage: React.FC = () => {
           const canConfirm = row.status === ADMIN_SHIPMENT_STATUS.DELIVERED_PENDING_CONFIRM;
 
           return (
-            <div className="flex items-center justify-end gap-1.5">
-              <ButtonCommon
-                variant="outline"
-                size="sm"
-                className="h-7 px-2 text-xs"
-                title={LABELS.admin.SHIPPING_ACTION_VIEW}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedDetail(row);
-                }}
+            <div
+              className="flex items-center justify-end"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <DropdownCommon
+                usePortal
+                align="right"
+                triggerVariant="ghost"
+                triggerSize="sm"
+                triggerAriaLabel={LABELS.admin.SHIPPING_COL_ACTIONS}
+                triggerTitle={LABELS.admin.SHIPPING_COL_ACTIONS}
+                triggerClassName="w-8 h-8 p-0 rounded-lg text-surface-500 hover:text-surface-900 hover:bg-surface-100"
+                trigger={<MoreHorizontal className="w-4 h-4" />}
               >
-                <Eye className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {LABELS.admin.SHIPPING_ACTION_VIEW}
-                </span>
-              </ButtonCommon>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => setSelectedDetail(row)}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-surface-700 hover:bg-surface-50 hover:text-surface-900 transition-colors text-left"
+                >
+                  <Eye className="w-3.5 h-3.5 text-surface-500" />
+                  <span>{LABELS.admin.SHIPPING_ACTION_VIEW}</span>
+                </button>
 
-              <ButtonCommon
-                variant="secondary"
-                size="sm"
-                disabled={!canAssign}
-                className="h-7 px-2 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
-                title={LABELS.admin.SHIPPING_ACTION_ASSIGN}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (canAssign) setTargetAssignShipment(row);
-                }}
-              >
-                <UserCheck className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {LABELS.admin.SHIPPING_ACTION_ASSIGN}
-                </span>
-              </ButtonCommon>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!canAssign}
+                  onClick={() => {
+                    if (canAssign) setTargetAssignShipment(row);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-surface-700 hover:bg-surface-50 hover:text-surface-900 transition-colors text-left disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-surface-500" />
+                  <span>{LABELS.admin.SHIPPING_ACTION_ASSIGN}</span>
+                </button>
 
-              <ButtonCommon
-                variant="primary"
-                size="sm"
-                disabled={!canConfirm}
-                className="h-7 px-2 text-xs disabled:opacity-40 disabled:cursor-not-allowed"
-                title={LABELS.admin.SHIPPING_ACTION_CONFIRM_POD}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (canConfirm) setTargetConfirmShipment(row);
-                }}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">
-                  {LABELS.admin.SHIPPING_ACTION_CONFIRM_POD}
-                </span>
-              </ButtonCommon>
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={!canConfirm}
+                  onClick={() => {
+                    if (canConfirm) setTargetConfirmShipment(row);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs text-brand font-medium hover:bg-brand/5 transition-colors text-left disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:text-surface-400"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{LABELS.admin.SHIPPING_ACTION_CONFIRM_POD}</span>
+                </button>
+              </DropdownCommon>
             </div>
           );
         },
@@ -348,6 +353,17 @@ export const AdminShippingPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <ButtonCommon
+            variant="primary"
+            size="sm"
+            onClick={() => autoAssignShipments({})}
+            disabled={isAutoAssigning || isLoading}
+            isLoading={isAutoAssigning}
+            className="flex items-center gap-1.5"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>{LABELS.admin.SHIPPING_ACTION_AUTO_ASSIGN}</span>
+          </ButtonCommon>
           <ButtonCommon
             variant="outline"
             size="sm"

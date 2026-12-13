@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import { MainLayout } from "@/components/layout";
-import { AuthGuard, GuestGuard, AdminGuard } from "./guards";
+import { AuthGuard, GuestGuard, AdminGuard, StaffGuard } from "./guards";
 
 // Feature Pages
 import { HomePage } from "@/features/catalog/pages/HomePage";
@@ -11,6 +11,7 @@ import { CartPage } from "@/features/cart";
 import { CheckoutPage } from "@/features/checkout";
 import { OrderListPage } from "@/features/orders";
 import { RentalListPage } from "@/features/rentals";
+import { StaffTasksPage } from "@/features/staff";
 import {
   AdminLayout,
   AdminDashboardPage,
@@ -20,6 +21,7 @@ import {
   AdminCategoriesPage,
   AdminReturnsPage,
   AdminShippingPage,
+  AdminMaintenancePage,
 } from "@/features/admin";
 
 export const router = createBrowserRouter([
@@ -54,6 +56,14 @@ export const router = createBrowserRouter([
         ],
       },
 
+      // Staff / Delivery / Warranty Operations Routes
+      {
+        element: <StaffGuard />,
+        children: [
+          { path: "staff/tasks", element: <StaffTasksPage /> },
+        ],
+      },
+
       // Admin Only Routes
       {
         path: "admin",
@@ -63,12 +73,14 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <AdminDashboardPage /> },
-              { path: "customers", element: <AdminCustomersPage /> },
+              { path: "accounts", element: <AdminCustomersPage /> },
+              { path: "customers", element: <Navigate to="/admin/accounts" replace /> },
               { path: "orders", element: <AdminOrdersPage /> },
               { path: "plants", element: <AdminPlantsPage /> },
               { path: "categories", element: <AdminCategoriesPage /> },
               { path: "returns", element: <AdminReturnsPage /> },
               { path: "shipping", element: <AdminShippingPage /> },
+              { path: "maintenance", element: <AdminMaintenancePage /> },
             ],
           },
         ],

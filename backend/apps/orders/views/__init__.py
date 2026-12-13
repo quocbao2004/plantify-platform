@@ -8,8 +8,11 @@ from .return_request import (
     ReturnRequestDetailView,
 )
 from .shipment import (
-    ShipmentListCreateView,
+    ShipmentAutoAssignView,
     ShipmentDetailView,
+    ShipmentListCreateView,
+    ShipmentStartDeliveryView,
+    ShipmentSubmitPODView,
     ShipperListView,
 )
 
@@ -19,7 +22,10 @@ __all__ = [
     "PurchaseOrderDetailItemListCreateView",
     "ReturnRequestListCreateView",
     "ReturnRequestDetailView",
-    "ShipmentListCreateView",
+    "ShipmentAutoAssignView",
     "ShipmentDetailView",
+    "ShipmentListCreateView",
+    "ShipmentStartDeliveryView",
+    "ShipmentSubmitPODView",
     "ShipperListView",
 ]

@@ -1,10 +1,38 @@
 from rest_framework.permissions import BasePermission
+from apps.accounts.constants.choices import STAFF_ROLES, UserRole
+
+
+def _is_admin(user) -> bool:
+    return bool(user and user.is_authenticated and (user.is_superuser or user.role == UserRole.ADMIN))
+
+
+class IsStaffMember(BasePermission):
+    """Allow authenticated operational staff (STAFF, DELIVERY, WARRANTY, ADMIN)."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and (user.is_staff or user.role in STAFF_ROLES))
 
 
 class IsOwnerOfRentalContract(BasePermission):
-    """Ensure user is owner of contract or staff."""
+    """Ensure user is owner of the rental order/contract/task or an Admin."""
 
     def has_object_permission(self, request, view, obj):
-        if request.user.is_staff or request.user.is_superuser:
+        if _is_admin(request.user):
             return True
-        return obj.user == request.user
+        if hasattr(obj, "user"):
+            return obj.user_id == request.user.id
+        if hasattr(obj, "rental_order") and obj.rental_order:
+            return obj.rental_order.user_id == request.user.id
+        if hasattr(obj, "rental_contract") and obj.rental_contract and obj.rental_contract.rental_order:
+            return obj.rental_contract.rental_order.user_id == request.user.id
+        return False
+
+
+class IsAssignedStaffOrAdmin(BasePermission):
+    """Allow Admin or the Staff member currently assigned to the task/shipment."""
+
+    def has_object_permission(self, request, view, obj):
+        if _is_admin(request.user):
+            return True
+        return bool(obj.staff_id and obj.staff.user_id == request.user.id)

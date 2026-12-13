@@ -27,6 +27,15 @@ export interface UpdateAdminUserPayload {
   role?: string;
 }
 
+export interface CreateAdminUserPayload {
+  email: string;
+  full_name: string;
+  phone?: string;
+  password: string;
+  role: string;
+  is_active: boolean;
+}
+
 // ─── Admin Order Management Types ──────────────────────────────────────────
 
 export type AdminOrderStatus =
@@ -354,6 +363,7 @@ export interface AdminShipper {
   email: string;
   phone?: string;
   role: string;
+  user_role?: string;
   staff_code?: string;
 }
 
@@ -368,6 +378,7 @@ export interface AdminShipment {
   order_total?: number | string;
   shipper?: string | null;
   staff?: string | null;
+  staff_info?: AdminStaffProfile | null;
   shipper_name?: string;
   staff_name?: string;
   shipper_phone?: string;
@@ -417,4 +428,99 @@ export interface UpdateAdminShipmentPayload {
   shipper_notes?: string;
   admin_notes?: string;
   cod_collected?: number;
+}
+
+export interface AutoAssignResponse {
+  success: boolean;
+  processed_count?: number;
+  assigned_count?: number;
+  skipped_count?: number;
+  shipments_processed?: number;
+  shipments_assigned?: number;
+  maintenance_processed?: number;
+  maintenance_assigned?: number;
+  returns_created?: number;
+  tasks_generated?: number;
+}
+
+// ─── Admin Staff Workload & Config Types ──────────────────────────────────
+
+export interface AdminStaffProfile {
+  id: string;
+  user: AdminUser;
+  staff_code: string;
+  department: string;
+  position: string;
+  is_available: boolean;
+  service_areas: string[];
+  max_daily_tasks: number;
+  last_assigned_at?: string | null;
+  active_tasks_today?: number;
+  total_open_tasks?: number;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdateAdminStaffPayload {
+  is_available?: boolean;
+  max_daily_tasks?: number;
+  service_areas?: string[];
+  department?: string;
+  position?: string;
+  notes?: string;
+}
+
+// ─── Admin Maintenance Tasks Types ────────────────────────────────────────
+
+export type MaintenanceTaskStatus = "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+export type MaintenanceTaskType = "PERIODIC_CARE" | "ISSUE_CHECK";
+export type MaintenanceHealthStatus = "GOOD" | "NEEDS_CARE" | "DAMAGED";
+
+export interface AdminMaintenanceTask {
+  id: string;
+  rental_contract: string;
+  contract_code: string;
+  delivery_address: string;
+  recipient_name: string;
+  recipient_phone: string;
+  plant_names: string[];
+  staff?: string | null;
+  staff_name?: string;
+  staff_phone?: string;
+  task_code: string;
+  task_type: MaintenanceTaskType;
+  task_type_display?: string;
+  title: string;
+  scheduled_date: string;
+  assigned_at?: string | null;
+  completed_date?: string | null;
+  status: MaintenanceTaskStatus;
+  status_display?: string;
+  health_status: MaintenanceHealthStatus;
+  health_status_display?: string;
+  proof_image?: string;
+  reschedule_count: number;
+  notes?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminMaintenanceQueryParams {
+  search?: string;
+  status?: string;
+  task_type?: string;
+  staff?: string;
+  unassigned?: boolean;
+  date_from?: string;
+  date_to?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export interface UpdateAdminMaintenancePayload {
+  staff?: string | null;
+  status?: MaintenanceTaskStatus;
+  health_status?: MaintenanceHealthStatus;
+  notes?: string;
 }

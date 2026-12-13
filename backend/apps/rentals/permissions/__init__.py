@@ -1,3 +1,3 @@
-from .contracts import IsOwnerOfRentalContract
+from .contracts import IsAssignedStaffOrAdmin, IsOwnerOfRentalContract, IsStaffMember
 
-__all__ = ["IsOwnerOfRentalContract"]
+__all__ = ["IsAssignedStaffOrAdmin", "IsOwnerOfRentalContract", "IsStaffMember"]

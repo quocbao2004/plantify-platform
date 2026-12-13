@@ -1,7 +1,12 @@
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
 import { PaginatedResponse } from "@/types";
-import { AdminUser, AdminUserQueryParams, UpdateAdminUserPayload } from "../types";
+import {
+  AdminUser,
+  AdminUserQueryParams,
+  CreateAdminUserPayload,
+  UpdateAdminUserPayload,
+} from "../types";
 
 interface BackendStandardPaginatedResponse<T> {
   success?: boolean;
@@ -84,5 +89,13 @@ export const adminUsersApi = {
       payload
     );
     return data && data.data ? data.data : data;
+  },
+
+  createUser: async (payload: CreateAdminUserPayload): Promise<AdminUser> => {
+    const { data } = await httpClient.post<{ data?: AdminUser } | AdminUser>(
+      API_ENDPOINTS.ADMIN.USERS,
+      payload
+    );
+    return data && "data" in data && data.data ? data.data : (data as AdminUser);
   },
 };
