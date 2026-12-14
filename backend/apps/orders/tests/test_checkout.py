@@ -78,6 +78,13 @@ class CheckoutTests(TestCase):
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 3)
 
+    def test_rent_only_plant_cannot_be_purchased(self):
+        Plants.objects.filter(pk=self.variant.plant_id).update(service_type="RENT_ONLY")
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(self.checkout_url, self.payload, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertFalse(PurchaseOrder.objects.exists())
+
     def test_missing_shipping_and_duplicate_lines_are_rejected(self):
         self.client.force_authenticate(self.buyer)
         self.payload["shipping_address"] = " "

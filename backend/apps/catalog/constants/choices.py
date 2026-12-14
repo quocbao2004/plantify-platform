@@ -24,3 +24,9 @@ class BillingUnit(models.TextChoices):
     DAY = "DAY", "Ngày"
     WEEK = "WEEK", "Tuần"
     MONTH = "MONTH", "Tháng"
+
+
+class PlantServiceType(models.TextChoices):
+    BUY_ONLY = "BUY_ONLY", "Chỉ mua"
+    RENT_ONLY = "RENT_ONLY", "Chỉ cho thuê"
+    BOTH = "BOTH", "Mua & Cho thuê"

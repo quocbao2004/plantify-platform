@@ -13,10 +13,15 @@ import { FormCommon } from "@/components/common/FormCommon";
 import { formatNumberWithDots, parseNumberFromDots } from "@/utils";
 import {
   AdminPlant,
+  AdminPlantServiceType,
   AdminCategory,
   CreateAdminPlantPayload,
   CreateAdminCategoryPayload,
 } from "../types";
+import {
+  ADMIN_PLANT_SERVICE_TYPE_CONFIG,
+  ADMIN_PLANT_SERVICE_TYPE_OPTIONS,
+} from "../constants/plants";
 import { useCreateAdminCategory } from "../hooks/useAdminCategories";
 import { adminPlantsApi } from "../api/adminPlantsApi";
 import { AdminCategoryFormModal } from "./AdminCategoryFormModal";
@@ -47,6 +52,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
     category: "",
     description: "",
     care_guide: "",
+    service_type: "BOTH",
     is_active: true,
     primary_image: "",
     sale_price: 0,
@@ -76,6 +82,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
         category: plant.category || "",
         description: plant.description || "",
         care_guide: plant.care_guide || "",
+        service_type: plant.service_type || "BOTH",
         is_active: plant.is_active,
         primary_image: plant.primary_image || "",
         sale_price: plant.sale_price || 0,
@@ -92,6 +99,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
         category: categories.length > 0 ? categories[0].id : "",
         description: "",
         care_guide: "",
+        service_type: "BOTH",
         is_active: true,
         primary_image: "",
         sale_price: 0,
@@ -254,14 +262,19 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
       return;
     }
 
+    const effectiveServiceType = formData.service_type || "BOTH";
     onSubmit({
       ...formData,
       name: formData.name.trim(),
       description: formData.description?.trim(),
       care_guide: formData.care_guide?.trim(),
+      service_type: effectiveServiceType,
       primary_image: formData.primary_image?.trim() || undefined,
       sale_price: parseNumberFromDots(salePriceInput),
-      rental_price: parseNumberFromDots(rentalPriceInput),
+      rental_price:
+        effectiveServiceType === "BUY_ONLY"
+          ? 0
+          : parseNumberFromDots(rentalPriceInput),
       stock_quantity: Math.max(0, parseInt(stockInput || "0", 10)),
     });
   };
@@ -353,6 +366,52 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
           </div>
         </div>
 
+        {/* Service Type Row: Chỉ mua / Chỉ cho thuê / Mua & Cho thuê */}
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold text-surface-700">
+            {LABELS.admin.PLANTS_FORM_SERVICE_TYPE}
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            {ADMIN_PLANT_SERVICE_TYPE_OPTIONS.map((opt) => {
+              const isSelected = (formData.service_type || "BOTH") === opt.value;
+              return (
+                <ButtonCommon
+                  key={opt.value}
+                  type="button"
+                  variant="unstyled"
+                  size="unstyled"
+                  disabled={isLoading}
+                  onClick={() => {
+                    const nextType = opt.value as AdminPlantServiceType;
+                    setFormData((prev) => ({
+                      ...prev,
+                      service_type: nextType,
+                      rental_price:
+                        nextType === "BUY_ONLY" ? 0 : prev.rental_price,
+                    }));
+                    if (nextType === "BUY_ONLY") {
+                      setRentalPriceInput("");
+                    }
+                  }}
+                  className={`px-3 py-2 rounded-lg border text-xs font-semibold transition-all text-center ${
+                    isSelected
+                      ? "bg-brand/10 border-brand text-brand shadow-2xs"
+                      : "bg-white border-surface-200 text-surface-600 hover:bg-surface-50 hover:text-surface-900"
+                  }`}
+                >
+                  {opt.label}
+                </ButtonCommon>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-surface-500">
+            {
+              ADMIN_PLANT_SERVICE_TYPE_CONFIG[formData.service_type || "BOTH"]
+                .hint
+            }
+          </p>
+        </div>
+
         {/* Pricing & Stock Row */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-3.5 rounded-xl bg-surface-50 border border-surface-200/80 items-start">
           <div className="space-y-1">
@@ -360,7 +419,9 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
               htmlFor="plant-price-input"
               className="block text-xs font-semibold text-surface-700 min-h-[2.25rem] leading-tight"
             >
-              {LABELS.admin.PLANTS_FORM_PRICE}
+              {(formData.service_type || "BOTH") === "RENT_ONLY"
+                ? LABELS.admin.PLANTS_FORM_PLANT_VALUE_FOR_DEPOSIT
+                : LABELS.admin.PLANTS_FORM_PRICE}
             </label>
             <TextFieldCommon
               id="plant-price-input"
@@ -382,7 +443,13 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
             </div>
           </div>
 
-          <div className="space-y-1">
+          <div
+            className={`space-y-1 ${
+              (formData.service_type || "BOTH") === "BUY_ONLY"
+                ? "opacity-50"
+                : ""
+            }`}
+          >
             <label
               htmlFor="plant-rental-price-input"
               className="block text-xs font-semibold text-surface-700 min-h-[2.25rem] leading-tight"
@@ -393,19 +460,26 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
               id="plant-rental-price-input"
               type="text"
               inputMode="numeric"
-              value={rentalPriceInput}
+              value={
+                (formData.service_type || "BOTH") === "BUY_ONLY"
+                  ? ""
+                  : rentalPriceInput
+              }
               onChange={(e) => handlePriceChange("rental_price", e.target.value)}
               onFocus={(e) => handlePriceFocus("rental_price", e)}
               onBlur={() => handlePriceBlur("rental_price")}
               placeholder={LABELS.admin.PLANTS_FORM_RENTAL_PRICE_PLACEHOLDER}
-              disabled={isLoading}
+              disabled={
+                isLoading || (formData.service_type || "BOTH") === "BUY_ONLY"
+              }
             />
             <div className="min-h-[1.25rem] mt-1 flex items-center">
-              {Number(formData.rental_price) > 0 && (
-                <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 shrink-0">
-                  ≈ {formatNumberWithDots(formData.rental_price)} {CURRENCY.SYMBOL}
-                </span>
-              )}
+              {(formData.service_type || "BOTH") !== "BUY_ONLY" &&
+                Number(formData.rental_price) > 0 && (
+                  <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 shrink-0">
+                    ≈ {formatNumberWithDots(formData.rental_price)} {CURRENCY.SYMBOL}
+                  </span>
+                )}
             </div>
           </div>
 
