@@ -55,15 +55,15 @@ Giá thực tế lấy theo từng biến thể cây trong danh mục; bảng d�
 
 | Thời hạn | Trả trước toàn bộ | Trả theo tháng |
 |---|---|---|
-| 1 – 2 tháng | 0% | 0% |
-| 3 – 5 tháng | Giảm 5% | Giảm 2,5% |
-| 6 – 11 tháng | Giảm 10% | Giảm 5% |
+| 7 ngày – dưới 3 tháng | 0% | 0% |
+| 3 – dưới 6 tháng | Giảm 5% | Giảm 2,5% |
+| 6 – dưới 12 tháng | Giảm 10% | Giảm 5% |
 | 12 – 36 tháng | Giảm 15% | Giảm 7,5% |
 
-- **BR-01** Thời hạn tối thiểu 1 tháng (30 ngày).
-- **BR-02** Khách tự nhập số tháng thuê (số nguyên, tối đa 36 tháng); ưu đãi theo mốc thời hạn đã đạt.
+- **BR-01** Thời hạn tối thiểu 7 ngày, tối đa 36 tháng; tính cả ngày bắt đầu và ngày kết thúc.
+- **BR-02** Khách chọn ngày bắt đầu và ngày kết thúc; ưu đãi theo mốc thời hạn đã đạt, áp dụng cho cả phần ngày lẻ.
 - **BR-03** Ngày bắt đầu sớm nhất = ngày đặt + 2 ngày (để chuẩn bị cây).
-- **BR-04** Tính tiền theo tháng; phát sinh lẻ ngày (thêm cây giữa kỳ) = giá tháng ÷ 30 × số ngày.
+- **BR-04** Tính tiền theo tháng; phát sinh lẻ ngày (thời hạn không tròn tháng, thêm cây giữa kỳ) = giá tháng ÷ 30 × số ngày. Trả theo tháng: kỳ cuối chỉ trả phần ngày lẻ; thuê dưới 1 tháng trả một lần.
 - **BR-05** Giá được **chốt tại thời điểm đặt**, không đổi trong suốt hợp đồng và khi gia hạn.
 - **BR-06** Chỉ những cây được đánh dấu "cho thuê" trong danh mục mới được đặt thuê.
 - **BR-11** Khách chọn trả trước hoặc trả theo tháng khi ký hợp đồng; không đổi giữa chừng.
@@ -188,7 +188,7 @@ flowchart LR
 | Mục | Nội dung |
 |---|---|
 | Người thực hiện | Khách hàng (trên web/app) |
-| Công việc | Chọn cây, kích thước, số lượng, số tháng thuê, ngày bắt đầu, hình thức trả (trước/tháng); nhập địa chỉ, người nhận, SĐT, mô tả không gian (ảnh nếu có) |
+| Công việc | Chọn cây, kích thước, số lượng, ngày bắt đầu, ngày kết thúc, hình thức trả (trước/tháng); nhập địa chỉ, người nhận, SĐT, mô tả không gian (ảnh nếu có) |
 | Hệ thống hỗ trợ | Báo còn/hết cây, tính sẵn **tiền thuê, giảm giá, cọc, phí giao, số tiền thanh toán lần đầu** |
 | Đầu ra | **Phiếu yêu cầu thuê** (mã RO-…), trạng thái *Chờ xác nhận* |
 | Quy tắc | BR-01→06, BR-11, BR-14, BR-23 |

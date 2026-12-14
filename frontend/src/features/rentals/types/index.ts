@@ -18,7 +18,8 @@ export interface ContractDocument {
 
 export interface RentalQuotePayload {
   items: { plant_detail: string; quantity: number }[];
-  months: number;
+  start_date: string;
+  end_date: string;
   payment_plan: RentalPaymentPlan;
 }
 
@@ -32,7 +33,10 @@ export interface RentalQuote {
     rental_price: string;
     monthly_amount: string;
   }[];
+  /** Ví dụ "2 tháng 5 ngày". */
+  term: string;
   discount_percent: number;
+  discount_amount: string;
   monthly_amount: string;
   total_rental_amount: string;
   deposit_amount: string;
@@ -42,7 +46,6 @@ export interface RentalQuote {
 }
 
 export interface RentalRequestPayload extends RentalQuotePayload {
-  start_date: string;
   customer_type: RentalCustomerType;
   lessee_name: string;
   id_number: string;

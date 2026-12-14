@@ -8,12 +8,14 @@ from apps.orders.constants.shipping import INVALID_HCMC_DISTRICT_ERROR, is_valid
 from apps.rentals.constants.orders import (
     CITIZEN_ID_ERROR,
     DUPLICATE_PLANT_ERROR,
+    END_DATE_TOO_EARLY_ERROR,
+    END_DATE_TOO_LATE_ERROR,
     MAX_LEAD_DAYS,
     MAX_LINE_QUANTITY,
     MAX_RENTAL_LINES,
     MAX_RENTAL_MONTHS,
     MIN_LEAD_DAYS,
-    MIN_RENTAL_MONTHS,
+    MIN_RENTAL_DAYS,
     REPRESENTATIVE_REQUIRED_ERROR,
     START_DATE_TOO_EARLY_ERROR,
     START_DATE_TOO_LATE_ERROR,
@@ -23,6 +25,7 @@ from apps.rentals.constants.orders import (
 )
 from apps.rentals.models import RentalContract, RentalOrder, RentalOrderDetail
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
+from apps.rentals.utils.rental_periods import rental_end_date
 
 _TAX_CODE = re.compile(r"\d{10}(-?\d{3})?")
 _PHONE = r"^(?:0[35789][0-9]{8}|\+?84[35789][0-9]{8})$"
@@ -35,13 +38,46 @@ class RentalLineInputSerializer(serializers.Serializer):
 
 class RentalQuoteInputSerializer(serializers.Serializer):
     items = RentalLineInputSerializer(many=True, allow_empty=False, max_length=MAX_RENTAL_LINES)
-    months = serializers.IntegerField(min_value=MIN_RENTAL_MONTHS, max_value=MAX_RENTAL_MONTHS)
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
     payment_plan = serializers.ChoiceField(choices=PaymentPlan.choices)
 
     def validate_items(self, items):
         if len({item["plant_detail"] for item in items}) != len(items):
             raise serializers.ValidationError(DUPLICATE_PLANT_ERROR)
         return items
+
+    def validate_start_date(self, value):
+        today = timezone.localdate()
+        earliest = today + timedelta(days=MIN_LEAD_DAYS)
+        latest = today + timedelta(days=MAX_LEAD_DAYS)
+        if value < earliest:
+            raise serializers.ValidationError(
+                START_DATE_TOO_EARLY_ERROR.format(date=f"{earliest:%d/%m/%Y}")
+            )
+        if value > latest:
+            raise serializers.ValidationError(
+                START_DATE_TOO_LATE_ERROR.format(date=f"{latest:%d/%m/%Y}")
+            )
+        return value
+
+    def validate(self, attrs):
+        start, end = attrs["start_date"], attrs["end_date"]
+        earliest = start + timedelta(days=MIN_RENTAL_DAYS - 1)
+        latest = rental_end_date(start, MAX_RENTAL_MONTHS)
+        if end < earliest:
+            raise serializers.ValidationError({
+                "end_date": END_DATE_TOO_EARLY_ERROR.format(
+                    days=MIN_RENTAL_DAYS, date=f"{earliest:%d/%m/%Y}"
+                )
+            })
+        if end > latest:
+            raise serializers.ValidationError({
+                "end_date": END_DATE_TOO_LATE_ERROR.format(
+                    months=MAX_RENTAL_MONTHS, date=f"{latest:%d/%m/%Y}"
+                )
+            })
+        return attrs
 
 
 class RentalQuoteSerializer(serializers.Serializer):
@@ -61,7 +97,9 @@ class RentalQuoteSerializer(serializers.Serializer):
                 }
                 for line in quote.lines
             ],
+            "term": quote.term,
             "discount_percent": float(quote.discount_rate * 100),
+            "discount_amount": str(quote.discount),
             "monthly_amount": str(quote.monthly),
             "total_rental_amount": str(quote.total),
             "deposit_amount": str(quote.deposit),
@@ -72,7 +110,6 @@ class RentalQuoteSerializer(serializers.Serializer):
 
 
 class RentalRequestPreviewSerializer(RentalQuoteInputSerializer):
-    start_date = serializers.DateField()
     customer_type = serializers.ChoiceField(choices=CustomerType.choices)
     lessee_name = serializers.CharField(max_length=255)
     id_number = serializers.CharField(max_length=50)
@@ -89,26 +126,13 @@ class RentalRequestPreviewSerializer(RentalQuoteInputSerializer):
     delivery_district = serializers.CharField(max_length=100)
     notes = serializers.CharField(max_length=1000, allow_blank=True, default="")
 
-    def validate_start_date(self, value):
-        today = timezone.localdate()
-        earliest = today + timedelta(days=MIN_LEAD_DAYS)
-        latest = today + timedelta(days=MAX_LEAD_DAYS)
-        if value < earliest:
-            raise serializers.ValidationError(
-                START_DATE_TOO_EARLY_ERROR.format(date=f"{earliest:%d/%m/%Y}")
-            )
-        if value > latest:
-            raise serializers.ValidationError(
-                START_DATE_TOO_LATE_ERROR.format(date=f"{latest:%d/%m/%Y}")
-            )
-        return value
-
     def validate_delivery_district(self, value):
         if not is_valid_hcmc_district(value):
             raise serializers.ValidationError(INVALID_HCMC_DISTRICT_ERROR)
         return value
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         is_company = attrs["customer_type"] == CustomerType.COMPANY
         id_number = attrs["id_number"].replace(" ", "")
         if is_company and not _TAX_CODE.fullmatch(id_number):

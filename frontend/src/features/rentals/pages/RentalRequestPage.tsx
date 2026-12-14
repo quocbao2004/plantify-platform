@@ -21,16 +21,16 @@ import { useProductDetail } from "@/features/catalog/hooks/useProductDetail";
 import type { Product, ProductVariant } from "@/features/catalog/types";
 import { useAuthStore } from "@/stores/authStore";
 import type { User } from "@/types";
-import { todayInputValue } from "@/utils";
+import { formatDateOnly, todayInputValue } from "@/utils";
 import { getApiErrorMessage, getApiFieldErrors } from "@/utils/apiError";
 import { rentalsApi } from "../api/rentalsApi";
 import { ContractFrame } from "../components/ContractFrame";
 import { RentalQuoteSummary } from "../components/RentalQuoteSummary";
 import {
   CUSTOMER_TYPE_OPTIONS,
-  DEFAULT_RENTAL_MONTHS,
   MAX_RENTAL_MONTHS,
   MAX_RENTAL_QUANTITY,
+  MIN_RENTAL_DAYS,
   PAYMENT_PLAN_OPTIONS,
   RENTAL_MAX_LEAD_DAYS,
   RENTAL_MIN_LEAD_DAYS,
@@ -44,14 +44,15 @@ import type {
   RentalRequestPreview,
 } from "../types";
 import { isValidCitizenId } from "../utils/citizenId";
+import { addDays, rentalEndDate } from "../utils/rentalPeriod";
 
 const T = LABELS.rentals;
 
 interface RentalFormValues {
   quantity: string;
-  months: string;
-  payment_plan: RentalPaymentPlan;
   start_date: string;
+  end_date: string;
+  payment_plan: RentalPaymentPlan;
   customer_type: RentalCustomerType;
   lessee_name: string;
   id_number: string;
@@ -67,6 +68,7 @@ interface RentalFormValues {
 
 const SERVER_FIELDS = [
   "start_date",
+  "end_date",
   "lessee_name",
   "id_number",
   "representative",
@@ -75,14 +77,10 @@ const SERVER_FIELDS = [
   "recipient_phone",
 ] as const;
 
-const daysFromToday = (days: number) => {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return todayInputValue(date);
-};
+const daysFromToday = (days: number) => addDays(todayInputValue(), days);
 
-const isWholeNumberUpTo = (value: number, max: number) =>
-  Number.isInteger(value) && value >= 1 && value <= max;
+/** Ngày kết thúc sớm nhất, cũng là giá trị mặc định. */
+const earliestEndDate = (start: string) => addDays(start, MIN_RENTAL_DAYS - 1);
 
 const trim = (value: string) => value.trim();
 
@@ -133,14 +131,15 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     register,
     handleSubmit,
     setError,
+    setValue,
     watch,
-    formState: { errors },
+    formState: { dirtyFields, errors },
   } = useForm<RentalFormValues>({
     defaultValues: {
       quantity: "1",
-      months: DEFAULT_RENTAL_MONTHS,
-      payment_plan: "MONTHLY",
       start_date: daysFromToday(RENTAL_MIN_LEAD_DAYS),
+      end_date: earliestEndDate(daysFromToday(RENTAL_MIN_LEAD_DAYS)),
+      payment_plan: "MONTHLY",
       customer_type: "PERSON",
       lessee_name: user.full_name ?? "",
       id_number: "",
@@ -155,22 +154,33 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     },
   });
 
-  const [quantityInput, monthsInput, paymentPlan, customerType, wardQuery] = watch([
+  const [quantityInput, startDate, endDate, paymentPlan, customerType, wardQuery] = watch([
     "quantity",
-    "months",
+    "start_date",
+    "end_date",
     "payment_plan",
     "customer_type",
     "ward_address",
   ]);
   const isCompany = customerType === "COMPANY";
   const quantity = Number(quantityInput);
-  const months = Number(monthsInput);
-  const validQuantity = isWholeNumberUpTo(quantity, MAX_RENTAL_QUANTITY);
-  const validMonths = isWholeNumberUpTo(months, MAX_RENTAL_MONTHS);
-  const validTerms = validQuantity && validMonths;
+  const validQuantity =
+    Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_RENTAL_QUANTITY;
+  const validStart =
+    startDate >= daysFromToday(RENTAL_MIN_LEAD_DAYS) &&
+    startDate <= daysFromToday(RENTAL_MAX_LEAD_DAYS);
+  // Chưa có ngày bắt đầu hợp lệ thì chưa có giới hạn cho ngày kết thúc.
+  const minEndDate = validStart ? earliestEndDate(startDate) : undefined;
+  const maxEndDate = validStart ? rentalEndDate(startDate, MAX_RENTAL_MONTHS) : undefined;
+  const endDateError =
+    minEndDate && maxEndDate && (endDate < minEndDate || endDate > maxEndDate)
+      ? T.END_DATE_INVALID(formatDateOnly(minEndDate), formatDateOnly(maxEndDate))
+      : undefined;
+  const validTerms = validQuantity && validStart && !endDateError;
   const terms = {
     items: [{ plant_detail: variant.id, quantity }],
-    months,
+    start_date: startDate,
+    end_date: endDate,
     payment_plan: paymentPlan,
   };
 
@@ -230,7 +240,6 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     if (!ward || !quoteReady) return;
     preview.mutate({
       ...terms,
-      start_date: values.start_date,
       customer_type: values.customer_type,
       lessee_name: values.lessee_name,
       id_number: values.id_number,
@@ -330,16 +339,11 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   error={validQuantity ? undefined : T.QUANTITY_INVALID(MAX_RENTAL_QUANTITY)}
                   {...register("quantity", { validate: () => validQuantity })}
                 />
-                <TextFieldCommon
-                  label={T.DURATION}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={MAX_RENTAL_MONTHS}
-                  required
-                  helperText={T.DURATION_HELPER}
-                  error={validMonths ? undefined : T.DURATION_INVALID(MAX_RENTAL_MONTHS)}
-                  {...register("months", { validate: () => validMonths })}
+                <SelectCommon
+                  label={T.PAYMENT_PLAN}
+                  options={PAYMENT_PLAN_OPTIONS}
+                  helperText={T.PAYMENT_PLAN_HELPER}
+                  {...register("payment_plan")}
                 />
                 <TextFieldCommon
                   label={T.START_DATE}
@@ -348,20 +352,30 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   max={daysFromToday(RENTAL_MAX_LEAD_DAYS)}
                   required
                   helperText={T.START_DATE_HELPER(RENTAL_MIN_LEAD_DAYS)}
-                  error={errors.start_date?.message}
+                  error={
+                    validStart
+                      ? errors.start_date?.message
+                      : T.START_DATE_INVALID(RENTAL_MIN_LEAD_DAYS, RENTAL_MAX_LEAD_DAYS)
+                  }
                   {...register("start_date", {
-                    required: T.START_DATE_REQUIRED,
-                    validate: (value) =>
-                      (value >= daysFromToday(RENTAL_MIN_LEAD_DAYS) &&
-                        value <= daysFromToday(RENTAL_MAX_LEAD_DAYS)) ||
-                      T.START_DATE_INVALID(RENTAL_MIN_LEAD_DAYS, RENTAL_MAX_LEAD_DAYS),
+                    validate: () => validStart,
+                    // Khách chưa tự chọn ngày kết thúc thì ngày này chạy theo ngày bắt đầu.
+                    onChange: (event) => {
+                      if (event.target.value && !dirtyFields.end_date) {
+                        setValue("end_date", earliestEndDate(event.target.value));
+                      }
+                    },
                   })}
                 />
-                <SelectCommon
-                  label={T.PAYMENT_PLAN}
-                  options={PAYMENT_PLAN_OPTIONS}
-                  helperText={T.PAYMENT_PLAN_HELPER}
-                  {...register("payment_plan")}
+                <TextFieldCommon
+                  label={T.END_DATE}
+                  type="date"
+                  min={minEndDate}
+                  max={maxEndDate}
+                  required
+                  helperText={T.END_DATE_HELPER(MIN_RENTAL_DAYS)}
+                  error={endDateError ?? errors.end_date?.message}
+                  {...register("end_date", { validate: () => !endDateError })}
                 />
               </div>
             </CardContent>
@@ -538,7 +552,6 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
             ) : quote.data ? (
               <RentalQuoteSummary
                 quote={quote.data}
-                months={months}
                 isUpdating={quote.isFetching}
               />
             ) : (

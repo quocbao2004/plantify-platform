@@ -6,23 +6,20 @@ const T = LABELS.rentals;
 
 interface RentalQuoteSummaryProps {
   quote: RentalQuote;
-  months: number;
   isUpdating: boolean;
 }
 
 const money = (value: string) => formatCurrencyVND(Number(value));
 
-export function RentalQuoteSummary({ quote, months, isUpdating }: RentalQuoteSummaryProps) {
-  const discount = Number(quote.monthly_amount) * months - Number(quote.total_rental_amount);
+export function RentalQuoteSummary({ quote, isUpdating }: RentalQuoteSummaryProps) {
   const rows: [string, string][] = [
     [T.MONTHLY, money(quote.monthly_amount)],
-    [T.TOTAL_FOR(months), money(quote.total_rental_amount)],
+    [T.TOTAL_FOR(quote.term), money(quote.total_rental_amount)],
     [T.DEPOSIT, money(quote.deposit_amount)],
     [T.DELIVERY_FEE, Number(quote.delivery_fee) ? money(quote.delivery_fee) : T.FREE],
   ];
-  // Báo giá cũ còn hiển thị trong lúc tải báo giá mới thì chưa tính được ưu đãi.
-  if (discount > 0 && !isUpdating) {
-    rows.splice(1, 0, [T.DISCOUNT(quote.discount_percent), `-${formatCurrencyVND(discount)}`]);
+  if (Number(quote.discount_amount) > 0) {
+    rows.splice(1, 0, [T.DISCOUNT(quote.discount_percent), `-${money(quote.discount_amount)}`]);
   }
 
   return (

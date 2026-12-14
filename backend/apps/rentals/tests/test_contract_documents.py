@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from importlib import import_module
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -293,7 +294,7 @@ class ContractApiTests(TestCase):
             template.content,
             rental_order=str(self.order.pk),
             start_date="2027-01-01",
-            end_date="2027-07-01",
+            end_date="2027-06-30",
             total_value="3600000",
             deposit_amount="900000",
             header=str(template.header_id),
@@ -301,7 +302,7 @@ class ContractApiTests(TestCase):
         )
         validate_document(template.header.content)
         validate_document(template.footer.content)
-        self.assertIn("<strong>6</strong> tháng", result["body_html"])
+        self.assertIn("Thời hạn thuê là <strong>6 tháng</strong>, từ ngày", result["body_html"])
         self.assertIn("Chín trăm nghìn đồng", result["body_html"])
         lessee_part = result["body_html"].split("BÊN THUÊ (BÊN B)")[1].split("ĐIỀU 1")[0]
         self.assertNotIn("Người đại diện", lessee_part)
@@ -367,3 +368,29 @@ class ContractApiTests(TestCase):
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(LessorProfile.objects.count(), 1)
         self.assertEqual(LessorProfile.objects.get().tax_code, "MST")
+
+
+class RentalTermMigrationTests(SimpleTestCase):
+    def test_old_month_field_is_replaced_together_with_its_unit(self):
+        migration = import_module("apps.rentals.migrations.0008_contract_rental_term")
+
+        def months():
+            return {"type": "variable", "attrs": {"key": "contract.rental_months"}}
+
+        document = {"type": "doc", "content": [
+            {"type": "paragraph", "content": [
+                {"type": "text", "text": "Thuê "}, months(), {"type": "text", "text": " tháng, từ ngày"},
+            ]},
+            {"type": "paragraph", "content": [months(), {"type": "text", "text": " tháng"}]},
+            {"type": "paragraph"},
+        ]}
+        term = {"type": "variable", "attrs": {"key": "contract.rental_term"}}
+        self.assertTrue(migration.use_rental_term(document))
+        self.assertEqual(document["content"], [
+            {"type": "paragraph", "content": [
+                {"type": "text", "text": "Thuê "}, term, {"type": "text", "text": ", từ ngày"},
+            ]},
+            {"type": "paragraph", "content": [term]},
+            {"type": "paragraph"},
+        ])
+        self.assertFalse(migration.use_rental_term(document))

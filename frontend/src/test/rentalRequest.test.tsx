@@ -10,6 +10,7 @@ import { UserRentalList } from "@/features/rentals/components/UserRentalList";
 import { estimateRentalDeposit } from "@/features/rentals/constants";
 import { RentalRequestPage } from "@/features/rentals/pages/RentalRequestPage";
 import { isValidCitizenId } from "@/features/rentals/utils/citizenId";
+import { addDays, rentalEndDate } from "@/features/rentals/utils/rentalPeriod";
 import type { CustomerRentalOrder } from "@/features/rentals/types";
 
 vi.mock("@/features/auth/api/authApi", () => ({ authApi: { getMe: vi.fn() } }));
@@ -108,7 +109,9 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof productsApi.getProductDetail>>);
   api.quote.mockResolvedValue({
     items: [],
+    term: "3 tháng",
     discount_percent: 2.5,
+    discount_amount: "11250",
     monthly_amount: "150000",
     total_rental_amount: "438750",
     deposit_amount: "180000",
@@ -154,7 +157,7 @@ describe("rental request", () => {
     const submit = await screen.findByRole("button", { name: "Gửi yêu cầu thuê" });
     expect(api.preview.mock.calls[0][0]).toMatchObject({
       items: [{ plant_detail: "v1", quantity: 1 }],
-      months: 3,
+      end_date: expect.any(String),
       id_number: "079123456789",
       recipient_name: "Nguyễn Văn B",
       delivery_address: `12 Lê Lợi, ${ward.fullAddress}`,
@@ -169,20 +172,43 @@ describe("rental request", () => {
     });
   });
 
-  it("quotes the number of months the customer types, within the limit", async () => {
+  it("quotes the chosen end date, at least seven days after the start", async () => {
     renderAt("/rentals/new?plant=kim-tien&variant=v1");
     await screen.findByText(/476\.250/);
-    const months = screen.getByLabelText(/Thời hạn thuê/);
-    fireEvent.change(months, { target: { value: "7" } });
-    await waitFor(() => expect(api.quote.mock.lastCall?.[0]).toMatchObject({ months: 7 }));
+    const start = screen.getByLabelText<HTMLInputElement>(/Ngày bắt đầu/);
+    const end = screen.getByLabelText<HTMLInputElement>(/Ngày kết thúc/);
+    expect(end.value).toBe(addDays(start.value, 6));
+
+    const nextDay = addDays(start.value, 1);
+    fireEvent.change(start, { target: { value: nextDay } });
+    expect(end.value).toBe(addDays(nextDay, 6));
+
+    const chosen = addDays(nextDay, 40);
+    fireEvent.change(end, { target: { value: chosen } });
+    fireEvent.change(start, { target: { value: addDays(nextDay, 1) } });
+    expect(end.value).toBe(chosen);
+    await waitFor(() =>
+      expect(api.quote.mock.lastCall?.[0]).toMatchObject({
+        start_date: start.value,
+        end_date: chosen,
+      }),
+    );
 
     const calls = api.quote.mock.calls.length;
-    for (const value of ["", "0", "2.5", "37"]) {
-      fireEvent.change(months, { target: { value } });
-      expect(screen.getByText("Nhập số tháng từ 1 đến 36.")).toBeInTheDocument();
+    const tooLong = addDays(rentalEndDate(start.value, 36), 1);
+    for (const value of ["", addDays(start.value, 5), tooLong]) {
+      fireEvent.change(end, { target: { value } });
+      expect(screen.getByText(/^Chọn ngày từ /)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Xem trước hợp đồng" })).toBeDisabled();
     }
     expect(api.quote).toHaveBeenCalledTimes(calls);
+  });
+
+  it("ends a term the day before the next period, like the server", () => {
+    expect(rentalEndDate("2027-01-01", 6)).toBe("2027-06-30");
+    expect(rentalEndDate("2026-12-15", 1)).toBe("2027-01-14");
+    expect(rentalEndDate("2027-01-31", 1)).toBe("2027-02-27");
+    expect(rentalEndDate("2028-02-29", 12)).toBe("2029-02-27");
   });
 
   it("does not build a contract from incomplete details", async () => {

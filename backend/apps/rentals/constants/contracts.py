@@ -55,7 +55,7 @@ CONTRACT_FIELD_GROUPS = (
             ("contract.sign_date", "Ngày ký", FieldType.DATE),
             ("contract.start_date", "Ngày bắt đầu", FieldType.DATE),
             ("contract.end_date", "Ngày kết thúc", FieldType.DATE),
-            ("contract.rental_months", "Số tháng thuê", FieldType.TEXT),
+            ("contract.rental_term", "Thời hạn thuê", FieldType.TEXT),
             ("contract.monthly_amount", "Tiền thuê mỗi tháng", FieldType.MONEY),
             ("contract.total_value", "Tổng giá trị", FieldType.MONEY),
             ("contract.deposit_amount", "Tiền cọc", FieldType.MONEY),

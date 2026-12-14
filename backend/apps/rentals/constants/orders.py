@@ -16,13 +16,16 @@ class CustomerType(models.TextChoices):
 ORDER_CODE_PREFIX = "RO"
 ORDER_CODE_MAX_ATTEMPTS = 5
 
-# BR-01, BR-02: khách tự nhập số tháng thuê.
-MIN_RENTAL_MONTHS = 1
+# BR-01, BR-02: khách chọn ngày bắt đầu và kết thúc, tính cả hai ngày này.
+MIN_RENTAL_DAYS = 7
 MAX_RENTAL_MONTHS = 36
 
-# Ưu đãi theo mốc thời hạn và hình thức trả tiền; số tháng ở giữa hưởng mốc cao nhất đã đạt.
+# BR-04: ngày lẻ ngoài các tháng tròn tính theo giá tháng chia 30.
+BILLING_DAYS_PER_MONTH = 30
+
+# Ưu đãi theo số tháng tròn và hình thức trả tiền; thời hạn ở giữa hưởng mốc cao nhất đã đạt.
 RENTAL_DISCOUNTS = {
-    1: {PaymentPlan.PREPAID: Decimal("0"), PaymentPlan.MONTHLY: Decimal("0")},
+    0: {PaymentPlan.PREPAID: Decimal("0"), PaymentPlan.MONTHLY: Decimal("0")},
     3: {PaymentPlan.PREPAID: Decimal("0.05"), PaymentPlan.MONTHLY: Decimal("0.025")},
     6: {PaymentPlan.PREPAID: Decimal("0.10"), PaymentPlan.MONTHLY: Decimal("0.05")},
     12: {PaymentPlan.PREPAID: Decimal("0.15"), PaymentPlan.MONTHLY: Decimal("0.075")},
@@ -50,6 +53,8 @@ DUPLICATE_PLANT_ERROR = "Mỗi kích cỡ cây chỉ được chọn một lần
 ORDER_AMOUNT_ERROR = "Tổng tiền vượt quá giới hạn cho một đơn thuê."
 START_DATE_TOO_EARLY_ERROR = "Ngày bắt đầu sớm nhất là {date}."
 START_DATE_TOO_LATE_ERROR = "Ngày bắt đầu muộn nhất là {date}."
+END_DATE_TOO_EARLY_ERROR = "Thuê tối thiểu {days} ngày. Ngày kết thúc sớm nhất là {date}."
+END_DATE_TOO_LATE_ERROR = "Thuê tối đa {months} tháng. Ngày kết thúc muộn nhất là {date}."
 CITIZEN_ID_ERROR = "Số CCCD không hợp lệ. Vui lòng nhập đúng 12 số in trên thẻ."
 TAX_CODE_ERROR = "Mã số thuế gồm 10 hoặc 13 chữ số."
 REPRESENTATIVE_REQUIRED_ERROR = "Vui lòng nhập người đại diện của công ty."

@@ -45,8 +45,8 @@ from apps.rentals.services.vietnamese_text import (
     format_money,
     format_money_words,
 )
+from apps.rentals.utils.rental_periods import format_rental_term
 
-DAYS_PER_MONTH = 30
 DAYS_PER_WEEK = 7
 MAX_INDENT = 8
 INDENT_STEP_PX = 32
@@ -171,7 +171,6 @@ def build_field_values(data: ContractData) -> dict[str, Any]:
     order = data.order
     details = _order_details(data)
     start, end = data.start_date, data.end_date
-    months = max(1, round((end - start).days / DAYS_PER_MONTH)) if start and end else None
 
     care_interval = ""
     if details:
@@ -182,7 +181,7 @@ def build_field_values(data: ContractData) -> dict[str, Any]:
         "contract.sign_date": data.sign_date,
         "contract.start_date": start,
         "contract.end_date": end,
-        "contract.rental_months": str(months) if months else "",
+        "contract.rental_term": format_rental_term(start, end) if start and end else "",
         "contract.monthly_amount": (
             sum((detail.rental_price * detail.quantity for detail in details), Decimal("0"))
             if details

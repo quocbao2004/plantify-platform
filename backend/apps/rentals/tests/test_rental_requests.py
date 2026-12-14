@@ -10,8 +10,9 @@ from rest_framework.test import APIClient
 from apps.catalog.constants.choices import CareLevel, PlantServiceType
 from apps.catalog.models import Category, PlantAsset, Plants, PlantsDetail
 from apps.rentals.models import ContractTemplate, MaintenanceTask, RentalContract, RentalOrder
-from apps.rentals.services.rental_requests import rental_end_date
+from apps.rentals.services.rental_requests import quote_rental
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
+from apps.rentals.utils.rental_periods import format_rental_term, rental_end_date
 
 User = get_user_model()
 
@@ -27,6 +28,7 @@ class RentalEndDateTests(SimpleTestCase):
         for start, months, end in cases:
             with self.subTest(start=start, months=months):
                 self.assertEqual(rental_end_date(start, months), end)
+                self.assertEqual(format_rental_term(start, end), f"{months} tháng")
 
 
 class CitizenIdTests(SimpleTestCase):
@@ -90,19 +92,22 @@ class RentalRequestApiTests(TestCase):
         return reverse(f"api_v1:rentals:{name}", args=args)
 
     def quote(self, *items, months=6, plan="MONTHLY"):
+        start = timezone.localdate() + timedelta(days=5)
         payload = {
             "items": [{"plant_detail": str(variant.pk), "quantity": qty} for variant, qty in items],
-            "months": months,
+            "start_date": str(start),
+            "end_date": str(rental_end_date(start, months)),
             "payment_plan": plan,
         }
         return self.client.post(self.url("rental-quote"), payload, format="json")
 
     def payload(self, **overrides):
+        start = timezone.localdate() + timedelta(days=5)
         return {
             "items": [{"plant_detail": str(self.zz.pk), "quantity": 2}],
-            "months": 3,
             "payment_plan": "PREPAID",
-            "start_date": str(timezone.localdate() + timedelta(days=5)),
+            "start_date": str(start),
+            "end_date": str(rental_end_date(start, 3)),
             "customer_type": "PERSON",
             "lessee_name": "Nguyễn Văn B",
             "id_number": "079123456789",
@@ -168,16 +173,50 @@ class RentalRequestApiTests(TestCase):
             Decimal(quote["first_period_amount"]) * 12, Decimal(quote["total_rental_amount"])
         )
 
-    def test_any_number_of_months_gets_the_highest_discount_reached(self):
-        cases = ((1, 0, 0), (2, 0, 0), (3, 5, 2.5), (5, 5, 2.5), (7, 10, 5), (11, 10, 5), (36, 15, 7.5))
-        for months, prepaid, monthly in cases:
-            with self.subTest(months=months):
-                for plan, percent in (("PREPAID", prepaid), ("MONTHLY", monthly)):
-                    quote = self.quote((self.zz, 1), months=months, plan=plan).data
-                    self.assertEqual(quote["discount_percent"], percent)
-        for months in (0, -1, 37, 2.5, ""):
-            with self.subTest(months=months):
-                self.assertEqual(self.quote((self.zz, 1), months=months).status_code, 400)
+    def test_days_beyond_full_months_are_charged_by_the_day(self):
+        # Kim tiền 150.000đ/tháng, tức 5.000đ/ngày trước ưu đãi.
+        cases = (
+            (date(2027, 1, 7), "PREPAID", "7 ngày", 0, 35_000, 35_000),
+            (date(2027, 1, 7), "MONTHLY", "7 ngày", 0, 35_000, 35_000),
+            (date(2027, 2, 10), "MONTHLY", "1 tháng 10 ngày", 0, 200_000, 150_000),
+            (date(2027, 3, 30), "PREPAID", "2 tháng 30 ngày", 0, 450_000, 450_000),
+            (date(2027, 3, 31), "PREPAID", "3 tháng", 5, 427_500, 427_500),
+            (date(2027, 4, 10), "MONTHLY", "3 tháng 10 ngày", 2.5, 487_500, 146_250),
+            (date(2028, 12, 31), "PREPAID", "24 tháng", 15, 3_060_000, 3_060_000),
+        )
+        for end, plan, term, percent, total, first in cases:
+            with self.subTest(end=end, plan=plan):
+                quote = quote_rental(
+                    [{"plant_detail": self.zz.pk, "quantity": 1}], date(2027, 1, 1), end, plan
+                )
+                self.assertEqual((quote.term, quote.discount_rate * 100), (term, Decimal(str(percent))))
+                self.assertEqual((quote.total, quote.first_period), (total, first))
+
+    def test_rental_lasts_from_seven_days_to_36_months(self):
+        start = timezone.localdate() + timedelta(days=5)
+        longest = rental_end_date(start, 36)
+        for end, expected in (
+            (start + timedelta(days=6), 200),
+            (longest, 200),
+            (start + timedelta(days=5), 400),
+            (start - timedelta(days=1), 400),
+            (longest + timedelta(days=1), 400),
+            (date.max, 400),
+        ):
+            with self.subTest(end=end):
+                response = self.client.post(
+                    self.url("rental-quote"),
+                    {
+                        "items": [{"plant_detail": str(self.zz.pk), "quantity": 1}],
+                        "start_date": str(start),
+                        "end_date": str(end),
+                        "payment_plan": "MONTHLY",
+                    },
+                    format="json",
+                )
+                self.assertEqual(response.status_code, expected)
+                if expected == 400:
+                    self.assertIn("end_date", str(response.data))
 
     def test_quote_refuses_plants_that_cannot_be_rented(self):
         buy_only = self.make_variant(
