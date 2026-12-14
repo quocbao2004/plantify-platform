@@ -1,0 +1,265 @@
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { ClipboardCheck, FileText } from "lucide-react";
+import { BadgeCommon } from "@/components/common/BadgeCommon";
+import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { ModalCommon } from "@/components/common/ModalCommon";
+import { TextareaCommon } from "@/components/common/TextareaCommon";
+import { LABELS } from "@/constants/labels";
+import { RENTAL_STATUS_CONFIG } from "@/features/rentals/constants";
+import { formatCurrencyVND, formatDateOnly } from "@/utils";
+import { useContractDocument } from "../hooks/useAdminContracts";
+import { useAdminRental, useApproveRental, useCancelRental, useSaveSurvey } from "../hooks/useAdminRentals";
+import type { AdminRentalOrderDetail } from "../types";
+import { ContractPreviewModal } from "./contracts/ContractPreviewModal";
+import { LoadState } from "./contracts/LoadState";
+
+const T = LABELS.adminRentals;
+const MAX_SURVEY_LENGTH = 2000;
+const MAX_REASON_LENGTH = 500;
+
+type Step = "view" | "approve" | "cancel";
+
+interface AdminRentalDetailModalProps {
+  orderId: string;
+  onClose: () => void;
+}
+
+export function AdminRentalDetailModal({ orderId, onClose }: AdminRentalDetailModalProps) {
+  const { data, isError, refetch } = useAdminRental(orderId);
+  const [contractId, setContractId] = useState<string>();
+  const contractQuery = useContractDocument(contractId);
+  return (
+    <>
+      <ModalCommon
+        open
+        onClose={onClose}
+        title={data ? T.DETAIL_TITLE(data.order_code) : T.DETAIL_LOADING}
+        className="max-w-3xl"
+      >
+        {data ? (
+          <RentalReview order={data} onViewContract={setContractId} />
+        ) : (
+          <LoadState isError={isError} onRetry={() => void refetch()} />
+        )}
+      </ModalCommon>
+      <ContractPreviewModal
+        open={Boolean(contractId)}
+        contractDocument={contractQuery.data}
+        isError={contractQuery.isError}
+        onClose={() => setContractId(undefined)}
+      />
+    </>
+  );
+}
+
+interface RentalReviewProps {
+  order: AdminRentalOrderDetail;
+  onViewContract: (contractId: string) => void;
+}
+
+function RentalReview({ order, onViewContract }: RentalReviewProps) {
+  const navigate = useNavigate();
+  const [step, setStep] = useState<Step>("view");
+  const [notes, setNotes] = useState(order.survey_notes);
+  const [reason, setReason] = useState("");
+  const saveSurvey = useSaveSurvey();
+  const approve = useApproveRental();
+  const cancel = useCancelRental();
+
+  const status = RENTAL_STATUS_CONFIG[order.status];
+  const isPending = order.status === "PENDING";
+  const { contract, lessee_info: lessee } = order;
+  // Khớp với máy chủ: hủy được cho tới khi hợp đồng được ký.
+  const canCancel =
+    isPending || (order.status === "APPROVED" && (!contract || contract.status === "DRAFT"));
+  const trimmedNotes = notes.trim();
+  const notesChanged = trimmedNotes !== order.survey_notes;
+  const review = { id: order.id, ...(notesChanged ? { surveyNotes: trimmedNotes } : {}) };
+  const hasShortage = order.details.some(
+    (line) => (order.available_quantities[line.id] ?? line.quantity) < line.quantity,
+  );
+  const backToView = { onSettled: () => setStep("view") };
+
+  const info: [string, string | undefined][] = [
+    [T.LESSEE, lessee.name || order.recipient_name],
+    [T.ID_NUMBER, lessee.id_number],
+    [T.REPRESENTATIVE, [lessee.representative, lessee.position].filter(Boolean).join(" - ")],
+    [T.EMAIL, lessee.email || order.user_email],
+    [T.RECIPIENT, `${order.recipient_name} - ${order.recipient_phone}`],
+    [T.ADDRESS, order.delivery_address],
+    [T.PERIOD, `${formatDateOnly(order.start_date)} - ${formatDateOnly(order.end_date)}`],
+    [T.PAYMENT_PLAN, order.payment_plan_display],
+    [T.TOTAL, formatCurrencyVND(Number(order.total_rental_amount))],
+    [T.DEPOSIT, formatCurrencyVND(Number(order.deposit_amount))],
+    [T.CONTRACT, contract?.contract_code],
+    [T.CUSTOMER_NOTES, order.notes],
+    [T.CANCEL_REASON, order.cancel_reason],
+  ];
+
+  return (
+    <div className="space-y-5 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <BadgeCommon variant={status.variant} dot dotColor={status.dotColor}>
+          {status.label}
+        </BadgeCommon>
+        {isPending && order.needs_survey ? (
+          <BadgeCommon variant="warning">{T.NEEDS_SURVEY}</BadgeCommon>
+        ) : null}
+      </div>
+
+      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        {info
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-xs text-surface-500">{label}</dt>
+              <dd className="break-words font-medium text-surface-900">{value}</dd>
+            </div>
+          ))}
+      </dl>
+
+      <ul className="divide-y divide-surface-100 rounded-xl border border-surface-200">
+        {order.details.map((line) => {
+          const available = order.available_quantities[line.id];
+          return (
+            <li key={line.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-medium text-surface-900">{line.plant_name}</p>
+                <p className="text-xs text-surface-500">
+                  {line.plant_size ? `${LABELS.orders.SIZE_PREFIX(line.plant_size)} · ` : ""}
+                  {T.QUANTITY(line.quantity)}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="font-medium text-surface-900">
+                  {LABELS.rentals.PER_MONTH(
+                    formatCurrencyVND(Number(line.rental_price) * line.quantity),
+                  )}
+                </p>
+                {available === undefined ? null : (
+                  <p
+                    className={`text-xs ${available < line.quantity ? "font-medium text-red-600" : "text-surface-500"}`}
+                  >
+                    {T.AVAILABLE(available)}
+                  </p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+
+      {isPending ? (
+        <div className="space-y-2">
+          <TextareaCommon
+            label={T.SURVEY_NOTES}
+            helperText={T.SURVEY_HELPER}
+            maxLength={MAX_SURVEY_LENGTH}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+          {notesChanged ? (
+            <ButtonCommon
+              variant="outline"
+              size="sm"
+              isLoading={saveSurvey.isPending}
+              onClick={() => saveSurvey.mutate(review)}
+            >
+              {T.SAVE_NOTES}
+            </ButtonCommon>
+          ) : null}
+        </div>
+      ) : order.survey_notes ? (
+        <div>
+          <p className="text-xs text-surface-500">{T.SURVEY_NOTES}</p>
+          <p className="whitespace-pre-line text-surface-900">{order.survey_notes}</p>
+        </div>
+      ) : null}
+
+      <div className="space-y-3 border-t border-surface-200 pt-4">
+        {step === "approve" ? (
+          <p className="text-surface-600">
+            {order.needs_survey && !trimmedNotes ? T.APPROVE_WITHOUT_SURVEY : T.APPROVE_TEXT}
+          </p>
+        ) : null}
+        {step === "cancel" ? (
+          <TextareaCommon
+            label={isPending ? T.REJECT_REASON : T.CANCEL_REASON}
+            helperText={T.REASON_HELPER}
+            autoFocus
+            maxLength={MAX_REASON_LENGTH}
+            required
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        ) : null}
+        {step === "view" && hasShortage ? (
+          <p className="text-red-600">{T.SHORTAGE}</p>
+        ) : null}
+
+        <div className="flex flex-wrap justify-end gap-2">
+          {step === "view" ? (
+            <>
+              {canCancel ? (
+                <ButtonCommon
+                  variant="ghost"
+                  className="text-red-600"
+                  onClick={() => setStep("cancel")}
+                >
+                  {isPending ? T.REJECT : T.CANCEL_ORDER}
+                </ButtonCommon>
+              ) : null}
+              {isPending ? (
+                <ButtonCommon disabled={hasShortage} onClick={() => setStep("approve")}>
+                  <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                  {T.APPROVE}
+                </ButtonCommon>
+              ) : null}
+              {contract ? (
+                <ButtonCommon
+                  variant={contract.status === "DRAFT" ? "primary" : "outline"}
+                  onClick={() => onViewContract(contract.id)}
+                >
+                  <FileText className="h-4 w-4" aria-hidden="true" />
+                  {T.VIEW_CONTRACT}
+                </ButtonCommon>
+              ) : order.status === "APPROVED" ? (
+                <ButtonCommon onClick={() => navigate("/admin/contracts/new")}>
+                  {LABELS.contracts.CREATE}
+                </ButtonCommon>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <ButtonCommon
+                variant="outline"
+                disabled={approve.isPending || cancel.isPending}
+                onClick={() => setStep("view")}
+              >
+                {LABELS.contracts.BACK}
+              </ButtonCommon>
+              {step === "approve" ? (
+                <ButtonCommon
+                  isLoading={approve.isPending}
+                  onClick={() => approve.mutate(review, backToView)}
+                >
+                  {T.APPROVE_CONFIRM}
+                </ButtonCommon>
+              ) : (
+                <ButtonCommon
+                  variant="danger"
+                  disabled={!reason.trim()}
+                  isLoading={cancel.isPending}
+                  onClick={() => cancel.mutate({ ...review, reason: reason.trim() }, backToView)}
+                >
+                  {isPending ? T.REJECT_CONFIRM : T.CANCEL_CONFIRM}
+                </ButtonCommon>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

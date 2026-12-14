@@ -23,6 +23,7 @@ import {
   AdminShippingPage,
   AdminMaintenancePage,
   AdminContractsPage,
+  AdminRentalsPage,
 } from "@/features/admin";
 
 const loadContractEditor = async () => ({
@@ -92,6 +93,7 @@ export const router = createBrowserRouter([
               { path: "returns", element: <AdminReturnsPage /> },
               { path: "shipping", element: <AdminShippingPage /> },
               { path: "maintenance", element: <AdminMaintenancePage /> },
+              { path: "rentals", element: <AdminRentalsPage /> },
               { path: "contracts", element: <AdminContractsPage /> },
               // Trình soạn thảo khá nặng nên chỉ tải khi mở các trang này.
               { path: "contracts/new", lazy: loadContractEditor },

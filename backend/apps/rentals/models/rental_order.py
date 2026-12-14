@@ -61,6 +61,7 @@ class RentalOrder(UUIDTimeStampedModel):
     )
     lessee_info = models.JSONField(default=dict, blank=True, verbose_name="Thông tin bên thuê")
     cancel_reason = models.TextField(blank=True, verbose_name="Lý do hủy")
+    survey_notes = models.TextField(blank=True, verbose_name="Ghi chú khảo sát")
 
     class Meta:
         db_table = "rental_orders"

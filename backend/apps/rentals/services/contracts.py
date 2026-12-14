@@ -17,6 +17,7 @@ from apps.rentals.constants.contracts import (
     ORDER_NOT_AVAILABLE_ERROR,
 )
 from apps.rentals.models import RentalContract, RentalOrder
+from apps.rentals.services.availability import ensure_order_available
 from apps.rentals.services.care_scheduler import (
     cancel_future_maintenance_tasks,
     generate_maintenance_schedule,
@@ -60,6 +61,8 @@ def create_contract(validated_data: dict[str, Any]) -> RentalContract:
         raise ConflictError(ORDER_HAS_CONTRACT_ERROR)
     if order.status not in CONTRACTABLE_ORDER_STATUSES:
         raise ConflictError(ORDER_NOT_AVAILABLE_ERROR)
+    if order.status == RentalStatus.PENDING:
+        ensure_order_available(order)
 
     contract = RentalContract.objects.create(
         **{

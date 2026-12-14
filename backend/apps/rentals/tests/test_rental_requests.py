@@ -344,3 +344,114 @@ class RentalRequestApiTests(TestCase):
         listed = self.client.get(self.url("rental-order-list")).data["data"][0]
         self.assertEqual((listed["status"], listed["cancel_reason"]), ("CANCELLED", "Ngoài khu vực"))
         self.assertIsNone(listed["contract"])
+
+    def as_admin(self):
+        admin = APIClient()
+        admin.force_authenticate(self.admin)
+        return admin
+
+    def test_approving_drafts_the_contract_from_the_default_template(self):
+        order = self.submitted_order()
+        response = self.as_admin().post(self.url("rental-order-approve", order.pk))
+        self.assertEqual(response.status_code, 200, response.data)
+        order.refresh_from_db()
+        contract = order.contract
+        self.assertEqual((order.status, contract.status), ("APPROVED", "DRAFT"))
+        self.assertEqual((contract.start_date, contract.end_date), (order.start_date, order.end_date))
+        self.assertEqual((contract.total_value, contract.deposit_amount), (855_000, 360_000))
+        self.assertEqual(contract.lessee_info, order.lessee_info)
+
+        document = self.client.get(self.url("rental-contract-document", contract.pk)).data
+        for expected in (contract.contract_code, "079123456789", "855.000 đồng", "3 tháng"):
+            self.assertIn(expected, document["body_html"] + document["header_html"])
+        self.assertEqual(
+            self.as_admin().post(self.url("rental-order-approve", order.pk)).status_code, 409
+        )
+
+    def test_order_without_lessee_details_uses_the_recipient(self):
+        order = self.submitted_order()
+        RentalOrder.objects.filter(pk=order.pk).update(lessee_info={})
+        self.as_admin().post(self.url("rental-order-approve", order.pk))
+        lessee = RentalContract.objects.get(rental_order=order).lessee_info
+        self.assertEqual((lessee["name"], lessee["email"]), ("Nguyễn Văn B", "khach@plantify.vn"))
+        self.assertEqual(lessee["id_number"], "")
+
+    def test_approval_needs_a_template_and_a_start_date_still_ahead(self):
+        order = self.submitted_order()
+        url = self.url("rental-order-approve", order.pk)
+        templates = ContractTemplate.objects.filter(kind="CONTRACT", is_default=True)
+        template_ids = list(templates.values_list("pk", flat=True))
+        templates.update(is_default=False)
+        self.assertEqual(self.as_admin().post(url).status_code, 409)
+        ContractTemplate.objects.filter(pk__in=template_ids).update(is_default=True)
+
+        RentalOrder.objects.filter(pk=order.pk).update(
+            start_date=timezone.localdate() - timedelta(days=1)
+        )
+        self.assertEqual(self.as_admin().post(url).status_code, 409)
+        order.refresh_from_db()
+        self.assertEqual(order.status, "PENDING")
+        self.assertFalse(RentalContract.objects.exists())
+
+    def test_approved_orders_hold_their_plants(self):
+        first, second = self.submitted_order(), self.submitted_order()
+        PlantsDetail.objects.filter(pk=self.zz.pk).update(stock_quantity=3)
+        admin = self.as_admin()
+        detail = admin.get(self.url("rental-order-detail", first.pk)).data
+        self.assertEqual(list(detail["available_quantities"].values()), [3])
+
+        self.assertEqual(admin.post(self.url("rental-order-approve", first.pk)).status_code, 200)
+        self.assertEqual(self.quote((self.zz, 1)).status_code, 200)
+        self.assertEqual(self.quote((self.zz, 2)).status_code, 409)
+        refused = admin.post(self.url("rental-order-approve", second.pk))
+        self.assertEqual(refused.status_code, 409)
+        self.assertIn("chỉ còn 1 cây", str(refused.data))
+        detail = admin.get(self.url("rental-order-detail", first.pk)).data
+        self.assertEqual(detail["available_quantities"], {})
+
+        # Hủy đơn đã duyệt thì trả lại chỗ cho đơn khác.
+        admin.post(self.url("rental-order-cancel", first.pk), {"reason": "Khách đổi ý"}, format="json")
+        self.assertEqual(admin.post(self.url("rental-order-approve", second.pk)).status_code, 200)
+
+    def test_held_plants_are_taken_from_tagged_ones_too(self):
+        for index in range(3):
+            PlantAsset.objects.create(plant_detail=self.zz, asset_code=f"HOLD-{index}")
+        order = self.submitted_order()
+        self.as_admin().post(self.url("rental-order-approve", order.pk))
+        self.assertEqual(self.quote((self.zz, 1)).data["items"][0]["available_quantity"], 1)
+
+    def test_survey_notes_are_internal_and_large_orders_ask_for_a_survey(self):
+        order = self.submitted_order()
+        url = self.url("rental-order-survey", order.pk)
+        notes = {"survey_notes": "Ban công thiếu sáng", "status": "ACTIVE"}
+        self.assertEqual(self.client.patch(url, notes, format="json").status_code, 403)
+        admin = self.as_admin()
+        self.assertEqual(admin.patch(url, notes, format="json").status_code, 200)
+
+        seen = admin.get(self.url("rental-order-detail", order.pk)).data
+        self.assertEqual((seen["survey_notes"], seen["status"]), ("Ban công thiếu sáng", "PENDING"))
+        self.assertFalse(seen["needs_survey"])
+        self.assertNotIn("survey_notes", self.client.get(self.url("rental-order-detail", order.pk)).data)
+
+        RentalOrder.objects.filter(pk=order.pk).update(
+            lessee_info={**order.lessee_info, "representative": "Trần Thị C"}
+        )
+        self.assertTrue(admin.get(self.url("rental-order-detail", order.pk)).data["needs_survey"])
+
+    def test_only_admins_review_orders_and_can_search_them(self):
+        order = self.submitted_order()
+        self.assertEqual(self.client.post(self.url("rental-order-approve", order.pk)).status_code, 403)
+        RentalOrder.objects.filter(pk=order.pk).update(
+            lessee_info={**order.lessee_info, "name": "ABC Corp"}
+        )
+        admin, url = self.as_admin(), self.url("rental-order-list")
+        for params, count in (
+            ({"search": order.order_code}, 1),
+            ({"search": "0901234567"}, 1),
+            ({"search": "abc corp"}, 1),
+            ({"search": "không có"}, 0),
+            ({"status": "PENDING"}, 1),
+            ({"status": "APPROVED"}, 0),
+        ):
+            with self.subTest(params=params):
+                self.assertEqual(admin.get(url, params).data["pagination"]["count"], count)

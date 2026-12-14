@@ -26,12 +26,13 @@ from apps.rentals.permissions import (
 from apps.rentals.serializers import (
     AdminRentalContractListSerializer,
     AdminRentalContractSerializer,
+    AdminRentalOrderDetailSerializer,
+    AdminRentalOrderSerializer,
     AutoAssignTasksInputSerializer,
     CompleteMaintenanceTaskInputSerializer,
     CustomerRentalOrderSerializer,
     MaintenanceTaskSerializer,
     RentalContractSerializer,
-    RentalOrderSerializer,
     RentalRequestSerializer,
     ReportPlantIssueInputSerializer,
     RescheduleMaintenanceTaskInputSerializer,
@@ -52,12 +53,14 @@ def _is_admin_user(user) -> bool:
     return bool(user and user.is_authenticated and (user.is_superuser or user.role == UserRole.ADMIN))
 
 
-def _customer_rental_orders(user):
-    return (
-        RentalOrder.objects.filter(user=user)
-        .select_related("contract")
-        .prefetch_related("details__plant_detail__plant", "details__plant_detail__media")
+def _rental_orders():
+    return RentalOrder.objects.select_related("user", "contract").prefetch_related(
+        "details__plant_detail__plant", "details__plant_detail__media"
     )
+
+
+def _customer_rental_orders(user):
+    return _rental_orders().filter(user=user)
 
 
 class RentalOrderListCreateView(generics.ListCreateAPIView):
@@ -65,6 +68,14 @@ class RentalOrderListCreateView(generics.ListCreateAPIView):
 
     permission_classes = [permissions.IsAuthenticated]
     filterset_fields = ["status"]
+    search_fields = [
+        "order_code",
+        "recipient_name",
+        "recipient_phone",
+        "user__email",
+        "user__full_name",
+        "lessee_info__name",
+    ]
 
     def _for_admin(self):
         is_mine = self.request.query_params.get("mine", "").strip().lower() in ("true", "1")
@@ -73,12 +84,12 @@ class RentalOrderListCreateView(generics.ListCreateAPIView):
     def get_serializer_class(self):
         if self.request.method == "POST":
             return RentalRequestSerializer
-        return RentalOrderSerializer if self._for_admin() else CustomerRentalOrderSerializer
+        return AdminRentalOrderSerializer if self._for_admin() else CustomerRentalOrderSerializer
 
     def get_queryset(self):
         if not self._for_admin():
             return _customer_rental_orders(self.request.user)
-        base = RentalOrder.objects.select_related("user").prefetch_related("details__plant_detail", "contract")
+        base = _rental_orders()
         if self.request.query_params.get("without_contract", "").strip().lower() in ("true", "1"):
             base = base.filter(contract__isnull=True, status__in=CONTRACTABLE_ORDER_STATUSES)
         return base
@@ -98,15 +109,13 @@ class RentalOrderDetailView(generics.RetrieveAPIView):
 
     def get_serializer_class(self):
         if _is_admin_user(self.request.user):
-            return RentalOrderSerializer
+            return AdminRentalOrderDetailSerializer
         return CustomerRentalOrderSerializer
 
     def get_queryset(self):
         user = self.request.user
         if _is_admin_user(user):
-            return RentalOrder.objects.select_related("user").prefetch_related(
-                "details__plant_detail", "contract"
-            )
+            return _rental_orders()
         return _customer_rental_orders(user)
 
 

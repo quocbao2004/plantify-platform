@@ -25,7 +25,9 @@ from .rentals import (
     StaffMyTasksView,
 )
 from .requests import (
+    RentalOrderApproveView,
     RentalOrderCancelView,
+    RentalOrderSurveyView,
     RentalQuoteView,
     RentalRequestPreviewView,
 )
@@ -37,7 +39,9 @@ __all__ = [
     "ContractTemplateListCreateView",
     "LessorProfileView",
     "RentalContractDocumentView",
+    "RentalOrderApproveView",
     "RentalOrderCancelView",
+    "RentalOrderSurveyView",
     "RentalQuoteView",
     "RentalRequestPreviewView",
     "AdminRunRentalSchedulerView",

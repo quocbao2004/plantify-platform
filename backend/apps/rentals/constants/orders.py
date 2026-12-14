@@ -42,6 +42,9 @@ FREE_DELIVERY_MONTHLY_AMOUNT = Decimal("1000000")
 MIN_LEAD_DAYS = 2
 MAX_LEAD_DAYS = 90
 
+# Bước 2: đơn của công ty hoặc từ 10 cây cần khảo sát tại chỗ trước khi duyệt.
+SURVEY_MIN_PLANTS = 10
+
 MAX_RENTAL_LINES = 20
 MAX_LINE_QUANTITY = 99
 MAX_ORDER_AMOUNT = Decimal("1000000000000")
@@ -62,4 +65,9 @@ PRICE_CHANGED_ERROR = "Giá thuê vừa thay đổi. Vui lòng xem lại hợp �
 NO_DEFAULT_TEMPLATE_ERROR = "Cửa hàng chưa sẵn sàng nhận đơn thuê trực tuyến. Vui lòng liên hệ cửa hàng."
 ORDER_CODE_ERROR = "Không tạo được mã đơn thuê. Vui lòng thử lại."
 CANCEL_NOT_ALLOWED_ERROR = "Chỉ hủy được đơn thuê khi hợp đồng chưa ký."
+APPROVE_NOT_PENDING_ERROR = "Chỉ duyệt được đơn đang chờ xác nhận."
+APPROVE_START_DATE_PASSED_ERROR = (
+    "Ngày bắt đầu thuê đã qua. Hãy tạo hợp đồng với ngày mới hoặc từ chối đơn này."
+)
+APPROVE_NO_TEMPLATE_ERROR = "Chưa có mẫu hợp đồng mặc định. Hãy chọn một mẫu ở trang Mẫu hợp đồng."
 REJECT_REASON_REQUIRED_ERROR = "Vui lòng nhập lý do từ chối."
