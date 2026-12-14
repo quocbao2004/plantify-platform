@@ -20,9 +20,12 @@ from apps.rentals.models import (
 from apps.rentals.permissions import (
     IsAssignedStaffOrAdmin,
     IsOwnerOfRentalContract,
+    IsRentalAdmin,
     IsStaffMember,
 )
 from apps.rentals.serializers import (
+    AdminRentalContractListSerializer,
+    AdminRentalContractSerializer,
     AutoAssignTasksInputSerializer,
     CompleteMaintenanceTaskInputSerializer,
     MaintenanceTaskSerializer,
@@ -35,11 +38,11 @@ from apps.rentals.serializers import (
 from apps.rentals.services import (
     auto_assign_maintenance_task,
     auto_assign_pending_workloads,
-    cancel_future_maintenance_tasks,
     create_issue_maintenance_task,
     generate_maintenance_schedule,
     run_daily_rental_schedule_cycle,
 )
+from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES, delete_draft_contract
 
 
 def _is_admin_user(user) -> bool:
@@ -53,6 +56,8 @@ class RentalOrderListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         user = self.request.user
         base = RentalOrder.objects.select_related("user").prefetch_related("details__plant_detail", "contract")
+        if self.request.query_params.get("without_contract", "").strip().lower() in ("true", "1"):
+            base = base.filter(contract__isnull=True, status__in=CONTRACTABLE_ORDER_STATUSES)
         if _is_admin_user(user):
             return base
         return base.filter(user=user)
@@ -73,20 +78,39 @@ class RentalOrderDetailView(generics.RetrieveUpdateDestroyAPIView):
         return base.filter(user=user)
 
 
+def _visible_contracts(user):
+    if _is_admin_user(user):
+        return RentalContract.objects.select_related("rental_order__user")
+    return RentalContract.objects.select_related("rental_order__user").prefetch_related(
+        "maintenance_tasks__staff__user",
+        "ship_tasks__staff__user",
+    )
+
+
 class RentalContractListCreateView(generics.ListCreateAPIView):
-    serializer_class = RentalContractSerializer
+    filterset_fields = ["status"]
+    search_fields = [
+        "contract_code",
+        "rental_order__order_code",
+        "rental_order__recipient_name",
+        "rental_order__recipient_phone",
+    ]
 
     def get_permissions(self):
         if self.request.method in permissions.SAFE_METHODS:
             return [permissions.IsAuthenticated()]
-        return [IsAdminOnly()]
+        return [IsRentalAdmin()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return AdminRentalContractSerializer
+        if _is_admin_user(self.request.user):
+            return AdminRentalContractListSerializer
+        return RentalContractSerializer
 
     def get_queryset(self):
         user = self.request.user
-        base = RentalContract.objects.select_related("rental_order__user").prefetch_related(
-            "maintenance_tasks__staff__user",
-            "ship_tasks__staff__user",
-        )
+        base = _visible_contracts(user)
         if _is_admin_user(user):
             return base
         if user.role in STAFF_ROLES:
@@ -97,33 +121,25 @@ class RentalContractListCreateView(generics.ListCreateAPIView):
 
 
 class RentalContractDetailView(generics.RetrieveUpdateDestroyAPIView):
-    serializer_class = RentalContractSerializer
-
     def get_permissions(self):
         if self.request.method in permissions.SAFE_METHODS:
             return [permissions.IsAuthenticated(), IsOwnerOfRentalContract()]
-        return [IsAdminOnly()]
+        return [IsRentalAdmin()]
+
+    def get_serializer_class(self):
+        if _is_admin_user(self.request.user):
+            return AdminRentalContractSerializer
+        return RentalContractSerializer
 
     def get_queryset(self):
         user = self.request.user
-        base = RentalContract.objects.select_related("rental_order__user").prefetch_related(
-            "maintenance_tasks__staff__user",
-            "ship_tasks__staff__user",
-        )
+        base = _visible_contracts(user)
         if _is_admin_user(user):
             return base
         return base.filter(rental_order__user=user)
 
-    def perform_update(self, serializer):
-        old_status = serializer.instance.status
-        contract = serializer.save()
-        if old_status != RentalContract.ContractStatus.ACTIVE and contract.status == RentalContract.ContractStatus.ACTIVE:
-            generate_maintenance_schedule(contract)
-        elif contract.status in (
-            RentalContract.ContractStatus.COMPLETED,
-            RentalContract.ContractStatus.TERMINATED,
-        ):
-            cancel_future_maintenance_tasks(contract)
+    def perform_destroy(self, instance):
+        delete_draft_contract(instance)
 
 
 class MaintenanceTaskListCreateView(generics.ListCreateAPIView):

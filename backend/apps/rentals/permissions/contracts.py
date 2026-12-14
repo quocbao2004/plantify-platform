@@ -6,6 +6,13 @@ def _is_admin(user) -> bool:
     return bool(user and user.is_authenticated and (user.is_superuser or user.role == UserRole.ADMIN))
 
 
+class IsRentalAdmin(BasePermission):
+    """Only admins: contracts hold customers' identity numbers, so is_staff is not enough."""
+
+    def has_permission(self, request, view):
+        return _is_admin(request.user)
+
+
 class IsStaffMember(BasePermission):
     """Allow authenticated operational staff (STAFF, DELIVERY, WARRANTY, ADMIN)."""
 

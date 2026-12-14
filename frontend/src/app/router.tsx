@@ -22,7 +22,17 @@ import {
   AdminReturnsPage,
   AdminShippingPage,
   AdminMaintenancePage,
+  AdminContractsPage,
 } from "@/features/admin";
+
+const loadContractEditor = async () => ({
+  Component: (await import("@/features/admin/pages/AdminContractEditorPage"))
+    .AdminContractEditorPage,
+});
+const loadTemplateEditor = async () => ({
+  Component: (await import("@/features/admin/pages/AdminContractTemplateEditorPage"))
+    .AdminContractTemplateEditorPage,
+});
 
 export const router = createBrowserRouter([
   {
@@ -81,6 +91,19 @@ export const router = createBrowserRouter([
               { path: "returns", element: <AdminReturnsPage /> },
               { path: "shipping", element: <AdminShippingPage /> },
               { path: "maintenance", element: <AdminMaintenancePage /> },
+              { path: "contracts", element: <AdminContractsPage /> },
+              // Trình soạn thảo khá nặng nên chỉ tải khi mở các trang này.
+              { path: "contracts/new", lazy: loadContractEditor },
+              { path: "contracts/:contractId", lazy: loadContractEditor },
+              {
+                path: "contracts/templates",
+                lazy: async () => ({
+                  Component: (await import("@/features/admin/pages/AdminContractTemplatesPage"))
+                    .AdminContractTemplatesPage,
+                }),
+              },
+              { path: "contracts/templates/new", lazy: loadTemplateEditor },
+              { path: "contracts/templates/:templateId", lazy: loadTemplateEditor },
             ],
           },
         ],

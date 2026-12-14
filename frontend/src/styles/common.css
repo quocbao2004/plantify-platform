@@ -8,3 +8,22 @@
 @media (prefers-reduced-motion: reduce) {
   [data-sonner-toaster] *, [data-sonner-toast] { transition: none !important; animation: none !important; }
 }
+
+/* Trình soạn thảo hợp đồng: cỡ chữ và khoảng cách khớp với bản in (contractPrint.ts). */
+.contract-editor-area { height: 560px; min-height: 320px; overflow: auto; resize: vertical; border-radius: 0 0 8px 8px; background: #fff; }
+.contract-document { min-height: 300px; padding: 20px 24px; outline: none; font-family: "Times New Roman", Times, serif; font-size: 13pt; line-height: 1.35; color: #18181b; }
+.contract-editor-a4 { padding: 20px; background: #f4f4f5; }
+.contract-editor-a4 .contract-document { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 20mm 18mm; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.15); background-image: linear-gradient(#d4d4d8, #d4d4d8), linear-gradient(#d4d4d8, #d4d4d8); background-repeat: no-repeat; background-size: 1px 100%; background-position: 17mm 0, calc(100% - 17mm) 0; }
+.contract-document p { margin: 0 0 6px; }
+.contract-document h1 { margin: 10px 0; font-size: 16pt; font-weight: 700; }
+.contract-document h2 { margin: 10px 0 8px; font-size: 14pt; font-weight: 700; }
+.contract-document h3 { margin: 10px 0 6px; font-size: 13pt; font-weight: 700; }
+.contract-document ul { padding-left: 28px; list-style: disc; }
+.contract-document ol { padding-left: 28px; list-style: decimal; }
+.contract-document table { width: 100%; margin: 8px 0; border-collapse: collapse; table-layout: fixed; }
+.contract-document th, .contract-document td { padding: 4px 8px; border: 1px solid #a1a1aa; text-align: left; vertical-align: top; }
+.contract-document th { background: #f4f4f5; }
+.contract-document table[data-borderless] td { border: 1px dashed #d4d4d8; }
+.contract-document .selectedCell { background: rgb(40 90 69 / 0.1); }
+.contract-document hr { margin: 12px 0; border-color: #a1a1aa; }
+.contract-preview-dialog { max-width: min(960px, calc(100% - 32px)); }

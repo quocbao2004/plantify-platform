@@ -55,7 +55,12 @@ export const API_ENDPOINTS = {
     SHIPMENTS: "/orders/shipments/",
   },
   RENTALS: {
+    ORDERS: "/rentals/orders/",
     CONTRACTS: "/rentals/contracts/",
+    CONTRACT_PREVIEW: "/rentals/contracts/preview/",
+    CONTRACT_FIELDS: "/rentals/contract-fields/",
+    CONTRACT_TEMPLATES: "/rentals/contract-templates/",
+    LESSOR_PROFILE: "/rentals/lessor-profile/",
     MAINTENANCE_TASKS: "/rentals/maintenance-tasks/",
     STAFF_MY_TASKS: "/rentals/staff/my-tasks/",
     EXTENSIONS: "/rentals/extensions/",
