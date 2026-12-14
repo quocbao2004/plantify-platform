@@ -77,6 +77,11 @@ def first_period_amount(total: Decimal, months: int, payment_plan: str) -> Decim
     return total if payment_plan == PaymentPlan.PREPAID else _to_dong(total / months)
 
 
+def discount_rate_for(months: int, payment_plan: str) -> Decimal:
+    reached = max(tier for tier in RENTAL_DISCOUNTS if tier <= months)
+    return RENTAL_DISCOUNTS[reached][payment_plan]
+
+
 def delivery_fee_for(monthly: Decimal) -> Decimal:
     return Decimal("0") if monthly >= FREE_DELIVERY_MONTHLY_AMOUNT else DELIVERY_FEE
 
@@ -126,7 +131,7 @@ def _is_rentable(variant: PlantsDetail | None) -> bool:
 def quote_rental(items: list[dict], months: int, payment_plan: str) -> RentalQuote:
     """Price a request from the catalogue; amounts sent by a client are never used."""
     variants = _load_variants(items)
-    rate = RENTAL_DISCOUNTS[months][payment_plan]
+    rate = discount_rate_for(months, payment_plan)
     lines = []
     for item in items:
         variant, quantity = variants.get(item["plant_detail"]), item["quantity"]

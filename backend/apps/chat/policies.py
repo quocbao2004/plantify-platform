@@ -24,8 +24,8 @@ STORE_POLICIES = {
         "Không bao gồm: chậu/đôn trang trí cao cấp theo yêu cầu, bồi thường hư hỏng do khách, di dời địa điểm (200.000đ/lượt nội thành)."
     ),
     "rental_terms": (
-        "Thời hạn tối thiểu 1 tháng; chỉ nhận gói 1, 3, 6, 12 tháng. Ngày bắt đầu sớm nhất là 2 ngày sau ngày đặt. "
-        "Ưu đãi: gói 3 tháng giảm 5% nếu trả trước / 2,5% nếu trả theo tháng; 6 tháng giảm 10% / 5%; 12 tháng giảm 15% / 7,5%. "
+        "Khách tự chọn số tháng thuê, từ 1 đến 36 tháng. Ngày bắt đầu sớm nhất là 2 ngày sau ngày đặt. "
+        "Ưu đãi theo mốc thời hạn đã đạt: từ 3 tháng giảm 5% nếu trả trước / 2,5% nếu trả theo tháng; từ 6 tháng giảm 10% / 5%; từ 12 tháng giảm 15% / 7,5%. "
         "Giá được chốt khi đặt, không đổi trong hợp đồng và khi gia hạn. Gia hạn phải gửi trước 3 ngày; không phản hồi thì cây được thu hồi. "
         "Mua lại cây đang thuê: giá mua = giá bán - 50% tổng tiền thuê đã trả cho cây đó, tối thiểu 30% giá bán."
     ),

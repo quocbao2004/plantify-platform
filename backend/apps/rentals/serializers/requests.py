@@ -11,8 +11,9 @@ from apps.rentals.constants.orders import (
     MAX_LEAD_DAYS,
     MAX_LINE_QUANTITY,
     MAX_RENTAL_LINES,
+    MAX_RENTAL_MONTHS,
     MIN_LEAD_DAYS,
-    RENTAL_MONTH_OPTIONS,
+    MIN_RENTAL_MONTHS,
     REPRESENTATIVE_REQUIRED_ERROR,
     START_DATE_TOO_EARLY_ERROR,
     START_DATE_TOO_LATE_ERROR,
@@ -34,7 +35,7 @@ class RentalLineInputSerializer(serializers.Serializer):
 
 class RentalQuoteInputSerializer(serializers.Serializer):
     items = RentalLineInputSerializer(many=True, allow_empty=False, max_length=MAX_RENTAL_LINES)
-    months = serializers.ChoiceField(choices=RENTAL_MONTH_OPTIONS)
+    months = serializers.IntegerField(min_value=MIN_RENTAL_MONTHS, max_value=MAX_RENTAL_MONTHS)
     payment_plan = serializers.ChoiceField(choices=PaymentPlan.choices)
 
     def validate_items(self, items):

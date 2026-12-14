@@ -20,7 +20,7 @@ export function RentalQuoteSummary({ quote, months, isUpdating }: RentalQuoteSum
     [T.DEPOSIT, money(quote.deposit_amount)],
     [T.DELIVERY_FEE, Number(quote.delivery_fee) ? money(quote.delivery_fee) : T.FREE],
   ];
-  // Báo giá cũ còn hiển thị trong lúc tải gói mới thì chưa tính được ưu đãi.
+  // Báo giá cũ còn hiển thị trong lúc tải báo giá mới thì chưa tính được ưu đãi.
   if (discount > 0 && !isUpdating) {
     rows.splice(1, 0, [T.DISCOUNT(quote.discount_percent), `-${formatCurrencyVND(discount)}`]);
   }

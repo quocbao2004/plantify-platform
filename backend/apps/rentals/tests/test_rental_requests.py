@@ -168,6 +168,17 @@ class RentalRequestApiTests(TestCase):
             Decimal(quote["first_period_amount"]) * 12, Decimal(quote["total_rental_amount"])
         )
 
+    def test_any_number_of_months_gets_the_highest_discount_reached(self):
+        cases = ((1, 0, 0), (2, 0, 0), (3, 5, 2.5), (5, 5, 2.5), (7, 10, 5), (11, 10, 5), (36, 15, 7.5))
+        for months, prepaid, monthly in cases:
+            with self.subTest(months=months):
+                for plan, percent in (("PREPAID", prepaid), ("MONTHLY", monthly)):
+                    quote = self.quote((self.zz, 1), months=months, plan=plan).data
+                    self.assertEqual(quote["discount_percent"], percent)
+        for months in (0, -1, 37, 2.5, ""):
+            with self.subTest(months=months):
+                self.assertEqual(self.quote((self.zz, 1), months=months).status_code, 400)
+
     def test_quote_refuses_plants_that_cannot_be_rented(self):
         buy_only = self.make_variant(
             "Chỉ bán", "M", 50_000, 200_000, 5, service_type=PlantServiceType.BUY_ONLY
@@ -178,7 +189,6 @@ class RentalRequestApiTests(TestCase):
             with self.subTest(plant=variant.plant.name):
                 self.assertEqual(self.quote((variant, 1)).status_code, 409)
         self.assertEqual(self.quote((self.zz, 11)).status_code, 409)
-        self.assertEqual(self.quote((self.zz, 1), months=2).status_code, 400)
         self.assertEqual(self.quote((self.zz, 1), (self.zz, 1)).status_code, 400)
 
     def test_tagged_plants_count_only_healthy_available_ones(self):

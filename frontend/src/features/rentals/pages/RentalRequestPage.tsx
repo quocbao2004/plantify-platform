@@ -29,11 +29,11 @@ import { RentalQuoteSummary } from "../components/RentalQuoteSummary";
 import {
   CUSTOMER_TYPE_OPTIONS,
   DEFAULT_RENTAL_MONTHS,
+  MAX_RENTAL_MONTHS,
   MAX_RENTAL_QUANTITY,
   PAYMENT_PLAN_OPTIONS,
   RENTAL_MAX_LEAD_DAYS,
   RENTAL_MIN_LEAD_DAYS,
-  RENTAL_MONTH_OPTIONS,
   RENTAL_ORDERS_PATH,
   TAX_CODE_PATTERN,
 } from "../constants";
@@ -80,6 +80,9 @@ const daysFromToday = (days: number) => {
   date.setDate(date.getDate() + days);
   return todayInputValue(date);
 };
+
+const isWholeNumberUpTo = (value: number, max: number) =>
+  Number.isInteger(value) && value >= 1 && value <= max;
 
 const trim = (value: string) => value.trim();
 
@@ -152,7 +155,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     },
   });
 
-  const [quantityInput, months, paymentPlan, customerType, wardQuery] = watch([
+  const [quantityInput, monthsInput, paymentPlan, customerType, wardQuery] = watch([
     "quantity",
     "months",
     "payment_plan",
@@ -161,24 +164,26 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
   ]);
   const isCompany = customerType === "COMPANY";
   const quantity = Number(quantityInput);
-  const validQuantity =
-    Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_RENTAL_QUANTITY;
+  const months = Number(monthsInput);
+  const validQuantity = isWholeNumberUpTo(quantity, MAX_RENTAL_QUANTITY);
+  const validMonths = isWholeNumberUpTo(months, MAX_RENTAL_MONTHS);
+  const validTerms = validQuantity && validMonths;
   const terms = {
     items: [{ plant_detail: variant.id, quantity }],
-    months: Number(months),
+    months,
     payment_plan: paymentPlan,
   };
 
   const quote = useQuery({
     queryKey: ["rental-quote", terms],
     queryFn: ({ signal }) => rentalsApi.quote(terms, signal),
-    enabled: validQuantity,
+    enabled: validTerms,
     placeholderData: keepPreviousData,
     staleTime: 0,
     retry: false,
     meta: { silentError: true },
   });
-  const quoteReady = validQuantity && quote.isSuccess && !quote.isFetching;
+  const quoteReady = validTerms && quote.isSuccess && !quote.isFetching;
 
   const wardOptions = useMemo(
     () => searchHcmcWards(wardQuery).map((ward) => ({ id: ward.id, label: ward.fullAddress })),
@@ -325,10 +330,16 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   error={validQuantity ? undefined : T.QUANTITY_INVALID(MAX_RENTAL_QUANTITY)}
                   {...register("quantity", { validate: () => validQuantity })}
                 />
-                <SelectCommon
+                <TextFieldCommon
                   label={T.DURATION}
-                  options={RENTAL_MONTH_OPTIONS}
-                  {...register("months")}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_RENTAL_MONTHS}
+                  required
+                  helperText={T.DURATION_HELPER}
+                  error={validMonths ? undefined : T.DURATION_INVALID(MAX_RENTAL_MONTHS)}
+                  {...register("months", { validate: () => validMonths })}
                 />
                 <TextFieldCommon
                   label={T.START_DATE}
@@ -510,7 +521,9 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
             <CardTitle>{T.SUMMARY}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
-            {quote.isError ? (
+            {!validTerms ? (
+              <p className="text-surface-500">{T.SUMMARY_INCOMPLETE}</p>
+            ) : quote.isError ? (
               <div role="alert" className="space-y-2 text-red-700">
                 <p>{getApiErrorMessage(quote.error)}</p>
                 <ButtonCommon
@@ -525,7 +538,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
             ) : quote.data ? (
               <RentalQuoteSummary
                 quote={quote.data}
-                months={Number(months)}
+                months={months}
                 isUpdating={quote.isFetching}
               />
             ) : (

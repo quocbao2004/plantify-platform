@@ -51,17 +51,17 @@ Giá thực tế lấy theo từng biến thể cây trong danh mục; bảng d�
 
 ---
 
-## 3. Gói thời hạn & ưu đãi
+## 3. Thời hạn & ưu đãi
 
-| Gói | Trả trước toàn bộ | Trả theo tháng |
+| Thời hạn | Trả trước toàn bộ | Trả theo tháng |
 |---|---|---|
-| 1 tháng | 0% | 0% |
-| 3 tháng | Giảm 5% | Giảm 2,5% |
-| 6 tháng | Giảm 10% | Giảm 5% |
-| 12 tháng | Giảm 15% | Giảm 7,5% |
+| 1 – 2 tháng | 0% | 0% |
+| 3 – 5 tháng | Giảm 5% | Giảm 2,5% |
+| 6 – 11 tháng | Giảm 10% | Giảm 5% |
+| 12 – 36 tháng | Giảm 15% | Giảm 7,5% |
 
 - **BR-01** Thời hạn tối thiểu 1 tháng (30 ngày).
-- **BR-02** Chỉ nhận các gói 1, 3, 6, 12 tháng.
+- **BR-02** Khách tự nhập số tháng thuê (số nguyên, tối đa 36 tháng); ưu đãi theo mốc thời hạn đã đạt.
 - **BR-03** Ngày bắt đầu sớm nhất = ngày đặt + 2 ngày (để chuẩn bị cây).
 - **BR-04** Tính tiền theo tháng; phát sinh lẻ ngày (thêm cây giữa kỳ) = giá tháng ÷ 30 × số ngày.
 - **BR-05** Giá được **chốt tại thời điểm đặt**, không đổi trong suốt hợp đồng và khi gia hạn.
@@ -188,7 +188,7 @@ flowchart LR
 | Mục | Nội dung |
 |---|---|
 | Người thực hiện | Khách hàng (trên web/app) |
-| Công việc | Chọn cây, kích thước, số lượng, gói thời hạn, ngày bắt đầu, hình thức trả (trước/tháng); nhập địa chỉ, người nhận, SĐT, mô tả không gian (ảnh nếu có) |
+| Công việc | Chọn cây, kích thước, số lượng, số tháng thuê, ngày bắt đầu, hình thức trả (trước/tháng); nhập địa chỉ, người nhận, SĐT, mô tả không gian (ảnh nếu có) |
 | Hệ thống hỗ trợ | Báo còn/hết cây, tính sẵn **tiền thuê, giảm giá, cọc, phí giao, số tiền thanh toán lần đầu** |
 | Đầu ra | **Phiếu yêu cầu thuê** (mã RO-…), trạng thái *Chờ xác nhận* |
 | Quy tắc | BR-01→06, BR-11, BR-14, BR-23 |

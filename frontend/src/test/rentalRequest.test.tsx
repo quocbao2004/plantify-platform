@@ -169,6 +169,22 @@ describe("rental request", () => {
     });
   });
 
+  it("quotes the number of months the customer types, within the limit", async () => {
+    renderAt("/rentals/new?plant=kim-tien&variant=v1");
+    await screen.findByText(/476\.250/);
+    const months = screen.getByLabelText(/Thời hạn thuê/);
+    fireEvent.change(months, { target: { value: "7" } });
+    await waitFor(() => expect(api.quote.mock.lastCall?.[0]).toMatchObject({ months: 7 }));
+
+    const calls = api.quote.mock.calls.length;
+    for (const value of ["", "0", "2.5", "37"]) {
+      fireEvent.change(months, { target: { value } });
+      expect(screen.getByText("Nhập số tháng từ 1 đến 36.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Xem trước hợp đồng" })).toBeDisabled();
+    }
+    expect(api.quote).toHaveBeenCalledTimes(calls);
+  });
+
   it("does not build a contract from incomplete details", async () => {
     renderAt("/rentals/new?plant=kim-tien&variant=v1");
     await screen.findByText(/476\.250/);

@@ -16,14 +16,17 @@ class CustomerType(models.TextChoices):
 ORDER_CODE_PREFIX = "RO"
 ORDER_CODE_MAX_ATTEMPTS = 5
 
-# BR-02: gói thời hạn và ưu đãi theo hình thức trả tiền.
+# BR-01, BR-02: khách tự nhập số tháng thuê.
+MIN_RENTAL_MONTHS = 1
+MAX_RENTAL_MONTHS = 36
+
+# Ưu đãi theo mốc thời hạn và hình thức trả tiền; số tháng ở giữa hưởng mốc cao nhất đã đạt.
 RENTAL_DISCOUNTS = {
     1: {PaymentPlan.PREPAID: Decimal("0"), PaymentPlan.MONTHLY: Decimal("0")},
     3: {PaymentPlan.PREPAID: Decimal("0.05"), PaymentPlan.MONTHLY: Decimal("0.025")},
     6: {PaymentPlan.PREPAID: Decimal("0.10"), PaymentPlan.MONTHLY: Decimal("0.05")},
     12: {PaymentPlan.PREPAID: Decimal("0.15"), PaymentPlan.MONTHLY: Decimal("0.075")},
 }
-RENTAL_MONTH_OPTIONS = tuple(RENTAL_DISCOUNTS)
 
 # Cọc mỗi cây = mức cao hơn giữa 1 tháng thuê và 30% giá bán (mục 4.1).
 DEPOSIT_SALE_PRICE_RATE = Decimal("0.30")

@@ -391,7 +391,7 @@ export const LABELS = {
       "Kỹ thuật viên Plantify kiểm định sức khỏe cây 2 tuần/lần và thay cây mới miễn phí nếu cây yếu.",
     TERM_TITLE: "Kỳ hạn thuê linh hoạt",
     TERM_DESCRIPTION:
-      "Chọn gói 1, 3, 6 hoặc 12 tháng. Gói càng dài, ưu đãi càng cao.",
+      "Tự chọn số tháng thuê, từ 1 đến 36 tháng. Thuê càng dài, ưu đãi càng cao.",
     DEPOSIT_TITLE: "Hoàn trả tiền cọc minh bạch",
     DEPOSIT_DESCRIPTION:
       "Tiền cọc được hoàn trong 7 ngày làm việc sau khi trả cây, sau khi trừ các khoản nợ và bồi thường nếu có.",
@@ -399,7 +399,6 @@ export const LABELS = {
     CTA_DESCRIPTION:
       "Chọn mẫu cây bạn yêu thích trong danh mục và nhấn “Thuê cây định kỳ”.",
     CTA: "Xem danh mục cây cho thuê",
-    MONTHS: (months: number) => `${months} tháng`,
     PLAN_MONTHLY: "Trả theo tháng",
     PLAN_PREPAID: "Trả trước toàn bộ",
     TYPE_PERSON: "Cá nhân",
@@ -411,18 +410,20 @@ export const LABELS = {
     STEP_CONTRACT: "Xem trước hợp đồng",
     STEP_CONTRACT_DESCRIPTION:
       "Đây là bản xem trước, gửi yêu cầu chưa phải là ký hợp đồng. Cửa hàng sẽ kiểm tra đơn rồi lập hợp đồng chính thức.",
-    SECTION_PLANT: "Cây và gói thuê",
+    SECTION_PLANT: "Cây và thời hạn thuê",
     SECTION_LESSEE: "Người đứng tên hợp đồng",
     SECTION_DELIVERY: "Nơi đặt cây",
     QUANTITY_INVALID: (max: number) => `Nhập số lượng từ 1 đến ${max}.`,
-    DURATION: "Thời hạn thuê",
+    DURATION: "Thời hạn thuê (tháng)",
+    DURATION_HELPER: "Ưu đãi tăng khi thuê từ 3, 6 và 12 tháng.",
+    DURATION_INVALID: (max: number) => `Nhập số tháng từ 1 đến ${max}.`,
     START_DATE: "Ngày bắt đầu",
     START_DATE_HELPER: (days: number) => `Sớm nhất sau ${days} ngày để cửa hàng chuẩn bị cây.`,
     START_DATE_REQUIRED: "Chọn ngày bắt đầu thuê.",
     START_DATE_INVALID: (min: number, max: number) =>
       `Chọn ngày cách hôm nay từ ${min} đến ${max} ngày.`,
     PAYMENT_PLAN: "Hình thức trả tiền",
-    PAYMENT_PLAN_HELPER: "Từ gói 3 tháng, trả trước được giảm nhiều hơn.",
+    PAYMENT_PLAN_HELPER: "Thuê từ 3 tháng, trả trước được giảm nhiều hơn.",
     CUSTOMER_TYPE: "Thuê với tư cách",
     PERSON_NAME: "Họ và tên",
     COMPANY_NAME: "Tên công ty",
@@ -446,6 +447,7 @@ export const LABELS = {
     WARD_REQUIRED: "Chọn Phường/Xã nơi đặt cây.",
     NOTES: "Ghi chú về nơi đặt cây (không bắt buộc)",
     SUMMARY: "Chi phí dự kiến",
+    SUMMARY_INCOMPLETE: "Nhập số lượng và thời hạn thuê hợp lệ để xem chi phí.",
     MONTHLY: "Tiền thuê mỗi tháng",
     DISCOUNT: (percent: number) => `Ưu đãi ${percent.toLocaleString("vi-VN")}%`,
     TOTAL_FOR: (months: number) => `Tiền thuê ${months} tháng`,

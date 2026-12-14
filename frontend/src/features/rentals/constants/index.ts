@@ -7,11 +7,9 @@ const T = LABELS.rentals;
 export const RENTAL_REQUEST_PATH = "/rentals/new";
 export const RENTAL_ORDERS_PATH = "/orders?tab=RENTALS";
 
-export const RENTAL_MONTH_OPTIONS = [1, 3, 6, 12].map((months) => ({
-  value: String(months),
-  label: T.MONTHS(months),
-}));
 export const DEFAULT_RENTAL_MONTHS = "3";
+/** Khớp với máy chủ. */
+export const MAX_RENTAL_MONTHS = 36;
 
 export const PAYMENT_PLAN_OPTIONS: readonly { value: RentalPaymentPlan; label: string }[] = [
   { value: "MONTHLY", label: T.PLAN_MONTHLY },
