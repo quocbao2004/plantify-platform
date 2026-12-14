@@ -1,19 +1,21 @@
 from django.shortcuts import get_object_or_404
-from rest_framework import permissions
+from rest_framework import generics, permissions
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.rentals.constants.orders import REJECT_REASON_REQUIRED_ERROR
 from apps.rentals.models import RentalOrder
-from apps.rentals.permissions import is_rental_admin
+from apps.rentals.permissions import IsRentalAdmin, is_rental_admin
 from apps.rentals.serializers.requests import (
     CancelRentalOrderSerializer,
     RentalQuoteInputSerializer,
     RentalQuoteSerializer,
     RentalRequestPreviewSerializer,
+    SurveyNotesSerializer,
 )
 from apps.rentals.services.rental_requests import (
+    approve_rental_order,
     cancel_rental_order,
     preview_request_contract,
     quote_rental,
@@ -42,6 +44,27 @@ class RentalRequestPreviewView(APIView):
         serializer = RentalRequestPreviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(preview_request_contract(serializer.validated_data))
+
+
+class RentalOrderSurveyView(generics.UpdateAPIView):
+    """Internal notes about the place the plants will stand in."""
+
+    permission_classes = [IsRentalAdmin]
+    queryset = RentalOrder.objects.all()
+    serializer_class = SurveyNotesSerializer
+    http_method_names = ["patch", "options"]
+
+
+class RentalOrderApproveView(APIView):
+    permission_classes = [IsRentalAdmin]
+
+    def post(self, request, pk):
+        contract = approve_rental_order(get_object_or_404(RentalOrder, pk=pk))
+        return Response({
+            "id": contract.rental_order_id,
+            "status": contract.rental_order.status,
+            "contract": contract.pk,
+        })
 
 
 class RentalOrderCancelView(APIView):

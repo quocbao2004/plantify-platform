@@ -534,3 +534,4 @@ export interface UpdateAdminMaintenancePayload {
   notes?: string;
 }
 export * from "./contracts";
+export * from "./rentals";

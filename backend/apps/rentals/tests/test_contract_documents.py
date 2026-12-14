@@ -107,6 +107,7 @@ class ContractApiTests(TestCase):
         cls.plant_detail = PlantsDetail.objects.create(
             plant=plant,
             sku="BSG-L",
+            stock_quantity=10,
             size="L",
             sale_price=Decimal("1500000"),
             rental_price=Decimal("300000"),

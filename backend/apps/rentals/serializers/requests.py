@@ -19,11 +19,13 @@ from apps.rentals.constants.orders import (
     REPRESENTATIVE_REQUIRED_ERROR,
     START_DATE_TOO_EARLY_ERROR,
     START_DATE_TOO_LATE_ERROR,
+    SURVEY_MIN_PLANTS,
     TAX_CODE_ERROR,
     CustomerType,
     PaymentPlan,
 )
 from apps.rentals.models import RentalContract, RentalOrder, RentalOrderDetail
+from apps.rentals.services.availability import available_quantity, load_variants
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
 from apps.rentals.utils.rental_periods import rental_end_date
 
@@ -212,3 +214,47 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+
+class AdminRentalOrderSerializer(CustomerRentalOrderSerializer):
+    user_email = serializers.CharField(source="user.email", read_only=True)
+    needs_survey = serializers.SerializerMethodField()
+
+    class Meta(CustomerRentalOrderSerializer.Meta):
+        fields = [
+            *CustomerRentalOrderSerializer.Meta.fields,
+            "user_email",
+            "lessee_info",
+            "survey_notes",
+            "needs_survey",
+        ]
+        read_only_fields = fields
+
+    def get_needs_survey(self, order) -> bool:
+        # Chỉ công ty mới có người đại diện.
+        is_company = bool(order.lessee_info.get("representative"))
+        return is_company or sum(line.quantity for line in order.details.all()) >= SURVEY_MIN_PLANTS
+
+
+class AdminRentalOrderDetailSerializer(AdminRentalOrderSerializer):
+    available_quantities = serializers.SerializerMethodField()
+
+    class Meta(AdminRentalOrderSerializer.Meta):
+        fields = [*AdminRentalOrderSerializer.Meta.fields, "available_quantities"]
+        read_only_fields = fields
+
+    def get_available_quantities(self, order) -> dict[str, int]:
+        """Plants left for each line; only matters while the order waits for review."""
+        if order.status != RentalOrder.RentalStatus.PENDING:
+            return {}
+        lines = order.details.all()
+        variants = load_variants(line.plant_detail_id for line in lines)
+        return {str(line.pk): available_quantity(variants[line.plant_detail_id]) for line in lines}
+
+
+class SurveyNotesSerializer(serializers.ModelSerializer):
+    survey_notes = serializers.CharField(max_length=2000, allow_blank=True)
+
+    class Meta:
+        model = RentalOrder
+        fields = ["survey_notes"]

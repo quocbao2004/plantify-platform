@@ -11,9 +11,8 @@ import type {
   RentalContractQueryParams,
 } from "../types";
 import { ADMIN_MAINTENANCE_QUERY_KEY } from "./useAdminMaintenance";
+import { CONTRACTABLE_ORDERS_KEY, CONTRACTS_KEY, RENTAL_ORDERS_KEY } from "./rentalQueryKeys";
 
-const CONTRACTS_KEY = ["admin-contracts"] as const;
-const ORDERS_KEY = ["admin-contractable-orders"] as const;
 const TEMPLATES_KEY = ["admin-contract-templates"] as const;
 const LESSOR_KEY = ["admin-lessor-profile"] as const;
 // Trang tự hiển thị lỗi tải kèm nút thử lại.
@@ -47,7 +46,7 @@ export const useContractDocument = (id?: string) =>
 
 export const useContractableOrders = (enabled: boolean) =>
   useQuery({
-    queryKey: ORDERS_KEY,
+    queryKey: CONTRACTABLE_ORDERS_KEY,
     queryFn: adminContractsApi.getContractableOrders,
     enabled,
     staleTime: 0,
@@ -84,9 +83,12 @@ function useInvalidateContracts() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all(
-      [CONTRACTS_KEY, ORDERS_KEY, ADMIN_MAINTENANCE_QUERY_KEY].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey }),
-      ),
+      [
+        CONTRACTS_KEY,
+        CONTRACTABLE_ORDERS_KEY,
+        RENTAL_ORDERS_KEY,
+        ADMIN_MAINTENANCE_QUERY_KEY,
+      ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
 }
 

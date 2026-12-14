@@ -6,13 +6,15 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Count, Q
 from django.utils import timezone
 
 from apps.catalog.constants.choices import PlantServiceType
-from apps.catalog.models import PlantAsset, PlantsDetail
-from apps.rentals.constants.contracts import TemplateKind
+from apps.catalog.models import PlantsDetail
+from apps.rentals.constants.contracts import LESSEE_FIELD_MAX_LENGTHS, TemplateKind
 from apps.rentals.constants.orders import (
+    APPROVE_NO_TEMPLATE_ERROR,
+    APPROVE_NOT_PENDING_ERROR,
+    APPROVE_START_DATE_PASSED_ERROR,
     BILLING_DAYS_PER_MONTH,
     CANCEL_NOT_ALLOWED_ERROR,
     DELIVERY_FEE,
@@ -24,20 +26,17 @@ from apps.rentals.constants.orders import (
     ORDER_CODE_ERROR,
     ORDER_CODE_MAX_ATTEMPTS,
     ORDER_CODE_PREFIX,
-    PLANT_NOT_ENOUGH_ERROR,
     PLANT_NOT_RENTABLE_ERROR,
-    PLANT_OUT_OF_STOCK_ERROR,
     PRICE_CHANGED_ERROR,
     RENTAL_DISCOUNTS,
     PaymentPlan,
 )
 from apps.rentals.models import ContractTemplate, RentalContract, RentalOrder, RentalOrderDetail
+from apps.rentals.services.availability import ensure_available, load_variants
 from apps.rentals.services.contract_documents import ContractData, render_contract_document
-from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES
+from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES, create_contract
 from apps.rentals.utils.rental_periods import format_rental_term, split_rental_term
 from config.exceptions import BusinessRuleError, ConflictError
-
-RENTABLE_HEALTH = (PlantAsset.HealthCondition.EXCELLENT, PlantAsset.HealthCondition.FAIR)
 
 
 @dataclass
@@ -86,29 +85,6 @@ def delivery_fee_for(monthly: Decimal) -> Decimal:
     return Decimal("0") if monthly >= FREE_DELIVERY_MONTHLY_AMOUNT else DELIVERY_FEE
 
 
-def _available_quantity(variant: PlantsDetail) -> int:
-    # BR-14: khi SKU đã gắn mã từng cây thì đếm cây khỏe đang rảnh, chưa gắn thì theo tồn kho.
-    return variant.healthy_assets if variant.total_assets else variant.stock_quantity
-
-
-def _load_variants(items: list[dict]) -> dict:
-    variants = (
-        PlantsDetail.objects.select_related("plant__category")
-        .annotate(
-            total_assets=Count("assets"),
-            healthy_assets=Count(
-                "assets",
-                filter=Q(
-                    assets__status=PlantAsset.AssetStatus.AVAILABLE,
-                    assets__health_condition__in=RENTABLE_HEALTH,
-                ),
-            ),
-        )
-        .filter(pk__in=[item["plant_detail"] for item in items])
-    )
-    return {variant.pk: variant for variant in variants}
-
-
 def _is_rentable(variant: PlantsDetail | None) -> bool:
     return bool(
         variant
@@ -122,7 +98,7 @@ def _is_rentable(variant: PlantsDetail | None) -> bool:
 
 def quote_rental(items: list[dict], start: date, end: date, payment_plan: str) -> RentalQuote:
     """Price a request from the catalogue; amounts sent by a client are never used."""
-    variants = _load_variants(items)
+    variants = load_variants(item["plant_detail"] for item in items)
     months, days = split_rental_term(start, end)
     rate = discount_rate_for(months, payment_plan)
     lines = []
@@ -130,12 +106,7 @@ def quote_rental(items: list[dict], start: date, end: date, payment_plan: str) -
         variant, quantity = variants.get(item["plant_detail"]), item["quantity"]
         if not _is_rentable(variant):
             raise ConflictError(PLANT_NOT_RENTABLE_ERROR)
-        available = _available_quantity(variant)
-        name = f"{variant.plant.name} ({variant.size})" if variant.size else variant.plant.name
-        if available < 1:
-            raise ConflictError(PLANT_OUT_OF_STOCK_ERROR.format(name=name))
-        if quantity > available:
-            raise ConflictError(PLANT_NOT_ENOUGH_ERROR.format(name=name, available=available))
+        available = ensure_available(variant, quantity)
 
         monthly = variant.rental_price * quantity
         # Làm tròn theo tháng để các kỳ tròn tháng luôn trả số tiền bằng nhau.
@@ -202,14 +173,14 @@ def _build_request(data: dict[str, Any]) -> tuple[RentalQuote, RentalOrder, list
     return quote, order, details
 
 
-def _default_template() -> ContractTemplate:
+def _default_template(missing_error: str = NO_DEFAULT_TEMPLATE_ERROR) -> ContractTemplate:
     template = (
         ContractTemplate.objects.select_related("header", "footer")
         .filter(kind=TemplateKind.CONTRACT, is_default=True)
         .first()
     )
     if template is None:
-        raise ConflictError(NO_DEFAULT_TEMPLATE_ERROR)
+        raise ConflictError(missing_error)
     return template
 
 
@@ -264,6 +235,43 @@ def submit_request(user, data: dict[str, Any]) -> RentalOrder:
         detail.rental_order = order
         detail.save()
     return order
+
+
+def _lessee_info(order: RentalOrder) -> dict[str, str]:
+    """Contract party; orders not sent from the request page only know the recipient."""
+    return {
+        **dict.fromkeys(LESSEE_FIELD_MAX_LENGTHS, ""),
+        "name": order.recipient_name,
+        "address": order.delivery_address,
+        "phone": order.recipient_phone,
+        "email": order.user.email,
+        **order.lessee_info,
+    }
+
+
+@transaction.atomic
+def approve_rental_order(order: RentalOrder) -> RentalContract:
+    """Accept a pending request: hold its plants and draft the contract from the default template."""
+    order = RentalOrder.objects.select_for_update().get(pk=order.pk)
+    if order.status != RentalOrder.RentalStatus.PENDING:
+        raise ConflictError(APPROVE_NOT_PENDING_ERROR)
+    if order.start_date < timezone.localdate():
+        raise ConflictError(APPROVE_START_DATE_PASSED_ERROR)
+
+    template = _default_template(APPROVE_NO_TEMPLATE_ERROR)
+    return create_contract({
+        "rental_order": order,
+        "start_date": order.start_date,
+        "end_date": order.end_date,
+        "total_value": order.total_rental_amount,
+        "deposit_amount": order.deposit_amount,
+        "lessee_info": _lessee_info(order),
+        "content": template.content,
+        "header": template.header,
+        "footer": template.footer,
+        "repeat_header": template.repeat_header,
+        "repeat_footer": template.repeat_footer,
+    })
 
 
 @transaction.atomic
