@@ -1,12 +1,12 @@
 import { API_ENDPOINTS } from "@/constants";
 import { httpClient } from "@/services/api";
 import type {
-  ContractDocument,
   CustomerRentalOrder,
   RentalQuote,
   RentalQuotePayload,
   RentalRequestPayload,
   RentalRequestPreview,
+  SavedContractDocument,
   SubmitRentalRequestPayload,
 } from "../types";
 
@@ -35,5 +35,15 @@ export const rentalsApi = {
     await httpClient.post(`${URLS.ORDERS}${id}/cancel/`, { reason: reason ?? "" });
   },
   getDocument: async (contractId: string) =>
-    (await httpClient.get<ContractDocument>(`${URLS.CONTRACTS}${contractId}/document/`)).data,
+    (await httpClient.get<SavedContractDocument>(`${URLS.CONTRACTS}${contractId}/document/`)).data,
+  sendSigningCode: async (contractId: string, version: string) =>
+    (
+      await httpClient.post<{ email: string; resend_in: number }>(
+        `${URLS.CONTRACTS}${contractId}/sign-code/`,
+        { version },
+      )
+    ).data,
+  sign: async (contractId: string, code: string): Promise<void> => {
+    await httpClient.post(`${URLS.CONTRACTS}${contractId}/sign/`, { code });
+  },
 };

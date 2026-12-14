@@ -16,6 +16,11 @@ export interface ContractDocument {
   repeat_footer: boolean;
 }
 
+/** Hợp đồng đã lưu; `version` đổi mỗi khi nội dung in ra đổi. */
+export interface SavedContractDocument extends ContractDocument {
+  version: string;
+}
+
 export interface RentalQuotePayload {
   items: { plant_detail: string; quantity: number }[];
   start_date: string;
@@ -73,6 +78,8 @@ export interface CustomerRentalContract {
   id: string;
   contract_code: string;
   status: "DRAFT" | "ACTIVE" | "COMPLETED" | "TERMINATED";
+  /** Hạn khách ký, trống với hợp đồng cũ. */
+  sign_deadline: string | null;
   signed_date: string | null;
 }
 

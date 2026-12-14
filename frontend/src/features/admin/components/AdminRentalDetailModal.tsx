@@ -7,7 +7,7 @@ import { ModalCommon } from "@/components/common/ModalCommon";
 import { TextareaCommon } from "@/components/common/TextareaCommon";
 import { LABELS } from "@/constants/labels";
 import { RENTAL_STATUS_CONFIG } from "@/features/rentals/constants";
-import { formatCurrencyVND, formatDateOnly } from "@/utils";
+import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { useContractDocument } from "../hooks/useAdminContracts";
 import { useAdminRental, useApproveRental, useCancelRental, useSaveSurvey } from "../hooks/useAdminRentals";
 import type { AdminRentalOrderDetail } from "../types";
@@ -93,6 +93,12 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
     [T.TOTAL, formatCurrencyVND(Number(order.total_rental_amount))],
     [T.DEPOSIT, formatCurrencyVND(Number(order.deposit_amount))],
     [T.CONTRACT, contract?.contract_code],
+    [
+      T.SIGN_DEADLINE,
+      contract?.status === "DRAFT" && contract.sign_deadline
+        ? formatDateTime(contract.sign_deadline)
+        : undefined,
+    ],
     [T.CUSTOMER_NOTES, order.notes],
     [T.CANCEL_REASON, order.cancel_reason],
   ];

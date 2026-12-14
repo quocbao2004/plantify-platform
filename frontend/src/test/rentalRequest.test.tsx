@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { AxiosError, type AxiosResponse } from "axios";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { HCMC_WARD_OPTIONS } from "@/constants/hcmcLocations";
@@ -10,6 +11,7 @@ import { UserRentalList } from "@/features/rentals/components/UserRentalList";
 import { estimateRentalDeposit } from "@/features/rentals/constants";
 import { RentalRequestPage } from "@/features/rentals/pages/RentalRequestPage";
 import { isValidCitizenId } from "@/features/rentals/utils/citizenId";
+import { signingTimeLeft } from "@/features/rentals/utils/signingDeadline";
 import { addDays, rentalEndDate } from "@/features/rentals/utils/rentalPeriod";
 import type { CustomerRentalOrder } from "@/features/rentals/types";
 
@@ -25,12 +27,15 @@ vi.mock("@/features/rentals/api/rentalsApi", () => ({
     list: vi.fn(),
     cancel: vi.fn(),
     getDocument: vi.fn(),
+    sendSigningCode: vi.fn(),
+    sign: vi.fn(),
   },
 }));
 
 const api = vi.mocked(rentalsApi);
 const ward = HCMC_WARD_OPTIONS[0];
 const contractDocument = {
+  version: "v1",
   body_html: "<p>Hợp đồng</p>",
   header_html: "",
   footer_html: "",
@@ -140,7 +145,8 @@ async function fillForm() {
   fireEvent.change(screen.getByLabelText(/Số nhà, tên đường/), { target: { value: "12 Lê Lợi" } });
 }
 
-const contract = { id: "c1", contract_code: "HD-001", status: "DRAFT", signed_date: null } as const;
+const contract = { id: "c1", contract_code: "HD-001", status: "DRAFT", sign_deadline: null,
+    signed_date: null } as const;
 
 describe("rental request", () => {
   it("estimates the deposit as the higher of one month and 30% of the sale price", () => {
@@ -285,5 +291,102 @@ describe("customer rentals", () => {
     renderAt("/orders");
     expect(await screen.findByRole("button", { name: "Xem hợp đồng" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hủy yêu cầu" })).not.toBeInTheDocument();
+  });
+});
+
+describe("contract signing", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const waiting = (timeLeft = 2 * DAY + DAY / 4): CustomerRentalOrder => ({
+    ...order,
+    status: "APPROVED",
+    contract: {
+      id: "c1",
+      contract_code: "HD-001",
+      status: "DRAFT",
+      sign_deadline: new Date(Date.now() + timeLeft).toISOString(),
+      signed_date: null,
+    },
+  });
+  const page = (item: CustomerRentalOrder) => ({
+    data: [item],
+    pagination: { next: null, previous: null },
+  });
+  const conflict = (message: string) =>
+    new AxiosError("Conflict", undefined, undefined, undefined, {
+      status: 409,
+      data: { error: { message } },
+    } as AxiosResponse);
+
+  async function openSigning() {
+    renderAt("/orders");
+    fireEvent.click(await screen.findByRole("button", { name: "Xem và ký" }));
+    return screen.findByRole("checkbox", { name: /đồng ý với toàn bộ/ });
+  }
+
+  async function askForCode() {
+    fireEvent.click(await openSigning());
+    fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác nhận qua email" }));
+    return screen.findByLabelText("Mã xác nhận");
+  }
+
+  beforeEach(() => {
+    api.list.mockResolvedValue(page(waiting()));
+    api.getDocument.mockResolvedValue(contractDocument);
+    api.sendSigningCode.mockResolvedValue({ email: "kh***@plantify.vn", resend_in: 60 });
+  });
+
+  it("describes the time left in the largest useful units", () => {
+    const left = (ms: number) => signingTimeLeft(new Date(1e12 + ms).toISOString(), 1e12);
+    expect(left(3 * DAY)).toBe("3 ngày");
+    expect(left(2 * DAY + DAY / 4)).toBe("2 ngày 6 giờ");
+    expect(left(DAY / 4)).toBe("6 giờ");
+    expect(left(30_000)).toBe("1 phút");
+    expect(left(0)).toBeUndefined();
+  });
+
+  it("signs with the emailed code after the customer agrees", async () => {
+    const agree = await openSigning();
+    expect(screen.getByText(/Còn 2 ngày [56] giờ/)).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "Gửi mã xác nhận qua email" });
+    expect(send).toBeDisabled();
+    fireEvent.click(agree);
+    fireEvent.click(send);
+
+    const code = await screen.findByLabelText("Mã xác nhận");
+    expect(api.sendSigningCode).toHaveBeenCalledWith("c1", "v1");
+    expect(screen.getByText(/kh\*\*\*@plantify.vn/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Gửi lại mã sau/ })).toBeDisabled();
+
+    const confirm = screen.getByRole("button", { name: "Ký hợp đồng" });
+    fireEvent.change(code, { target: { value: "12a34" } });
+    expect(code).toHaveValue("1234");
+    expect(confirm).toBeDisabled();
+    fireEvent.change(code, { target: { value: "123456" } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(api.sign).toHaveBeenCalledWith("c1", "123456"));
+    await waitFor(() => expect(screen.queryByLabelText("Mã xác nhận")).not.toBeInTheDocument());
+  });
+
+  it("asks the customer to read again when the contract has changed", async () => {
+    const code = await askForCode();
+    api.sign.mockRejectedValue(conflict("Cửa hàng vừa cập nhật hợp đồng."));
+    api.getDocument.mockResolvedValue({ ...contractDocument, version: "v2" });
+    fireEvent.change(code, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ký hợp đồng" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Cửa hàng vừa cập nhật hợp đồng.");
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
+    await waitFor(() => expect(api.getDocument).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Gửi mã xác nhận qua email" }));
+    await waitFor(() => expect(api.sendSigningCode).toHaveBeenLastCalledWith("c1", "v2"));
+  });
+
+  it("only shows the contract once the deadline has passed", async () => {
+    api.list.mockResolvedValue(page(waiting(-1000)));
+    renderAt("/orders");
+    fireEvent.click(await screen.findByRole("button", { name: "Xem hợp đồng" }));
+    await screen.findByTitle(/hợp đồng/i);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });

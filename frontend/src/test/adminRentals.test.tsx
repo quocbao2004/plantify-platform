@@ -106,7 +106,7 @@ describe("AdminRentalsPage", () => {
       status: "APPROVED",
       survey_notes: "Đủ sáng",
       available_quantities: {},
-      contract: { id: "c1", contract_code: "HD-001", status: "DRAFT", signed_date: null },
+      contract: { id: "c1", contract_code: "HD-001", status: "DRAFT", sign_deadline: null, signed_date: null },
     });
     fireEvent.click(button("Xác nhận duyệt"));
     fireEvent.click(await screen.findByRole("button", { name: "Xem hợp đồng" }));
@@ -148,7 +148,7 @@ describe("AdminRentalsPage", () => {
       ...order,
       status: "CONTRACT_SIGNED",
       available_quantities: {},
-      contract: { id: "c1", contract_code: "HD-001", status: "ACTIVE", signed_date: null },
+      contract: { id: "c1", contract_code: "HD-001", status: "ACTIVE", sign_deadline: null, signed_date: null },
     });
     await openOrder();
     expect(screen.queryByRole("button", { name: "Duyệt đơn" })).not.toBeInTheDocument();

@@ -35,3 +35,7 @@ else:
 
 ALLOWED_HOSTS = ["*"]
 CORS_ALLOW_ALL_ORIGINS = True
+
+# Chưa cấu hình máy chủ email thì in email, gồm cả mã ký hợp đồng, ra cửa sổ backend.
+if not EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"

@@ -184,7 +184,7 @@ class CustomerRentalLineSerializer(serializers.ModelSerializer):
 class CustomerRentalContractSerializer(serializers.ModelSerializer):
     class Meta:
         model = RentalContract
-        fields = ["id", "contract_code", "status", "signed_date"]
+        fields = ["id", "contract_code", "status", "sign_deadline", "signed_date"]
 
 
 class CustomerRentalOrderSerializer(serializers.ModelSerializer):
