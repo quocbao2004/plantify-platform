@@ -1,0 +1,548 @@
+import { useMemo, useState } from "react";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { Controller, useForm } from "react-hook-form";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Sprout } from "lucide-react";
+import { AddressAutocompleteCommon } from "@/components/common/AddressAutocompleteCommon";
+import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { FormCommon } from "@/components/common/FormCommon";
+import { LinkCommon } from "@/components/common/LinkCommon";
+import { LoadingOverlay } from "@/components/common/LoadingOverlay";
+import { SelectCommon } from "@/components/common/SelectCommon";
+import { TextFieldCommon } from "@/components/common/TextFieldCommon";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { findHcmcWardByFullAddress, searchHcmcWards } from "@/constants/hcmcLocations";
+import { LABELS } from "@/constants/labels";
+import { MESSAGES } from "@/constants/messages";
+import { VIETNAM_PHONE_PATTERN } from "@/constants/validation";
+import { authApi } from "@/features/auth/api/authApi";
+import { useProductDetail } from "@/features/catalog/hooks/useProductDetail";
+import type { Product, ProductVariant } from "@/features/catalog/types";
+import { useAuthStore } from "@/stores/authStore";
+import type { User } from "@/types";
+import { todayInputValue } from "@/utils";
+import { getApiErrorMessage, getApiFieldErrors } from "@/utils/apiError";
+import { rentalsApi } from "../api/rentalsApi";
+import { ContractFrame } from "../components/ContractFrame";
+import { RentalQuoteSummary } from "../components/RentalQuoteSummary";
+import {
+  CUSTOMER_TYPE_OPTIONS,
+  DEFAULT_RENTAL_MONTHS,
+  MAX_RENTAL_QUANTITY,
+  PAYMENT_PLAN_OPTIONS,
+  RENTAL_MAX_LEAD_DAYS,
+  RENTAL_MIN_LEAD_DAYS,
+  RENTAL_MONTH_OPTIONS,
+  RENTAL_ORDERS_PATH,
+  TAX_CODE_PATTERN,
+} from "../constants";
+import type {
+  RentalCustomerType,
+  RentalPaymentPlan,
+  RentalRequestPayload,
+  RentalRequestPreview,
+} from "../types";
+import { isValidCitizenId } from "../utils/citizenId";
+
+const T = LABELS.rentals;
+
+interface RentalFormValues {
+  quantity: string;
+  months: string;
+  payment_plan: RentalPaymentPlan;
+  start_date: string;
+  customer_type: RentalCustomerType;
+  lessee_name: string;
+  id_number: string;
+  representative: string;
+  position: string;
+  email: string;
+  recipient_name: string;
+  recipient_phone: string;
+  ward_address: string;
+  street_address: string;
+  notes: string;
+}
+
+const SERVER_FIELDS = [
+  "start_date",
+  "lessee_name",
+  "id_number",
+  "representative",
+  "email",
+  "recipient_name",
+  "recipient_phone",
+] as const;
+
+const daysFromToday = (days: number) => {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return todayInputValue(date);
+};
+
+const trim = (value: string) => value.trim();
+
+export function RentalRequestPage() {
+  const [params] = useSearchParams();
+  const product = useProductDetail(params.get("plant") ?? "");
+  const storedUser = useAuthStore((state) => state.user);
+  const profile = useQuery({
+    queryKey: ["checkout-profile", storedUser?.id],
+    queryFn: authApi.getMe,
+    staleTime: 0,
+    meta: { silentError: true },
+  });
+  const user = profile.data ?? storedUser;
+
+  if (product.isLoading || profile.isLoading) return <LoadingOverlay />;
+
+  const variant = product.data?.variants?.find((item) => item.id === params.get("variant"));
+  if (!product.data || !variant?.can_rent || !variant.is_active || !user) {
+    return (
+      <div className="space-y-4 py-12 text-center">
+        <h1 className="text-lg font-semibold text-surface-900">{T.UNAVAILABLE}</h1>
+        <LinkCommon to="/catalog" variant="outline" size="sm">
+          {T.CTA}
+        </LinkCommon>
+      </div>
+    );
+  }
+  return <RentalRequestForm key={user.id} product={product.data} variant={variant} user={user} />;
+}
+
+interface RentalRequestFormProps {
+  product: Product;
+  variant: ProductVariant;
+  user: User;
+}
+
+function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [contract, setContract] = useState<{
+    payload: RentalRequestPayload;
+    preview: RentalRequestPreview;
+  }>();
+
+  const {
+    control,
+    register,
+    handleSubmit,
+    setError,
+    watch,
+    formState: { errors },
+  } = useForm<RentalFormValues>({
+    defaultValues: {
+      quantity: "1",
+      months: DEFAULT_RENTAL_MONTHS,
+      payment_plan: "MONTHLY",
+      start_date: daysFromToday(RENTAL_MIN_LEAD_DAYS),
+      customer_type: "PERSON",
+      lessee_name: user.full_name ?? "",
+      id_number: "",
+      representative: "",
+      position: "",
+      email: user.email,
+      recipient_name: user.full_name ?? "",
+      recipient_phone: user.phone_number ?? "",
+      ward_address: "",
+      street_address: "",
+      notes: "",
+    },
+  });
+
+  const [quantityInput, months, paymentPlan, customerType, wardQuery] = watch([
+    "quantity",
+    "months",
+    "payment_plan",
+    "customer_type",
+    "ward_address",
+  ]);
+  const isCompany = customerType === "COMPANY";
+  const quantity = Number(quantityInput);
+  const validQuantity =
+    Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_RENTAL_QUANTITY;
+  const terms = {
+    items: [{ plant_detail: variant.id, quantity }],
+    months: Number(months),
+    payment_plan: paymentPlan,
+  };
+
+  const quote = useQuery({
+    queryKey: ["rental-quote", terms],
+    queryFn: ({ signal }) => rentalsApi.quote(terms, signal),
+    enabled: validQuantity,
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    retry: false,
+    meta: { silentError: true },
+  });
+  const quoteReady = validQuantity && quote.isSuccess && !quote.isFetching;
+
+  const wardOptions = useMemo(
+    () => searchHcmcWards(wardQuery).map((ward) => ({ id: ward.id, label: ward.fullAddress })),
+    [wardQuery],
+  );
+
+  const preview = useMutation({
+    mutationFn: rentalsApi.preview,
+    onSuccess: (data, payload) => {
+      setContract({ payload, preview: data });
+      window.scrollTo({ top: 0 });
+    },
+    onError: (error) => {
+      const fields = getApiFieldErrors(error);
+      for (const name of SERVER_FIELDS) {
+        if (fields[name]) setError(name, { message: fields[name] });
+      }
+      void quote.refetch();
+    },
+    meta: { errorMessage: MESSAGES.RENTAL_PREVIEW_ERROR },
+  });
+
+  const submit = useMutation({
+    mutationFn: rentalsApi.submit,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["user-rentals"] });
+      navigate(RENTAL_ORDERS_PATH, { replace: true });
+    },
+    onError: (error) => {
+      // Giá hoặc số cây vừa đổi: quay lại để khách xem báo giá mới.
+      if (isAxiosError(error) && error.response?.status === 409) {
+        setContract(undefined);
+        void quote.refetch();
+      }
+    },
+    meta: {
+      successMessage: MESSAGES.RENTAL_REQUEST_SENT,
+      errorMessage: MESSAGES.RENTAL_REQUEST_ERROR,
+    },
+  });
+
+  const openContract = (values: RentalFormValues) => {
+    const ward = findHcmcWardByFullAddress(values.ward_address);
+    if (!ward || !quoteReady) return;
+    preview.mutate({
+      ...terms,
+      start_date: values.start_date,
+      customer_type: values.customer_type,
+      lessee_name: values.lessee_name,
+      id_number: values.id_number,
+      representative: isCompany ? values.representative : "",
+      position: isCompany ? values.position : "",
+      email: values.email,
+      recipient_name: isCompany ? values.recipient_name : values.lessee_name,
+      recipient_phone: values.recipient_phone,
+      delivery_address: `${values.street_address}, ${ward.fullAddress}`,
+      delivery_district: ward.district,
+      notes: values.notes.trim(),
+    });
+  };
+
+  const sendRequest = () => {
+    if (!contract) return;
+    submit.mutate({
+      ...contract.payload,
+      total_rental_amount: contract.preview.total_rental_amount,
+      deposit_amount: contract.preview.deposit_amount,
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2 border-b border-surface-200 pb-4">
+        <LinkCommon
+          to={`/catalog/${product.slug}?variant=${variant.id}`}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-surface-500 hover:text-surface-900"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          {T.BACK_TO_PLANT}
+        </LinkCommon>
+        <h1 className="text-2xl font-bold text-surface-900">
+          {contract ? T.STEP_CONTRACT : T.STEP_FORM}
+        </h1>
+        <p className="text-sm text-surface-500">
+          {contract ? T.STEP_CONTRACT_DESCRIPTION : T.STEP_FORM_DESCRIPTION}
+        </p>
+      </div>
+
+      {contract && (
+        <div className="space-y-4">
+          <ContractFrame contractDocument={contract.preview} />
+          <div className="flex justify-end gap-2 border-t border-surface-200 pt-4">
+            <ButtonCommon
+              variant="outline"
+              disabled={submit.isPending}
+              onClick={() => setContract(undefined)}
+            >
+              {T.BACK_TO_FORM}
+            </ButtonCommon>
+            <ButtonCommon isLoading={submit.isPending} onClick={sendRequest}>
+              {T.SUBMIT}
+            </ButtonCommon>
+          </div>
+        </div>
+      )}
+
+      {/* Vẫn giữ form khi xem hợp đồng để khách quay lại sửa mà không mất dữ liệu. */}
+      <FormCommon
+        noValidate
+        onSubmit={handleSubmit(openContract)}
+        className={contract ? "hidden" : "grid items-start gap-6 lg:grid-cols-3"}
+      >
+        <div className="space-y-6 lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>{T.SECTION_PLANT}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-3">
+                {product.primary_image ? (
+                  <img
+                    src={product.primary_image}
+                    alt=""
+                    className="h-16 w-16 rounded-xl border border-surface-200 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-surface-200 bg-surface-50 text-brand">
+                    <Sprout className="h-6 w-6" aria-hidden="true" />
+                  </div>
+                )}
+                <div>
+                  <p className="font-semibold text-surface-900">{product.name}</p>
+                  <p className="text-sm text-surface-500">{variant.size_display}</p>
+                </div>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <TextFieldCommon
+                  label={LABELS.catalog.QUANTITY_LABEL}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_RENTAL_QUANTITY}
+                  required
+                  error={validQuantity ? undefined : T.QUANTITY_INVALID(MAX_RENTAL_QUANTITY)}
+                  {...register("quantity", { validate: () => validQuantity })}
+                />
+                <SelectCommon
+                  label={T.DURATION}
+                  options={RENTAL_MONTH_OPTIONS}
+                  {...register("months")}
+                />
+                <TextFieldCommon
+                  label={T.START_DATE}
+                  type="date"
+                  min={daysFromToday(RENTAL_MIN_LEAD_DAYS)}
+                  max={daysFromToday(RENTAL_MAX_LEAD_DAYS)}
+                  required
+                  helperText={T.START_DATE_HELPER(RENTAL_MIN_LEAD_DAYS)}
+                  error={errors.start_date?.message}
+                  {...register("start_date", {
+                    required: T.START_DATE_REQUIRED,
+                    validate: (value) =>
+                      (value >= daysFromToday(RENTAL_MIN_LEAD_DAYS) &&
+                        value <= daysFromToday(RENTAL_MAX_LEAD_DAYS)) ||
+                      T.START_DATE_INVALID(RENTAL_MIN_LEAD_DAYS, RENTAL_MAX_LEAD_DAYS),
+                  })}
+                />
+                <SelectCommon
+                  label={T.PAYMENT_PLAN}
+                  options={PAYMENT_PLAN_OPTIONS}
+                  helperText={T.PAYMENT_PLAN_HELPER}
+                  {...register("payment_plan")}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{T.SECTION_LESSEE}</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2">
+              <SelectCommon
+                label={T.CUSTOMER_TYPE}
+                options={CUSTOMER_TYPE_OPTIONS}
+                {...register("customer_type")}
+              />
+              <TextFieldCommon
+                label={isCompany ? T.COMPANY_NAME : T.PERSON_NAME}
+                required
+                maxLength={255}
+                error={errors.lessee_name?.message}
+                {...register("lessee_name", { setValueAs: trim, required: T.NAME_REQUIRED })}
+              />
+              <TextFieldCommon
+                label={isCompany ? T.TAX_CODE : T.CITIZEN_ID}
+                required
+                maxLength={20}
+                helperText={T.ID_HELPER}
+                error={errors.id_number?.message}
+                {...register("id_number", {
+                  setValueAs: (value: string) => value.replace(/\s/g, ""),
+                  required: isCompany ? T.TAX_CODE_REQUIRED : T.CITIZEN_ID_REQUIRED,
+                  validate: (value) =>
+                    isCompany
+                      ? TAX_CODE_PATTERN.test(value) || T.TAX_CODE_INVALID
+                      : isValidCitizenId(value) || T.CITIZEN_ID_INVALID,
+                })}
+              />
+              <TextFieldCommon
+                label={T.EMAIL}
+                type="email"
+                required
+                maxLength={254}
+                error={errors.email?.message}
+                {...register("email", {
+                  setValueAs: trim,
+                  required: T.EMAIL_REQUIRED,
+                  pattern: { value: /^\S+@\S+\.\S+$/, message: T.EMAIL_INVALID },
+                })}
+              />
+              {isCompany && (
+                <>
+                  <TextFieldCommon
+                    label={T.REPRESENTATIVE}
+                    required
+                    maxLength={255}
+                    error={errors.representative?.message}
+                    {...register("representative", {
+                      setValueAs: trim,
+                      validate: (value, form) =>
+                        form.customer_type !== "COMPANY" ||
+                        Boolean(value) ||
+                        T.REPRESENTATIVE_REQUIRED,
+                    })}
+                  />
+                  <TextFieldCommon
+                    label={T.POSITION}
+                    maxLength={100}
+                    {...register("position", { setValueAs: trim })}
+                  />
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{T.SECTION_DELIVERY}</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {isCompany && (
+                  <TextFieldCommon
+                    label={T.RECIPIENT_NAME}
+                    required
+                    maxLength={255}
+                    error={errors.recipient_name?.message}
+                    {...register("recipient_name", {
+                      setValueAs: trim,
+                      validate: (value, form) =>
+                        form.customer_type !== "COMPANY" ||
+                        Boolean(value) ||
+                        LABELS.checkout.RECIPIENT_NAME_REQUIRED,
+                    })}
+                  />
+                )}
+                <TextFieldCommon
+                  label={T.PHONE}
+                  type="tel"
+                  required
+                  maxLength={20}
+                  error={errors.recipient_phone?.message}
+                  {...register("recipient_phone", {
+                    setValueAs: trim,
+                    required: T.PHONE_REQUIRED,
+                    pattern: {
+                      value: VIETNAM_PHONE_PATTERN,
+                      message: LABELS.checkout.RECIPIENT_PHONE_INVALID,
+                    },
+                  })}
+                />
+              </div>
+              <Controller
+                name="ward_address"
+                control={control}
+                rules={{
+                  validate: (value) =>
+                    Boolean(findHcmcWardByFullAddress(value)) ||
+                    (value.trim()
+                      ? LABELS.checkout.SHIPPING_ADDRESS_INVALID_HCMC
+                      : T.WARD_REQUIRED),
+                }}
+                render={({ field }) => (
+                  <AddressAutocompleteCommon
+                    label={LABELS.checkout.SHIPPING_ADDRESS_LABEL}
+                    value={field.value}
+                    options={wardOptions}
+                    selectedId={findHcmcWardByFullAddress(field.value)?.id}
+                    placeholder={LABELS.checkout.SHIPPING_ADDRESS_PLACEHOLDER}
+                    noResultsText={LABELS.checkout.SHIPPING_ADDRESS_NO_RESULTS}
+                    clearLabel={LABELS.checkout.SHIPPING_ADDRESS_CLEAR}
+                    required
+                    maxLength={200}
+                    error={errors.ward_address?.message}
+                    onChange={field.onChange}
+                    onSelectOption={(option) => field.onChange(option.label)}
+                  />
+                )}
+              />
+              <TextFieldCommon
+                label={LABELS.checkout.STREET_ADDRESS_LABEL}
+                placeholder={LABELS.checkout.STREET_ADDRESS_PLACEHOLDER}
+                required
+                maxLength={250}
+                error={errors.street_address?.message}
+                {...register("street_address", {
+                  setValueAs: trim,
+                  required: LABELS.checkout.STREET_ADDRESS_REQUIRED,
+                })}
+              />
+              <TextFieldCommon label={T.NOTES} maxLength={1000} {...register("notes")} />
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="lg:sticky lg:top-24">
+          <CardHeader>
+            <CardTitle>{T.SUMMARY}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm">
+            {quote.isError ? (
+              <div role="alert" className="space-y-2 text-red-700">
+                <p>{getApiErrorMessage(quote.error)}</p>
+                <ButtonCommon
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void quote.refetch()}
+                >
+                  {LABELS.orders.RETRY}
+                </ButtonCommon>
+              </div>
+            ) : quote.data ? (
+              <RentalQuoteSummary
+                quote={quote.data}
+                months={Number(months)}
+                isUpdating={quote.isFetching}
+              />
+            ) : (
+              <p className="text-surface-500">{LABELS.common.LOADING_DATA}</p>
+            )}
+            <ButtonCommon
+              type="submit"
+              className="w-full"
+              disabled={!quoteReady}
+              isLoading={preview.isPending}
+            >
+              {T.PREVIEW_CONTRACT}
+            </ButtonCommon>
+            <p className="text-xs text-surface-500">{T.PAYMENT_NOTE}</p>
+          </CardContent>
+        </Card>
+      </FormCommon>
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ import { LoginPage, RegisterPage, ProfilePage } from "@/features/auth";
 import { CartPage } from "@/features/cart";
 import { CheckoutPage } from "@/features/checkout";
 import { OrderListPage } from "@/features/orders";
-import { RentalListPage } from "@/features/rentals";
+import { RentalListPage, RentalRequestPage } from "@/features/rentals";
 import { StaffTasksPage } from "@/features/staff";
 import {
   AdminLayout,
@@ -62,6 +62,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "checkout", element: <CheckoutPage /> },
           { path: "orders", element: <OrderListPage /> },
+          { path: "rentals/new", element: <RentalRequestPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],
       },

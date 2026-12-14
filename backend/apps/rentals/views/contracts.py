@@ -1,6 +1,6 @@
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404
-from rest_framework import generics
+from rest_framework import generics, permissions
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -11,7 +11,7 @@ from apps.rentals.constants.contracts import (
     TEMPLATE_IN_USE_ERROR,
 )
 from apps.rentals.models import ContractTemplate, LessorProfile, RentalContract
-from apps.rentals.permissions import IsRentalAdmin
+from apps.rentals.permissions import IsRentalAdmin, is_rental_admin
 from apps.rentals.serializers import (
     ContractPreviewSerializer,
     ContractTemplateListSerializer,
@@ -109,12 +109,13 @@ class ContractPreviewView(APIView):
 
 
 class RentalContractDocumentView(APIView):
-    """Printable document of a saved contract."""
+    """Printable document of a saved contract, for admins and the customer who rents."""
 
-    permission_classes = [IsRentalAdmin]
+    permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, pk):
-        contract = get_object_or_404(
-            RentalContract.objects.select_related("rental_order", "header", "footer"), pk=pk
-        )
+        contracts = RentalContract.objects.select_related("rental_order", "header", "footer")
+        if not is_rental_admin(request.user):
+            contracts = contracts.filter(rental_order__user=request.user)
+        contract = get_object_or_404(contracts, pk=pk)
         return Response(render_saved_contract(contract))

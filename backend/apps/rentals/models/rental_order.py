@@ -1,6 +1,7 @@
 from django.db import models
 from apps.common.models.base import UUIDTimeStampedModel
 from apps.accounts.models import User
+from apps.rentals.constants.orders import PaymentPlan
 
 
 class RentalOrder(UUIDTimeStampedModel):
@@ -52,6 +53,14 @@ class RentalOrder(UUIDTimeStampedModel):
     recipient_name = models.CharField(max_length=255, verbose_name="Tên người nhận")
     recipient_phone = models.CharField(max_length=20, verbose_name="Số điện thoại")
     notes = models.TextField(blank=True, verbose_name="Ghi chú đơn thuê")
+    payment_plan = models.CharField(
+        max_length=20,
+        choices=PaymentPlan.choices,
+        blank=True,
+        verbose_name="Hình thức trả tiền thuê",
+    )
+    lessee_info = models.JSONField(default=dict, blank=True, verbose_name="Thông tin bên thuê")
+    cancel_reason = models.TextField(blank=True, verbose_name="Lý do hủy")
 
     class Meta:
         db_table = "rental_orders"

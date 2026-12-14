@@ -119,14 +119,6 @@ export interface ContractPreviewPayload extends PageRegions {
   content: JSONContent;
 }
 
-export interface ContractDocument {
-  body_html: string;
-  header_html: string;
-  footer_html: string;
-  repeat_header: boolean;
-  repeat_footer: boolean;
-}
-
 export interface ContractableOrder {
   id: string;
   order_code: string;
@@ -138,6 +130,8 @@ export interface ContractableOrder {
   delivery_address: string;
   recipient_name: string;
   recipient_phone: string;
+  /** Trống với đơn không gửi từ trang đăng ký thuê. */
+  lessee_info: Partial<LesseeInfo>;
 }
 
 export interface RentalContractQueryParams {

@@ -334,13 +334,12 @@ class ContractApiTests(TestCase):
         self.assertEqual(delete(header.pk), 409)
         self.assertEqual(delete(old_default.pk), 204)
 
-    def test_contract_documents_are_admin_only(self):
+    def test_contract_management_is_admin_only(self):
         contract = self.create_contract(lessee_info={"id_number": "079123456789"})
         admin_only = [
             reverse("api_v1:rentals:contract-field-list"),
             reverse("api_v1:rentals:contract-template-list"),
             reverse("api_v1:rentals:lessor-profile"),
-            reverse("api_v1:rentals:rental-contract-document", args=[contract.pk]),
         ]
         for user in (self.staff, self.customer):
             self.client.force_authenticate(user)
@@ -355,6 +354,12 @@ class ContractApiTests(TestCase):
         own = self.client.get(reverse("api_v1:rentals:rental-contract-detail", args=[contract.pk]))
         self.assertEqual(own.status_code, 200)
         self.assertNotIn("lessee_info", own.data)
+
+        # Khách đọc được bản in hợp đồng của mình; nhân viên thì không.
+        document_url = reverse("api_v1:rentals:rental-contract-document", args=[contract.pk])
+        self.assertEqual(self.client.get(document_url).status_code, 200)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.get(document_url).status_code, 404)
 
     def test_lessor_profile_is_updated_in_place(self):
         url = reverse("api_v1:rentals:lessor-profile")

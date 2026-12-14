@@ -271,9 +271,12 @@ class RentalOrderSerializer(serializers.ModelSerializer):
             "recipient_name",
             "recipient_phone",
             "notes",
+            "payment_plan",
+            "lessee_info",
+            "cancel_reason",
             "details",
             "contract",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = fields

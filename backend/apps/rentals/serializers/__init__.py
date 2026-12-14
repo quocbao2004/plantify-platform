@@ -6,6 +6,10 @@ from .contracts import (
     ContractTemplateSerializer,
     LessorProfileSerializer,
 )
+from .requests import (
+    CustomerRentalOrderSerializer,
+    RentalRequestSerializer,
+)
 from .rentals import (
     AutoAssignTasksInputSerializer,
     CompleteMaintenanceTaskInputSerializer,
@@ -25,6 +29,8 @@ __all__ = [
     "ContractTemplateListSerializer",
     "ContractTemplateSerializer",
     "LessorProfileSerializer",
+    "CustomerRentalOrderSerializer",
+    "RentalRequestSerializer",
     "AutoAssignTasksInputSerializer",
     "CompleteMaintenanceTaskInputSerializer",
     "MaintenanceTaskSerializer",

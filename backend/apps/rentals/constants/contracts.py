@@ -59,6 +59,7 @@ CONTRACT_FIELD_GROUPS = (
             ("contract.monthly_amount", "Tiền thuê mỗi tháng", FieldType.MONEY),
             ("contract.total_value", "Tổng giá trị", FieldType.MONEY),
             ("contract.deposit_amount", "Tiền cọc", FieldType.MONEY),
+            ("contract.payment_plan", "Hình thức trả tiền", FieldType.TEXT),
             ("contract.care_interval", "Lịch chăm sóc", FieldType.TEXT),
             ("contract.delivery_address", "Địa điểm đặt cây", FieldType.TEXT),
             ("contract.order_code", "Mã đơn thuê", FieldType.TEXT),

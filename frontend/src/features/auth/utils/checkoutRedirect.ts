@@ -7,6 +7,13 @@ export function authReturnLink(path: "/login" | "/register", destination: string
 export function useAuthDestination() {
   const { search } = useLocation();
   const next = new URLSearchParams(search).get("next");
-  if (next === "/checkout" || next === "/orders" || next?.startsWith("/orders?")) return next;
+  if (
+    next === "/checkout" ||
+    next === "/orders" ||
+    next?.startsWith("/orders?") ||
+    next?.startsWith("/rentals/new?")
+  ) {
+    return next;
+  }
   return "/";
 }

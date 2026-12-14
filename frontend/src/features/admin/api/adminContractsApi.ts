@@ -1,8 +1,8 @@
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
+import type { ContractDocument } from "@/features/rentals/types";
 import type {
   ContractableOrder,
-  ContractDocument,
   ContractFieldRegistry,
   ContractPreviewPayload,
   ContractStatusPayload,

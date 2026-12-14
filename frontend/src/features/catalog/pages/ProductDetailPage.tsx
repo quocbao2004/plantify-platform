@@ -20,7 +20,7 @@ import { LoadingOverlay } from "@/components/common";
 import { formatCurrencyVND } from "@/utils";
 import { CARE_LEVEL_LABELS, LIGHT_REQUIREMENT_LABELS } from "../constants";
 import { MAX_CART_QUANTITY, useCartStore } from "@/features/cart/cartStore";
-import { RENTAL_DEPOSIT_RATE } from "@/features/rentals";
+import { estimateRentalDeposit, RENTAL_REQUEST_PATH } from "@/features/rentals/constants";
 import { notify } from "@/services/notifications";
 
 export const ProductDetailPage: React.FC = () => {
@@ -61,10 +61,12 @@ export const ProductDetailPage: React.FC = () => {
   const selectedVariant = product.variants?.find((variant) => variant.id === selectedVariantId)
     ?? product.variants?.[0];
   const salePrice = selectedVariant ? selectedVariant.sale_price_vnd : product.min_sale_price_vnd;
-  const rentalPrice = selectedVariant?.deposit_vnd ?? product.min_rental_price_vnd ?? 0;
-  const estimatedDeposit = salePrice ? Math.round(salePrice * RENTAL_DEPOSIT_RATE) : 0;
+  // API trả giá thuê mỗi tháng của từng kích cỡ trong trường deposit_vnd.
+  const rentalPrice = (selectedVariant ? selectedVariant.deposit_vnd : product.min_rental_price_vnd) ?? 0;
+  const estimatedDeposit = rentalPrice > 0 ? estimateRentalDeposit(rentalPrice, salePrice) : 0;
   const showBuySection = product.service_type !== "RENT_ONLY";
   const showRentButton = product.service_type !== "BUY_ONLY";
+  const canRent = Boolean(selectedVariant?.can_rent && selectedVariant.is_active && product.is_active);
   const stock = selectedVariant?.stock_quantity ?? 0;
   const canSell = Boolean(showBuySection && selectedVariant?.can_sell && selectedVariant.is_active && product.is_active);
   const quantity = Number(quantityInput);
@@ -258,9 +260,17 @@ export const ProductDetailPage: React.FC = () => {
                 variant={showBuySection ? "outline" : "primary"}
                 size="lg"
                 className="flex-1"
+                disabled={!canRent}
+                onClick={() => {
+                  const params = new URLSearchParams({
+                    plant: product.slug,
+                    variant: selectedVariant?.id ?? "",
+                  });
+                  navigate(`${RENTAL_REQUEST_PATH}?${params}`);
+                }}
               >
                 <ShieldCheck className="w-4 h-4" />
-                {LABELS.catalog.RENT}
+                {canRent ? LABELS.catalog.RENT : LABELS.catalog.UNAVAILABLE_FOR_RENT}
               </ButtonCommon>
             )}
           </div>
