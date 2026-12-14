@@ -253,9 +253,21 @@ export function UserRentalList() {
             ) : null}
           </>
         ) : (
-          <p className="py-16 text-center text-sm text-surface-500">
-            {contractDocument.isError ? LABELS.contracts.LOAD_ERROR : LABELS.common.LOADING_DATA}
-          </p>
+          <div className="space-y-3 py-16 text-center text-sm text-surface-500">
+            <p role="status">
+              {contractDocument.isError ? LABELS.contracts.LOAD_ERROR : LABELS.common.LOADING_DATA}
+            </p>
+            {contractDocument.isError && (
+              <ButtonCommon
+                variant="outline"
+                size="sm"
+                isLoading={contractDocument.isFetching}
+                onClick={() => void contractDocument.refetch()}
+              >
+                {LABELS.orders.RETRY}
+              </ButtonCommon>
+            )}
+          </div>
         )}
       </ModalCommon>
 

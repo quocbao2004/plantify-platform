@@ -382,6 +382,14 @@ describe("contract signing", () => {
     await waitFor(() => expect(api.sendSigningCode).toHaveBeenLastCalledWith("c1", "v2"));
   });
 
+  it("lets the customer load the contract again after a failure", async () => {
+    api.getDocument.mockRejectedValueOnce(new Error("offline"));
+    renderAt("/orders");
+    fireEvent.click(await screen.findByRole("button", { name: "Xem và ký" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+    expect(await screen.findByRole("checkbox")).toBeInTheDocument();
+  });
+
   it("only shows the contract once the deadline has passed", async () => {
     api.list.mockResolvedValue(page(waiting(-1000)));
     renderAt("/orders");
