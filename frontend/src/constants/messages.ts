@@ -75,6 +75,21 @@ export const MESSAGES = {
   ASSETS_GENERATE_ERROR: "Không thể sinh mã định danh cây cảnh. Vui lòng kiểm tra lại thông tin.",
   ASSET_UPDATED_SUCCESS: "Đã cập nhật thông tin cây cảnh thành công.",
   ASSET_UPDATE_ERROR: "Không thể cập nhật thông tin cây cảnh. Vui lòng thử lại sau.",
+  CONTRACT_CREATED: "Đã tạo hợp đồng dự thảo.",
+  CONTRACT_UPDATED: "Đã lưu hợp đồng.",
+  CONTRACT_SAVE_ERROR: "Không thể lưu hợp đồng. Vui lòng kiểm tra lại thông tin.",
+  CONTRACT_STATUS_UPDATED: "Đã cập nhật trạng thái hợp đồng.",
+  CONTRACT_STATUS_ERROR: "Không thể cập nhật trạng thái hợp đồng. Vui lòng thử lại.",
+  CONTRACT_DELETED: "Đã xóa hợp đồng dự thảo.",
+  CONTRACT_DELETE_ERROR: "Không thể xóa hợp đồng. Vui lòng thử lại.",
+  CONTRACT_PREVIEW_ERROR: "Không thể xem trước hợp đồng. Vui lòng thử lại.",
+  CONTRACT_TEMPLATE_SAVED: "Đã lưu mẫu.",
+  CONTRACT_TEMPLATE_SAVE_ERROR: "Không thể lưu mẫu. Vui lòng kiểm tra lại thông tin.",
+  CONTRACT_TEMPLATE_DELETED: "Đã xóa mẫu.",
+  CONTRACT_TEMPLATE_DELETE_ERROR: "Không thể xóa mẫu. Vui lòng thử lại.",
+  CONTRACT_TEMPLATE_LOAD_ERROR: "Không thể tải mẫu hợp đồng. Vui lòng thử lại.",
+  LESSOR_PROFILE_SAVED: "Đã lưu thông tin cửa hàng.",
+  LESSOR_PROFILE_SAVE_ERROR: "Không thể lưu thông tin cửa hàng. Vui lòng thử lại.",
 } as const;
 
 export const VALIDATION_MESSAGES = {
