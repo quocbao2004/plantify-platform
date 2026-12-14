@@ -1,8 +1,12 @@
 from django.db import transaction
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, serializers
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from apps.orders.constants import CANCEL_ORDER_ONLY_PENDING_ERROR
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.orders.serializers import PurchaseOrderDetailSerializer, PurchaseOrderSerializer
 from apps.orders.services.checkout import update_order_status
@@ -107,3 +111,20 @@ class PurchaseOrderDetailItemListCreateView(generics.ListAPIView):
         if self.request.user.is_staff:
             return queryset
         return queryset.filter(purchase_order__user=self.request.user)
+
+
+class CustomerCancelOrderView(APIView):
+    """Khách hủy đơn COD của chính mình khi cửa hàng chưa bắt đầu xử lý."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        order = get_object_or_404(PurchaseOrder.objects.select_for_update(), pk=pk, user=request.user)
+        if (
+            order.checkout_key is None
+            or order.status != PurchaseOrder.OrderStatus.PENDING
+            or not update_order_status(order.pk, PurchaseOrder.OrderStatus.CANCELLED)
+        ):
+            raise ConflictError(CANCEL_ORDER_ONLY_PENDING_ERROR)
+        return Response(PurchaseOrderSerializer(order_queryset().get(pk=order.pk)).data)

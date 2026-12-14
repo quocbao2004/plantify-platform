@@ -129,6 +129,30 @@ class CheckoutTests(TestCase):
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 3)
 
+    def test_customer_cancels_own_pending_order_once(self):
+        order = self.place_order().data
+        url = reverse("api_v1:orders:purchase-order-cancel", args=[order["id"]])
+        self.client.force_authenticate(self.other_buyer)
+        self.assertEqual(self.client.post(url).status_code, 404)
+
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], PurchaseOrder.OrderStatus.CANCELLED)
+        self.assertEqual(response.data["payment"]["status"], Transaction.TransactionStatus.CANCELLED)
+        self.assertEqual(self.client.post(url).status_code, 409)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock_quantity, 3)
+
+    def test_customer_cannot_cancel_order_being_processed(self):
+        order = self.place_order().data
+        self.assertTrue(update_order_status(order["id"], PurchaseOrder.OrderStatus.PROCESSING))
+        response = self.client.post(reverse("api_v1:orders:purchase-order-cancel", args=[order["id"]]))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PROCESSING)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock_quantity, 1)
+
     def test_only_completed_cod_is_marked_as_collected(self):
         self.place_order()
         order = PurchaseOrder.objects.get()

@@ -1,3 +1,4 @@
+from .orders import CANCEL_ORDER_ONLY_PENDING_ERROR
 from .shipping import (
     HCMC_DISTRICT_SHIPPING_FEES,
     HCMC_INNER_DISTRICTS,
@@ -13,6 +14,7 @@ from .shipping import (
 )
 
 __all__ = [
+    "CANCEL_ORDER_ONLY_PENDING_ERROR",
     "HCMC_DISTRICT_SHIPPING_FEES",
     "HCMC_INNER_DISTRICTS",
     "HCMC_OUTER_DISTRICTS",

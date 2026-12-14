@@ -101,6 +101,16 @@ class VnpayCheckoutTests(TestCase):
         self.assertEqual(self.ipn(self.callback(payment, vnp_Amount="1")), "04")
         self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PENDING)
 
+    def test_customer_cannot_cancel_order_awaiting_vnpay(self):
+        order = self.make_order()[0].data
+        buyer = APIClient()
+        buyer.force_authenticate(self.user)
+        response = buyer.post(reverse("api_v1:orders:purchase-order-cancel", args=[order["id"]]))
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PENDING)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock_quantity, 0)
+
     def test_cancelled_payment_restores_stock_and_duplicate_ipn_does_not_repeat_it(self):
         _, payment = self.make_order()
         payload = self.callback(payment, vnp_ResponseCode="24", vnp_TransactionStatus="02")
