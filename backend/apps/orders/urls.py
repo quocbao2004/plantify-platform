@@ -4,6 +4,7 @@ from apps.orders.views import (
     PurchaseOrderListCreateView,
     PurchaseOrderDetailView,
     PurchaseOrderDetailItemListCreateView,
+    ReturnProofUploadView,
     ReturnRequestListCreateView,
     ReturnRequestDetailView,
     ShipmentAutoAssignView,
@@ -33,6 +34,7 @@ urlpatterns = [
 
     # Return & Exchange Requests
     path("return-requests/", ReturnRequestListCreateView.as_view(), name="return-request-list"),
+    path("return-requests/upload-proof/", ReturnProofUploadView.as_view(), name="return-proof-upload"),
     path("return-requests/<uuid:pk>/", ReturnRequestDetailView.as_view(), name="return-request-detail"),
     path("admin/returns/", ReturnRequestListCreateView.as_view(), name="admin-return-list"),
     path("admin/returns/<uuid:pk>/", ReturnRequestDetailView.as_view(), name="admin-return-detail"),

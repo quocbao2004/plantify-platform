@@ -27,6 +27,7 @@ import {
   ADMIN_RETURN_REASON_LABELS,
   ADMIN_RETURN_FILTER_STATUS_OPTIONS,
   ADMIN_RETURN_FILTER_TYPE_OPTIONS,
+  ADMIN_RETURN_NEXT_STATUSES,
   ADMIN_RETURN_TABS,
 } from "../constants/returns";
 import { AdminReturnDetailModal } from "../components/AdminReturnDetailModal";
@@ -300,6 +301,7 @@ export const AdminReturnsPage: React.FC = () => {
               size="sm"
               className="h-7 px-2 text-xs"
               title={LABELS.admin.RETURNS_ACTION_REVIEW}
+              disabled={ADMIN_RETURN_NEXT_STATUSES[row.status].length === 0}
               onClick={() => setTargetActionReturn(row)}
             >
               <Pencil className="w-3.5 h-3.5" />

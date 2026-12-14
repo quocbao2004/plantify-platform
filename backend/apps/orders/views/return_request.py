@@ -1,7 +1,25 @@
+import os
+import uuid
+
+from django.core.files.storage import default_storage
+from django.db import transaction
 from django.db.models import Q
-from rest_framework import generics, permissions
+from rest_framework import generics, permissions, serializers, status
+from rest_framework.parsers import MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.orders.constants.returns import (
+    RETURN_PROOF_ALLOWED_EXTENSIONS,
+    RETURN_PROOF_INVALID_EXT_ERROR,
+    RETURN_PROOF_MAX_BYTES,
+    RETURN_PROOF_MISSING_ERROR,
+    RETURN_PROOF_TOO_LARGE_ERROR,
+    RETURN_PROOF_UPLOAD_PREFIX,
+)
 from apps.orders.models import ReturnRequest
 from apps.orders.serializers import ReturnRequestSerializer
+from apps.orders.serializers.return_request import return_proof_url
 
 
 class ReturnRequestListCreateView(generics.ListCreateAPIView):
@@ -10,7 +28,7 @@ class ReturnRequestListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        if user.is_staff:
+        if user.is_staff and self.request.query_params.get("mine") != "true":
             queryset = (
                 ReturnRequest.objects.all()
                 .select_related("user", "order", "order_detail__plant_detail__plant")
@@ -53,24 +71,50 @@ class ReturnRequestListCreateView(generics.ListCreateAPIView):
 
         return queryset
 
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
 
-class ReturnRequestDetailView(generics.RetrieveUpdateDestroyAPIView):
+class ReturnRequestDetailView(generics.RetrieveUpdateAPIView):
     serializer_class = ReturnRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        user = self.request.user
-        if user.is_staff:
-            return (
-                ReturnRequest.objects.all()
-                .select_related("user", "order", "order_detail__plant_detail__plant")
-                .prefetch_related("order_detail__plant_detail__media")
-            )
-        return (
-            ReturnRequest.objects.filter(user=user)
-            .select_related("user", "order", "order_detail__plant_detail__plant")
+        queryset = (
+            ReturnRequest.objects.select_related("user", "order", "order_detail__plant_detail__plant")
             .prefetch_related("order_detail__plant_detail__media")
         )
+        if not self.request.user.is_staff:
+            queryset = queryset.filter(user=self.request.user)
+        if self.request.method not in permissions.SAFE_METHODS:
+            queryset = queryset.select_for_update(of=("self",))
+        return queryset
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+
+class ReturnProofUploadView(APIView):
+    """Khách tải ảnh bằng chứng trước khi gửi yêu cầu đổi trả."""
+
+    parser_classes = [MultiPartParser]
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        file_obj = request.FILES.get("file")
+        if not file_obj:
+            raise serializers.ValidationError({"file": RETURN_PROOF_MISSING_ERROR})
+        ext = os.path.splitext(file_obj.name)[1].lower()
+        if ext not in RETURN_PROOF_ALLOWED_EXTENSIONS:
+            raise serializers.ValidationError({"file": RETURN_PROOF_INVALID_EXT_ERROR})
+        if file_obj.size > RETURN_PROOF_MAX_BYTES:
+            raise serializers.ValidationError({"file": RETURN_PROOF_TOO_LARGE_ERROR})
+
+        filename = f"{uuid.uuid4().hex}{ext}"
+        default_storage.save(f"{RETURN_PROOF_UPLOAD_PREFIX}/{filename}", file_obj)
+        return Response({"url": return_proof_url(request, filename)}, status=status.HTTP_201_CREATED)
