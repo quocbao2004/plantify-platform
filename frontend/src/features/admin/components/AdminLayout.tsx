@@ -1,70 +1,41 @@
 import React from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import {
-  LayoutDashboard,
-  ShoppingBag,
-  Truck,
-  ClipboardList,
-  FileSignature,
-  CalendarClock,
-  RotateCcw,
-  Leaf,
-  FolderTree,
   Sprout,
-  MessageCircle,
-  Users,
-  Settings,
-  HelpCircle,
   Bell,
+  ClipboardCheck,
   Home,
+  UserRound,
+  LogOut,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
+import { APP_ROUTES } from "@/constants";
 import { LinkCommon } from "@/components/common/LinkCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { GroupedNavCommon, NavItemCommon } from "@/components/common/GroupedNavCommon";
 import { useAuthStore } from "@/stores/authStore";
-
-const NavItem: React.FC<{
-  icon: React.ReactNode;
-  label: string;
-  active?: boolean;
-  badge?: number;
-  to: string;
-}> = ({ icon, label, active, badge, to }) => (
-  <LinkCommon
-    to={to}
-    className={`flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-      active
-        ? "bg-brand text-white shadow-xs"
-        : "text-surface-600 hover:bg-surface-100 hover:text-surface-900"
-    }`}
-  >
-    <span className="w-4 h-4 shrink-0">{icon}</span>
-    <span className="flex-1">{label}</span>
-    {badge ? (
-      <span className="ml-auto bg-orange-500 text-white text-[10px] font-bold rounded-full w-5 h-5 flex items-center justify-center">
-        {badge}
-      </span>
-    ) : null}
-  </LinkCommon>
-);
+import { CONSULT_STATUS, DASHBOARD_NEW_PURCHASE_STATUSES } from "../constants/dashboard";
+import { ADMIN_SIDEBAR_GROUPS, ADMIN_SIDEBAR_ITEMS, type AdminSidebarItemKey } from "../constants/navigation";
+import { useAdminDashboard } from "../hooks/useAdminDashboard";
+import { useLogout } from "@/features/auth/hooks/useAuth";
+import { useState } from "react";
 
 const AdminSidebar: React.FC = () => {
   const { pathname } = useLocation();
-
-  const isOverview = pathname === "/admin" || pathname === "/admin/";
-  const isAccounts = pathname.startsWith("/admin/accounts");
-  const isOrders = pathname.startsWith("/admin/orders");
-  const isShipping = pathname.startsWith("/admin/shipping");
-  const isMaintenance = pathname.startsWith("/admin/maintenance");
-  const isRentals = pathname.startsWith("/admin/rentals");
-  const isContracts = pathname.startsWith("/admin/contracts");
-  const isReturns = pathname.startsWith("/admin/returns");
-  const isPlants = pathname.startsWith("/admin/plants");
-  const isCategories = pathname.startsWith("/admin/categories");
-  const isConsults = pathname.startsWith("/admin/consults");
-  const isSettings = pathname.startsWith("/admin/settings");
+  const groups = ADMIN_SIDEBAR_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.map((itemKey) => {
+      const item = ADMIN_SIDEBAR_ITEMS[itemKey as AdminSidebarItemKey];
+      const Icon = item.icon;
+      const active = "exact" in item && item.exact
+        ? pathname === item.match || pathname === `${item.match}/`
+        : pathname === item.match || pathname.startsWith(`${item.match}/`);
+      return { key: itemKey, label: item.label, to: item.path, icon: <Icon />, active };
+    }),
+  }));
+  const HelpIcon = ADMIN_SIDEBAR_ITEMS.help.icon;
 
   return (
     <aside className="w-56 shrink-0 flex flex-col bg-white border-r border-surface-200 min-h-screen sticky top-0">
@@ -87,104 +58,11 @@ const AdminSidebar: React.FC = () => {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-1">
-        <p className="text-[10px] font-semibold text-surface-400 uppercase tracking-widest px-3 mb-2">
-          {LABELS.admin.SIDEBAR_SECTION}
-        </p>
-        <NavItem
-          icon={<LayoutDashboard />}
-          label={LABELS.admin.SIDEBAR_OVERVIEW}
-          active={isOverview}
-          to="/admin"
-        />
-        <NavItem
-          icon={<ShoppingBag />}
-          label={LABELS.admin.SIDEBAR_ORDERS}
-          active={isOrders}
-          to="/admin/orders"
-        />
-        <NavItem
-          icon={<Truck />}
-          label={LABELS.admin.SIDEBAR_SHIPPING}
-          active={isShipping}
-          to="/admin/shipping"
-        />
-        <NavItem
-          icon={<CalendarClock />}
-          label={LABELS.admin.SIDEBAR_MAINTENANCE}
-          active={isMaintenance}
-          to="/admin/maintenance"
-        />
-        <NavItem
-          icon={<ClipboardList />}
-          label={LABELS.admin.SIDEBAR_RENTALS}
-          active={isRentals}
-          to="/admin/rentals"
-        />
-        <NavItem
-          icon={<FileSignature />}
-          label={LABELS.admin.SIDEBAR_CONTRACTS}
-          active={isContracts}
-          to="/admin/contracts"
-        />
-        <NavItem
-          icon={<RotateCcw />}
-          label={LABELS.admin.SIDEBAR_RETURNS}
-          active={isReturns}
-          to="/admin/returns"
-        />
-        <NavItem
-          icon={<Leaf />}
-          label={LABELS.admin.SIDEBAR_PLANTS}
-          active={isPlants}
-          to="/admin/plants"
-        />
-        <NavItem
-          icon={<FolderTree />}
-          label={LABELS.admin.SIDEBAR_CATEGORIES}
-          active={isCategories}
-          to="/admin/categories"
-        />
-        <NavItem
-          icon={<MessageCircle />}
-          label={LABELS.admin.SIDEBAR_CONSULT}
-          active={isConsults}
-          to="/admin/consults"
-        />
-        <NavItem
-          icon={<Users />}
-          label={LABELS.admin.SIDEBAR_CUSTOMERS}
-          active={isAccounts}
-          to="/admin/accounts"
-        />
-        <NavItem
-          icon={<Settings />}
-          label={LABELS.admin.SIDEBAR_SETTINGS}
-          active={isSettings}
-          to="/admin/settings"
-        />
-      </nav>
-
-      {/* Promo banner */}
-      <div className="mx-3 mb-3 rounded-xl bg-brand/5 p-3 border border-brand/10">
-        <div className="w-full h-16 rounded-lg bg-brand/10 mb-2 flex items-center justify-center">
-          <Leaf className="w-7 h-7 text-brand/40" />
-        </div>
-        <p className="text-xs font-semibold text-brand leading-snug">
-          {LABELS.admin.SIDEBAR_PROMO_TITLE}
-        </p>
-        <p className="text-[11px] text-surface-500 mt-0.5 leading-snug">
-          {LABELS.admin.SIDEBAR_PROMO_DESC}
-        </p>
-      </div>
+      <GroupedNavCommon groups={groups} className="flex-1 space-y-4 overflow-y-auto px-3 py-4" />
 
       {/* Help link */}
       <div className="px-3 py-3 border-t border-surface-100">
-        <NavItem
-          icon={<HelpCircle />}
-          label={LABELS.admin.SIDEBAR_HELP}
-          to="/help"
-        />
+        <NavItemCommon item={{ key: "help", icon: <HelpIcon />, label: ADMIN_SIDEBAR_ITEMS.help.label, to: ADMIN_SIDEBAR_ITEMS.help.path }} />
       </div>
     </aside>
   );
@@ -192,6 +70,14 @@ const AdminSidebar: React.FC = () => {
 
 const AdminHeader: React.FC = () => {
   const user = useAuthStore((s) => s.user);
+  const logout = useLogout();
+  const [openMenu, setOpenMenu] = useState<"notifications" | "account" | null>(null);
+  const { data } = useAdminDashboard();
+  const pendingPurchases = data?.stats.pending_purchase_orders ?? 0;
+  const pendingRentals = data?.stats.pending_rental_orders ?? 0;
+  const notificationCount = pendingPurchases + pendingRentals;
+  const newPurchaseOrders = (data?.recent_orders ?? []).filter((order) => DASHBOARD_NEW_PURCHASE_STATUSES.includes(order.status.toLowerCase() as (typeof DASHBOARD_NEW_PURCHASE_STATUSES)[number]));
+  const newRentalOrders = (data?.recent_consults ?? []).filter((rental) => rental.status === CONSULT_STATUS.NOT_CALLED);
 
   const initials = user?.full_name
     ? user.full_name
@@ -223,26 +109,40 @@ const AdminHeader: React.FC = () => {
 
       {/* Right controls */}
       <div className="ml-auto flex items-center gap-3">
-        <span className="hidden sm:block text-xs text-surface-500 font-medium">
-          {LABELS.admin.LANGUAGES}
-        </span>
-
         {/* Notifications Button using ButtonCommon */}
+        <div className="relative">
         <ButtonCommon
           variant="ghost"
           size="unstyled"
           aria-label={LABELS.admin.HEADER_NOTIFICATION}
           className="relative w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center transition-colors p-0"
+          aria-expanded={openMenu === "notifications"}
+          onClick={() => setOpenMenu(openMenu === "notifications" ? null : "notifications")}
         >
           <Bell className="w-4 h-4 text-surface-600" />
           <span
-            className="absolute top-1 right-1 w-2 h-2 rounded-full bg-orange-500 ring-2 ring-white"
+            className={`absolute top-1 right-1 min-w-2 h-2 rounded-full ring-2 ring-white ${notificationCount ? "bg-orange-500" : "bg-surface-300"}`}
             aria-hidden="true"
           />
         </ButtonCommon>
+        {openMenu === "notifications" && <div className="absolute right-0 top-10 z-30 w-72 rounded-xl border border-surface-200 bg-white p-3 shadow-lg">
+          <p className="px-2 pb-2 text-xs font-semibold text-surface-800">{LABELS.admin.HEADER_NOTIFICATIONS_TITLE}</p>
+          {notificationCount ? <div className="space-y-2">
+            {pendingPurchases > 0 && <div><p className="px-2 py-1 text-[11px] font-semibold text-surface-500">{LABELS.admin.HEADER_NOTIFICATION_PURCHASE(pendingPurchases)}</p>
+              {newPurchaseOrders.map((order) => <LinkCommon key={order.id} to="/admin/orders" onClick={() => setOpenMenu(null)} className="block truncate rounded-lg px-2 py-1.5 text-xs text-surface-700 hover:bg-surface-50">{LABELS.admin.HEADER_NOTIFICATION_ORDER_ITEM(order.id, order.customer_name)}</LinkCommon>)}
+              <LinkCommon to="/admin/orders" onClick={() => setOpenMenu(null)} className="block px-2 py-1 text-xs font-semibold text-brand">{LABELS.admin.HEADER_NOTIFICATION_OPEN}</LinkCommon>
+            </div>}
+            {pendingRentals > 0 && <div><p className="px-2 py-1 text-[11px] font-semibold text-surface-500">{LABELS.admin.HEADER_NOTIFICATION_RENTAL(pendingRentals)}</p>
+              {newRentalOrders.map((rental) => <LinkCommon key={rental.id} to="/admin/contracts" onClick={() => setOpenMenu(null)} className="block truncate rounded-lg px-2 py-1.5 text-xs text-surface-700 hover:bg-surface-50">{LABELS.admin.HEADER_NOTIFICATION_ORDER_ITEM(rental.id, rental.customer_name)}</LinkCommon>)}
+              <LinkCommon to="/admin/contracts" onClick={() => setOpenMenu(null)} className="block px-2 py-1 text-xs font-semibold text-brand">{LABELS.admin.HEADER_NOTIFICATION_OPEN}</LinkCommon>
+            </div>}
+          </div> : <p className="px-2 py-3 text-sm text-surface-500">{LABELS.admin.HEADER_NOTIFICATIONS_EMPTY}</p>}
+        </div>}
+        </div>
 
         {/* User badge */}
-        <div className="flex items-center gap-2.5">
+        <div className="relative">
+          <ButtonCommon variant="ghost" size="unstyled" className="flex items-center gap-2.5 rounded-lg p-1 text-left" aria-label={LABELS.admin.HEADER_PROFILE} aria-expanded={openMenu === "account"} onClick={() => setOpenMenu(openMenu === "account" ? null : "account")}>
           <div className="w-8 h-8 rounded-full bg-brand text-white text-xs font-bold flex items-center justify-center shadow-2xs ring-1 ring-brand/20">
             {initials}
           </div>
@@ -254,6 +154,12 @@ const AdminHeader: React.FC = () => {
               {LABELS.admin.HEADER_ADMIN_ROLE}
             </p>
           </div>
+          </ButtonCommon>
+          {openMenu === "account" && <div className="absolute right-0 top-11 z-30 w-48 rounded-xl border border-surface-200 bg-white p-1.5 shadow-lg">
+            <LinkCommon to={APP_ROUTES.STAFF_TASKS} onClick={() => setOpenMenu(null)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-surface-700 hover:bg-surface-50"><ClipboardCheck className="h-4 w-4" />{LABELS.navigation.STAFF_PORTAL}</LinkCommon>
+            <LinkCommon to="/profile" onClick={() => setOpenMenu(null)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-surface-700 hover:bg-surface-50"><UserRound className="h-4 w-4" />{LABELS.admin.HEADER_PROFILE}</LinkCommon>
+            <ButtonCommon variant="ghost" size="sm" onClick={logout} className="w-full justify-start gap-2 rounded-lg px-3 py-2 text-sm text-surface-700"><LogOut className="h-4 w-4" />{LABELS.admin.HEADER_LOGOUT}</ButtonCommon>
+          </div>}
         </div>
       </div>
     </header>

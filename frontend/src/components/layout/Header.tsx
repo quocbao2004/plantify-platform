@@ -5,6 +5,7 @@ import { DropdownCommon } from "@/components/common/DropdownCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { ModalCommon } from "@/components/common/ModalCommon";
 import { LABELS, SEARCH_SUGGESTIONS } from "@/constants/labels";
+import { APP_ROUTES } from "@/constants";
 import { useState, type FormEvent } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
@@ -164,6 +165,15 @@ export function Header() {
                     <ShoppingBag size={16} className="text-surface-500" />
                     <span>{LABELS.navigation.ORDERS}</span>
                   </LinkCommon>
+                  {user && ["STAFF", "DELIVERY", "WARRANTY", "ADMIN"].includes(user.role) ? (
+                    <LinkCommon
+                      to={APP_ROUTES.STAFF_TASKS}
+                      className="flex w-full items-center gap-3 px-4 py-2 text-sm text-surface-700 transition-colors hover:bg-brand-sage/50 hover:text-brand"
+                    >
+                      <ClipboardCheck size={16} className="text-surface-500" />
+                      <span>{LABELS.navigation.STAFF_PORTAL}</span>
+                    </LinkCommon>
+                  ) : null}
                 </div>
 
                 {/* Logout option */}
@@ -189,20 +199,6 @@ export function Header() {
                 {LABELS.navigation.LOGIN}
               </LinkCommon>
             )}
-
-            {isAuthenticated && user && ["STAFF", "DELIVERY", "WARRANTY", "ADMIN"].includes(user.role) ? (
-              <div className="flex items-center pl-2 sm:pl-3 ml-1 sm:ml-2 border-l border-surface-200/80">
-                <LinkCommon
-                  to="/staff/tasks"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-100 text-surface-800 border border-surface-200 hover:bg-surface-200 transition-colors text-xs font-medium"
-                  aria-label={LABELS.navigation.STAFF_PORTAL}
-                  title={LABELS.navigation.STAFF_PORTAL}
-                >
-                  <ClipboardCheck size={16} />
-                  <span className="hidden md:inline">{LABELS.navigation.STAFF_PORTAL}</span>
-                </LinkCommon>
-              </div>
-            ) : null}
 
             {isAuthenticated && user?.role === "ADMIN" ? (
               <div className="flex items-center pl-3 sm:pl-4 ml-2 sm:ml-3 border-l border-surface-200/80">

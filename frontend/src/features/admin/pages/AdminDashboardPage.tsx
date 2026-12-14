@@ -7,10 +7,10 @@ import {
   Download,
   Filter,
   ChevronRight,
-  TrendingUp,
   MessageSquare,
   Phone,
   RefreshCw,
+  BarChart3,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
@@ -18,20 +18,19 @@ import { LinkCommon } from "@/components/common/LinkCommon";
 import { LoadingOverlay } from "@/components/common/LoadingOverlay";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
-import { SelectCommon } from "@/components/common/SelectCommon";
 import { EmptyState } from "@/components/common/EmptyState";
 import { exportCsv, formatCurrencyVND, formatShortOrderCode } from "@/utils";
 import { useAuthStore } from "@/stores/authStore";
 import { useAdminDashboard } from "../hooks/useAdminDashboard";
 import {
-  ADMIN_DASHBOARD_PERIOD_OPTIONS,
   CONSULT_STATUS,
   DASHBOARD_CONSULT_STATUS_MAP,
   DASHBOARD_ORDER_STATUS_MAP,
   DASHBOARD_TABS,
-  DEFAULT_ADMIN_DASHBOARD_PERIOD,
   DEFAULT_DASHBOARD_TAB,
-  type AdminDashboardPeriod,
+  DASHBOARD_REVENUE_VIEWS,
+  DEFAULT_DASHBOARD_REVENUE_VIEW,
+  type DashboardRevenueView,
   type DashboardTabKey,
 } from "../constants/dashboard";
 import {
@@ -141,13 +140,11 @@ const ConsultCard: React.FC<{ row: DashboardRecentConsult }> = ({ row }) => {
 
 export const AdminDashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<DashboardTabKey>(DEFAULT_DASHBOARD_TAB);
-  const [period, setPeriod] = useState<AdminDashboardPeriod>(
-    DEFAULT_ADMIN_DASHBOARD_PERIOD
-  );
+  const [revenueView, setRevenueView] = useState<DashboardRevenueView>(DEFAULT_DASHBOARD_REVENUE_VIEW);
   const user = useAuthStore((s) => s.user);
 
   // Fetch real aggregated data from Backend API
-  const { data, isLoading, isFetching, refetch } = useAdminDashboard(period);
+  const { data, isLoading, isFetching, refetch } = useAdminDashboard();
 
   const stats = data?.stats;
   const recentOrders = data?.recent_orders ?? [];
@@ -280,16 +277,6 @@ export const AdminDashboardPage: React.FC = () => {
             <span className="hidden sm:inline">{LABELS.common.RELOAD}</span>
           </ButtonCommon>
 
-          <div className="w-40">
-            <SelectCommon
-              options={ADMIN_DASHBOARD_PERIOD_OPTIONS}
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as AdminDashboardPeriod)}
-              className="h-9 text-xs font-medium rounded-lg border-surface-200 bg-white shadow-2xs"
-              aria-label={LABELS.admin.PERIOD_FILTER_LABEL}
-            />
-          </div>
-
           <ButtonCommon
             variant="outline"
             size="sm"
@@ -315,12 +302,6 @@ export const AdminDashboardPage: React.FC = () => {
               ? formatCurrencyVND(stats.revenue)
               : LABELS.admin.STATUS_UNAVAILABLE}
           </p>
-          <div className="text-xs font-medium text-emerald-600 flex items-center gap-1 mt-2.5">
-            <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              {LABELS.admin.STAT_REVENUE_TREND(stats?.revenue_trend_pct ?? 0)}
-            </span>
-          </div>
           {stats?.total_refunds ? (
             <p className="text-[11px] text-surface-400 mt-1">
               {LABELS.admin.STAT_REVENUE_REFUND_NOTE(
@@ -449,10 +430,20 @@ export const AdminDashboardPage: React.FC = () => {
         </StatCard>
       </div>
 
-      {/* ── Bottom Two-Column ── */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-3">
+        <div className="xl:col-span-2">
+          <RevenueChart
+            rows={data?.monthly_revenue ?? []}
+            view={revenueView}
+            onViewChange={setRevenueView}
+          />
+        </div>
+        <ConsultPanel rows={recentConsults} />
+      </div>
+
+      {/* Recent purchase orders */}
         {/* Orders Table using TableCommon */}
-        <div className="xl:col-span-2 bg-white rounded-2xl border border-surface-200/80 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl border border-surface-200/80 shadow-xs overflow-hidden">
           <div className="px-6 py-4 border-b border-surface-100 flex items-center justify-between min-h-[64px]">
             <div>
               <h2 className="text-lg sm:text-xl font-bold text-surface-900 tracking-tight">
@@ -523,46 +514,102 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         </div>
+    </div>
+  );
+};
 
-        {/* Consult Panel */}
-        <div className="bg-white rounded-2xl border border-surface-200/80 shadow-xs overflow-hidden flex flex-col">
-          <div className="px-6 py-4 border-b border-surface-100 flex items-center justify-between min-h-[64px]">
-            <div>
-              <h2 className="text-base font-bold text-surface-900 tracking-tight">
-                {LABELS.admin.CONSULT_TITLE}
-              </h2>
-            </div>
-            <span className="w-8 h-8 rounded-lg bg-surface-100 text-surface-500 flex items-center justify-center shrink-0">
-              <MessageCircle className="w-4 h-4" />
-            </span>
-          </div>
+const ConsultPanel: React.FC<{ rows: DashboardRecentConsult[] }> = ({ rows }) => (
+  <section className="flex h-full min-h-[320px] max-h-[360px] flex-col overflow-hidden rounded-2xl border border-surface-200/80 bg-white shadow-xs">
+    <div className="flex min-h-14 items-center justify-between border-b border-surface-100 px-4 py-3">
+      <h2 className="text-sm font-bold leading-snug text-surface-900">{LABELS.admin.CONSULT_TITLE}</h2>
+      <span className="ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-100 text-surface-500">
+        <MessageCircle className="h-4 w-4" />
+      </span>
+    </div>
+    <div className="min-h-0 flex-1 divide-y divide-surface-100 overflow-y-auto">
+      {rows.length > 0 ? rows.map((row) => <ConsultCard key={row.id} row={row} />) : (
+        <div className="p-5">
+          <EmptyState title={LABELS.admin.EMPTY_CONSULTS} className="border-none bg-transparent p-3" />
+        </div>
+      )}
+    </div>
+    <div className="border-t border-surface-100 bg-surface-50/30 p-3">
+      <LinkCommon to="/admin/consults" className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-surface-200 py-2 text-xs font-semibold text-surface-700 shadow-2xs transition-colors hover:border-surface-300 hover:bg-white hover:text-surface-900">
+        {LABELS.admin.CONSULT_VIEW_ALL}<ChevronRight className="h-3.5 w-3.5" />
+      </LinkCommon>
+    </div>
+  </section>
+);
 
-          <div className="flex-1 divide-y divide-surface-100">
-            {recentConsults.length > 0 ? (
-              recentConsults.map((row) => (
-                <ConsultCard key={row.id} row={row} />
-              ))
-            ) : (
-              <div className="p-8">
-                <EmptyState
-                  title={LABELS.admin.EMPTY_CONSULTS}
-                  className="border-none bg-transparent p-4"
-                />
-              </div>
-            )}
-          </div>
+const RevenueChart: React.FC<{
+  rows: NonNullable<import("../api/adminDashboardApi").AdminDashboardResponse["monthly_revenue"]>;
+  view: DashboardRevenueView;
+  onViewChange: (view: DashboardRevenueView) => void;
+}> = ({ rows, view, onViewChange }) => {
+  const values = rows.map((row) =>
+    view === "purchase" ? row.purchase_revenue : view === "rental" ? row.rental_revenue : row.purchase_revenue + row.rental_revenue,
+  );
+  const max = Math.max(...values, 1);
+  const hasRevenue = values.some((value) => value > 0);
 
-          <div className="p-4 border-t border-surface-100 bg-surface-50/30">
-            <LinkCommon
-              to="/admin/consults"
-              className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl border border-surface-200 text-xs font-semibold text-surface-700 hover:text-surface-900 hover:bg-white hover:border-surface-300 transition-all shadow-2xs"
-            >
-              {LABELS.admin.CONSULT_VIEW_ALL}
-              <ChevronRight className="w-3.5 h-3.5" />
-            </LinkCommon>
-          </div>
+  return (
+    <section className="h-full rounded-2xl border border-surface-200/80 bg-white p-4 shadow-xs sm:p-5" aria-label={LABELS.admin.REVENUE_CHART_TITLE}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <BarChart3 className="h-5 w-5 text-brand" aria-hidden="true" />
+          <h2 className="text-base font-bold text-surface-900">{LABELS.admin.REVENUE_CHART_TITLE}</h2>
+        </div>
+        <div className="flex gap-1 rounded-lg bg-surface-100 p-1" role="group" aria-label={LABELS.admin.REVENUE_CHART_TITLE}>
+          {DASHBOARD_REVENUE_VIEWS.map((option) => (
+            <ButtonCommon key={option.key} variant={view === option.key ? "primary" : "ghost"} size="sm" aria-pressed={view === option.key} onClick={() => onViewChange(option.key)} className="h-8 rounded-md px-3 text-xs">
+              {option.label}
+            </ButtonCommon>
+          ))}
         </div>
       </div>
-    </div>
+      {hasRevenue ? (
+        <div className="mx-auto mt-4 grid w-full max-w-3xl grid-cols-3 gap-4 sm:gap-8" role="img" aria-label={LABELS.admin.REVENUE_CHART_TITLE}>
+          {rows.map((row, index) => {
+            const purchase = row.purchase_revenue;
+            const rental = row.rental_revenue;
+            const total = values[index];
+            const month = new Intl.DateTimeFormat("vi-VN", { month: "short" }).format(new Date(`${row.month}-01T00:00:00`));
+            return (
+              <div key={row.month} className="flex min-w-0 flex-col items-center gap-2" title={`${month}: ${formatCurrencyVND(total)}`}>
+                <div className="relative flex h-28 w-full items-end justify-center border-b border-surface-200 sm:h-32">
+                  {total > 0 ? (view === "all" ? (
+                    <div className="flex w-10 max-w-full flex-col justify-end overflow-hidden rounded-t-md" style={{ height: `${Math.max((total / max) * 100, 2)}%` }}>
+                      <div className="bg-emerald-300" style={{ height: `${(rental / total) * 100}%` }} />
+                      <div className="bg-brand" style={{ height: `${(purchase / total) * 100}%` }} />
+                    </div>
+                  ) : (
+                    <div className={`w-10 max-w-full rounded-t-md ${view === "purchase" ? "bg-brand" : "bg-emerald-300"}`} style={{ height: `${Math.max((total / max) * 100, 2)}%` }} />
+                  )) : null}
+                </div>
+                <span className="truncate text-[10px] font-medium text-surface-600 sm:text-xs">{month}</span>
+                <div className="mt-1 flex w-full flex-col items-center gap-0.5 text-[10px] leading-tight sm:text-[11px]">
+                  {(view === "all" || view === "purchase") && (
+                    <span className="whitespace-nowrap font-medium text-brand" title={`${LABELS.admin.REVENUE_CHART_PURCHASE}: ${formatCurrencyVND(purchase)}`}>
+                      {LABELS.admin.REVENUE_CHART_PURCHASE}: {formatCurrencyVND(purchase)}
+                    </span>
+                  )}
+                  {(view === "all" || view === "rental") && (
+                    <span className="whitespace-nowrap font-medium text-emerald-700" title={`${LABELS.admin.REVENUE_CHART_RENTAL}: ${formatCurrencyVND(rental)}`}>
+                      {LABELS.admin.REVENUE_CHART_RENTAL}: {formatCurrencyVND(rental)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="py-12 text-center text-sm text-surface-500">{LABELS.admin.REVENUE_CHART_EMPTY}</p>
+      )}
+      <div className="mt-3 flex flex-wrap justify-center gap-x-6 gap-y-2 border-t border-surface-100 pt-2.5 text-xs text-surface-600">
+        {(view === "all" || view === "purchase") && <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm bg-brand" />{LABELS.admin.REVENUE_CHART_PURCHASE}</span>}
+        {(view === "all" || view === "rental") && <span className="inline-flex items-center gap-2"><i className="h-3 w-3 rounded-sm bg-emerald-300" />{LABELS.admin.REVENUE_CHART_RENTAL}</span>}
+      </div>
+    </section>
   );
 };

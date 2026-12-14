@@ -6,9 +6,10 @@ export interface DashboardSummaryStats {
   revenue: number;
   gross_revenue?: number;
   total_refunds?: number;
-  revenue_trend_pct: number;
   total_orders: number;
   pending_orders: number;
+  pending_purchase_orders?: number;
+  pending_rental_orders?: number;
   total_inventory: number;
   inventory_indoor: number;
   inventory_desktop: number;
@@ -39,6 +40,11 @@ export interface AdminDashboardResponse {
   stats: DashboardSummaryStats;
   recent_orders: DashboardRecentOrder[];
   recent_consults: DashboardRecentConsult[];
+  monthly_revenue: Array<{
+    month: string;
+    purchase_revenue: number;
+    rental_revenue: number;
+  }>;
 }
 
 export const adminDashboardApi = {
@@ -61,7 +67,6 @@ export const adminDashboardApi = {
       return {
         stats: {
           revenue: Number(data.total_revenue ?? 0),
-          revenue_trend_pct: 12.5,
           total_orders: Number((data.total_purchase_orders ?? 0) + (data.total_rental_orders ?? 0)),
           pending_orders: 0,
           total_inventory: totalInventory,
@@ -72,6 +77,7 @@ export const adminDashboardApi = {
         },
         recent_orders: data.recent_orders ?? [],
         recent_consults: data.recent_consults ?? [],
+        monthly_revenue: [],
       };
     }
     return data;

@@ -87,6 +87,15 @@ export const DASHBOARD_TABS = [
   { key: "requests", label: LABELS.admin.ORDERS_TAB_REQUESTS },
 ] as const;
 
+export const DASHBOARD_REVENUE_VIEWS = [
+  { key: "all", label: LABELS.admin.REVENUE_CHART_ALL },
+  { key: "purchase", label: LABELS.admin.REVENUE_CHART_PURCHASE },
+  { key: "rental", label: LABELS.admin.REVENUE_CHART_RENTAL },
+] as const;
+export type DashboardRevenueView = (typeof DASHBOARD_REVENUE_VIEWS)[number]["key"];
+export const DEFAULT_DASHBOARD_REVENUE_VIEW: DashboardRevenueView = DASHBOARD_REVENUE_VIEWS[0].key;
+export const DASHBOARD_NEW_PURCHASE_STATUSES = ["pending", "pending_payment"] as const;
+
 export type DashboardTabKey = (typeof DASHBOARD_TABS)[number]["key"];
 
 export const DEFAULT_DASHBOARD_TAB: DashboardTabKey = DASHBOARD_TABS[0].key;

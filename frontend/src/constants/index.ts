@@ -7,6 +7,10 @@ export const STORAGE_KEYS = {
   CART: "plantify-purchase-cart-v1",
 } as const;
 
+export const APP_ROUTES = {
+  STAFF_TASKS: "/staff/tasks",
+} as const;
+
 export { LABELS, PRODUCT_LABELS } from "./labels";
 export { MESSAGES, VALIDATION_MESSAGES } from "./messages";
 
