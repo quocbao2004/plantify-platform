@@ -15,3 +15,8 @@ export * from "./TableCommon";
 export * from "./BadgeCommon";
 export * from "./DateRangeCommon";
 export * from "./AddressAutocompleteCommon";
+<<<<<<< HEAD
+=======
+export * from "./DocumentTemplateEditorCommon";
+export * from "./RevenueChartCommon";
+>>>>>>> 07f33b9 (feat(admin): redesign dashboard, sidebar groups, and fix VNPay return URL)

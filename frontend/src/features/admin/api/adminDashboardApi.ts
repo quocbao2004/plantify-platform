@@ -4,11 +4,18 @@ import type { AdminDashboardPeriod } from "../constants/dashboard";
 
 export interface DashboardSummaryStats {
   revenue: number;
+  purchase_revenue?: number;
+  rental_revenue?: number;
   gross_revenue?: number;
   total_refunds?: number;
   revenue_trend_pct: number;
   total_orders: number;
   pending_orders: number;
+  active_contracts?: number;
+  pending_contracts?: number;
+  approved_contracts?: number;
+  cancellation_pending_contracts?: number;
+  expiring_contracts?: number;
   total_inventory: number;
   inventory_indoor: number;
   inventory_desktop: number;
@@ -16,8 +23,33 @@ export interface DashboardSummaryStats {
   new_consults: number;
 }
 
+export interface DashboardMonthlyRevenuePoint {
+  month: number;
+  label: string;
+  purchase_revenue: number;
+  rental_revenue: number;
+  total_revenue: number;
+}
+
+export interface DashboardActionableContract {
+  id: string;
+  contract_code: string;
+  order_code: string;
+  initials: string;
+  customer_name: string;
+  phone: string;
+  status: string;
+  status_display: string;
+  total_value: number;
+  deposit_amount: number;
+  start_date: string;
+  end_date: string;
+}
+
 export interface DashboardRecentOrder {
   id: string;
+  detail_id?: string;
+  order_type?: "purchase" | "rental";
   customer_name: string;
   product_name: string;
   special_note: string;
@@ -37,6 +69,8 @@ export interface DashboardRecentConsult {
 
 export interface AdminDashboardResponse {
   stats: DashboardSummaryStats;
+  monthly_revenue?: DashboardMonthlyRevenuePoint[];
+  actionable_contracts?: DashboardActionableContract[];
   recent_orders: DashboardRecentOrder[];
   recent_consults: DashboardRecentConsult[];
 }

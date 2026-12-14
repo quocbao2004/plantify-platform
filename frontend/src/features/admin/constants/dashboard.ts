@@ -40,6 +40,21 @@ export const DASHBOARD_ORDER_STATUS_MAP: Record<
     variant: "success",
     dotColor: "bg-emerald-500",
   },
+  approved: {
+    label: LABELS.rentals.MY_RENTALS_STATUS_APPROVED,
+    variant: "info",
+    dotColor: "bg-sky-500",
+  },
+  active: {
+    label: LABELS.admin.CONTRACTS_STATUS_ACTIVE,
+    variant: "success",
+    dotColor: "bg-emerald-500",
+  },
+  cancellation_pending: {
+    label: LABELS.admin.CONTRACTS_STATUS_CANCELLATION_PENDING,
+    variant: "warning",
+    dotColor: "bg-orange-500",
+  },
   delivering: {
     label: LABELS.admin.STATUS_DELIVERING,
     variant: "info",
@@ -90,3 +105,14 @@ export const DASHBOARD_TABS = [
 export type DashboardTabKey = (typeof DASHBOARD_TABS)[number]["key"];
 
 export const DEFAULT_DASHBOARD_TAB: DashboardTabKey = DASHBOARD_TABS[0].key;
+
+export const DASHBOARD_CHART_TABS = [
+  { key: "all", label: LABELS.admin.CHART_TAB_ALL },
+  { key: "purchase", label: LABELS.admin.CHART_TAB_PURCHASE },
+  { key: "rental", label: LABELS.admin.CHART_TAB_RENTAL },
+] as const;
+
+export type DashboardChartTabKey = (typeof DASHBOARD_CHART_TABS)[number]["key"];
+
+export const DEFAULT_DASHBOARD_CHART_TAB: DashboardChartTabKey =
+  DASHBOARD_CHART_TABS[0].key;
