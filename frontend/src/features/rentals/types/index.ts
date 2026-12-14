@@ -1,15 +1,105 @@
-import { BaseEntity } from "@/types";
+export type RentalOrderStatus =
+  | "PENDING"
+  | "APPROVED"
+  | "CONTRACT_SIGNED"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "CANCELLED";
+export type RentalPaymentPlan = "PREPAID" | "MONTHLY";
+export type RentalCustomerType = "PERSON" | "COMPANY";
 
-export type ContractStatus = "DRAFT" | "PENDING_DEPOSIT" | "ACTIVE" | "EXPIRED" | "TERMINATED" | "RETURNED";
+export interface ContractDocument {
+  body_html: string;
+  header_html: string;
+  footer_html: string;
+  repeat_header: boolean;
+  repeat_footer: boolean;
+}
 
-export interface RentalContract extends BaseEntity {
-  contract_number: string;
-  status: ContractStatus;
-  status_display: string;
+export interface RentalQuotePayload {
+  items: { plant_detail: string; quantity: number }[];
   start_date: string;
   end_date: string;
-  deposit_amount_vnd: number;
-  periodic_fee_vnd: number;
-  total_paid_vnd: number;
+  payment_plan: RentalPaymentPlan;
+}
+
+export interface RentalQuote {
+  items: {
+    plant_detail: string;
+    name: string;
+    size: string;
+    quantity: number;
+    available_quantity: number;
+    rental_price: string;
+    monthly_amount: string;
+  }[];
+  /** Ví dụ "2 tháng 5 ngày". */
+  term: string;
+  discount_percent: number;
+  discount_amount: string;
+  monthly_amount: string;
+  total_rental_amount: string;
+  deposit_amount: string;
+  delivery_fee: string;
+  first_period_amount: string;
+  first_payment_amount: string;
+}
+
+export interface RentalRequestPayload extends RentalQuotePayload {
+  customer_type: RentalCustomerType;
+  lessee_name: string;
+  id_number: string;
+  representative: string;
+  position: string;
+  email: string;
+  recipient_name: string;
+  recipient_phone: string;
+  delivery_address: string;
+  delivery_district: string;
+  notes: string;
+}
+
+export interface RentalRequestPreview extends ContractDocument {
+  total_rental_amount: string;
+  deposit_amount: string;
+}
+
+export interface SubmitRentalRequestPayload extends RentalRequestPayload {
+  total_rental_amount: string;
+  deposit_amount: string;
+}
+
+export interface CustomerRentalContract {
+  id: string;
+  contract_code: string;
+  status: "DRAFT" | "ACTIVE" | "COMPLETED" | "TERMINATED";
+  signed_date: string | null;
+}
+
+export interface CustomerRentalOrder {
+  id: string;
+  order_code: string;
+  status: RentalOrderStatus;
+  start_date: string;
+  end_date: string;
+  total_rental_amount: string;
+  deposit_amount: string;
+  payment_plan: RentalPaymentPlan | "";
+  payment_plan_display: string;
+  delivery_address: string;
+  recipient_name: string;
+  recipient_phone: string;
+  notes: string;
+  cancel_reason: string;
+  details: {
+    id: string;
+    plant_name: string;
+    plant_size: string;
+    image: string | null;
+    quantity: number;
+    rental_price: string;
+    total_price: string;
+  }[];
+  contract: CustomerRentalContract | null;
   created_at: string;
 }

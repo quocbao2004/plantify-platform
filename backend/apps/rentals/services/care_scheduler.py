@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
 from uuid import uuid4
 
@@ -6,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalog.constants.choices import CareLevel
-from apps.rentals.models import MaintenanceTask, RentalContract, RentalOrder, ShipPlants
+from apps.rentals.models import MaintenanceTask, RentalContract, RentalOrderDetail, ShipPlants
 from apps.rentals.services.task_assignment import (
     auto_assign_maintenance_task,
     auto_assign_shipment,
@@ -30,11 +31,10 @@ def _next_workday(target_date: date) -> date:
     return target_date
 
 
-def resolve_order_care_interval_days(order: RentalOrder) -> int:
+def resolve_care_interval_days(details: Iterable[RentalOrderDetail]) -> int:
     """
     BR-17: A contract with multiple plant types uses the shortest (most frequent) care interval.
     """
-    details = order.details.select_related("plant_detail__plant").all()
     intervals = [
         CARE_INTERVAL_DAYS.get(detail.plant_detail.plant.care_level, DEFAULT_CARE_INTERVAL_DAYS)
         for detail in details
@@ -44,7 +44,9 @@ def resolve_order_care_interval_days(order: RentalOrder) -> int:
 
 
 def resolve_contract_care_interval_days(contract: RentalContract) -> int:
-    return resolve_order_care_interval_days(contract.rental_order)
+    return resolve_care_interval_days(
+        contract.rental_order.details.select_related("plant_detail__plant")
+    )
 
 
 @transaction.atomic

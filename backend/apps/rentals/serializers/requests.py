@@ -1,0 +1,214 @@
+import re
+from datetime import timedelta
+
+from django.utils import timezone
+from rest_framework import serializers
+
+from apps.orders.constants.shipping import INVALID_HCMC_DISTRICT_ERROR, is_valid_hcmc_district
+from apps.rentals.constants.orders import (
+    CITIZEN_ID_ERROR,
+    DUPLICATE_PLANT_ERROR,
+    END_DATE_TOO_EARLY_ERROR,
+    END_DATE_TOO_LATE_ERROR,
+    MAX_LEAD_DAYS,
+    MAX_LINE_QUANTITY,
+    MAX_RENTAL_LINES,
+    MAX_RENTAL_MONTHS,
+    MIN_LEAD_DAYS,
+    MIN_RENTAL_DAYS,
+    REPRESENTATIVE_REQUIRED_ERROR,
+    START_DATE_TOO_EARLY_ERROR,
+    START_DATE_TOO_LATE_ERROR,
+    TAX_CODE_ERROR,
+    CustomerType,
+    PaymentPlan,
+)
+from apps.rentals.models import RentalContract, RentalOrder, RentalOrderDetail
+from apps.rentals.utils.citizen_id import is_valid_citizen_id
+from apps.rentals.utils.rental_periods import rental_end_date
+
+_TAX_CODE = re.compile(r"\d{10}(-?\d{3})?")
+_PHONE = r"^(?:0[35789][0-9]{8}|\+?84[35789][0-9]{8})$"
+
+
+class RentalLineInputSerializer(serializers.Serializer):
+    plant_detail = serializers.UUIDField()
+    quantity = serializers.IntegerField(min_value=1, max_value=MAX_LINE_QUANTITY)
+
+
+class RentalQuoteInputSerializer(serializers.Serializer):
+    items = RentalLineInputSerializer(many=True, allow_empty=False, max_length=MAX_RENTAL_LINES)
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
+    payment_plan = serializers.ChoiceField(choices=PaymentPlan.choices)
+
+    def validate_items(self, items):
+        if len({item["plant_detail"] for item in items}) != len(items):
+            raise serializers.ValidationError(DUPLICATE_PLANT_ERROR)
+        return items
+
+    def validate_start_date(self, value):
+        today = timezone.localdate()
+        earliest = today + timedelta(days=MIN_LEAD_DAYS)
+        latest = today + timedelta(days=MAX_LEAD_DAYS)
+        if value < earliest:
+            raise serializers.ValidationError(
+                START_DATE_TOO_EARLY_ERROR.format(date=f"{earliest:%d/%m/%Y}")
+            )
+        if value > latest:
+            raise serializers.ValidationError(
+                START_DATE_TOO_LATE_ERROR.format(date=f"{latest:%d/%m/%Y}")
+            )
+        return value
+
+    def validate(self, attrs):
+        start, end = attrs["start_date"], attrs["end_date"]
+        earliest = start + timedelta(days=MIN_RENTAL_DAYS - 1)
+        latest = rental_end_date(start, MAX_RENTAL_MONTHS)
+        if end < earliest:
+            raise serializers.ValidationError({
+                "end_date": END_DATE_TOO_EARLY_ERROR.format(
+                    days=MIN_RENTAL_DAYS, date=f"{earliest:%d/%m/%Y}"
+                )
+            })
+        if end > latest:
+            raise serializers.ValidationError({
+                "end_date": END_DATE_TOO_LATE_ERROR.format(
+                    months=MAX_RENTAL_MONTHS, date=f"{latest:%d/%m/%Y}"
+                )
+            })
+        return attrs
+
+
+class RentalQuoteSerializer(serializers.Serializer):
+    """Amounts as strings, like every other money field of the API."""
+
+    def to_representation(self, quote):
+        return {
+            "items": [
+                {
+                    "plant_detail": str(line.variant.pk),
+                    "name": line.variant.plant.name,
+                    "size": line.variant.size,
+                    "quantity": line.quantity,
+                    "available_quantity": line.available,
+                    "rental_price": str(line.variant.rental_price),
+                    "monthly_amount": str(line.monthly),
+                }
+                for line in quote.lines
+            ],
+            "term": quote.term,
+            "discount_percent": float(quote.discount_rate * 100),
+            "discount_amount": str(quote.discount),
+            "monthly_amount": str(quote.monthly),
+            "total_rental_amount": str(quote.total),
+            "deposit_amount": str(quote.deposit),
+            "delivery_fee": str(quote.delivery_fee),
+            "first_period_amount": str(quote.first_period),
+            "first_payment_amount": str(quote.first_payment),
+        }
+
+
+class RentalRequestPreviewSerializer(RentalQuoteInputSerializer):
+    customer_type = serializers.ChoiceField(choices=CustomerType.choices)
+    lessee_name = serializers.CharField(max_length=255)
+    id_number = serializers.CharField(max_length=50)
+    representative = serializers.CharField(max_length=255, allow_blank=True, default="")
+    position = serializers.CharField(max_length=100, allow_blank=True, default="")
+    email = serializers.EmailField()
+    recipient_name = serializers.CharField(max_length=255)
+    recipient_phone = serializers.RegexField(
+        _PHONE,
+        max_length=20,
+        error_messages={"invalid": "Số điện thoại Việt Nam không hợp lệ."},
+    )
+    delivery_address = serializers.CharField(max_length=500)
+    delivery_district = serializers.CharField(max_length=100)
+    notes = serializers.CharField(max_length=1000, allow_blank=True, default="")
+
+    def validate_delivery_district(self, value):
+        if not is_valid_hcmc_district(value):
+            raise serializers.ValidationError(INVALID_HCMC_DISTRICT_ERROR)
+        return value
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        is_company = attrs["customer_type"] == CustomerType.COMPANY
+        id_number = attrs["id_number"].replace(" ", "")
+        if is_company and not _TAX_CODE.fullmatch(id_number):
+            raise serializers.ValidationError({"id_number": TAX_CODE_ERROR})
+        if not is_company and not is_valid_citizen_id(id_number):
+            raise serializers.ValidationError({"id_number": CITIZEN_ID_ERROR})
+        if is_company and not attrs["representative"]:
+            raise serializers.ValidationError({"representative": REPRESENTATIVE_REQUIRED_ERROR})
+
+        attrs["lessee_info"] = {
+            "name": attrs["lessee_name"],
+            "address": attrs["delivery_address"],
+            "id_number": id_number,
+            "representative": attrs["representative"] if is_company else "",
+            "position": attrs["position"] if is_company else "",
+            "phone": attrs["recipient_phone"],
+            "email": attrs["email"],
+        }
+        return attrs
+
+
+class RentalRequestSerializer(RentalRequestPreviewSerializer):
+    # Số tiền khách đã thấy ở bản xem trước, chỉ để phát hiện giá vừa đổi.
+    total_rental_amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+    deposit_amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
+class CancelRentalOrderSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=500, allow_blank=True, default="")
+
+
+class CustomerRentalLineSerializer(serializers.ModelSerializer):
+    plant_name = serializers.CharField(source="plant_detail.plant.name", read_only=True)
+    plant_size = serializers.CharField(source="plant_detail.size", read_only=True)
+    image = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RentalOrderDetail
+        fields = ["id", "plant_name", "plant_size", "image", "quantity", "rental_price", "total_price"]
+
+    def get_image(self, obj):
+        media = list(obj.plant_detail.media.all())
+        chosen = next((item for item in media if item.is_primary), media[0] if media else None)
+        return chosen.file_url if chosen else None
+
+
+class CustomerRentalContractSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = RentalContract
+        fields = ["id", "contract_code", "status", "signed_date"]
+
+
+class CustomerRentalOrderSerializer(serializers.ModelSerializer):
+    details = CustomerRentalLineSerializer(many=True, read_only=True)
+    contract = CustomerRentalContractSerializer(read_only=True)
+    payment_plan_display = serializers.CharField(source="get_payment_plan_display", read_only=True)
+
+    class Meta:
+        model = RentalOrder
+        fields = [
+            "id",
+            "order_code",
+            "status",
+            "start_date",
+            "end_date",
+            "total_rental_amount",
+            "deposit_amount",
+            "payment_plan",
+            "payment_plan_display",
+            "delivery_address",
+            "recipient_name",
+            "recipient_phone",
+            "notes",
+            "cancel_reason",
+            "details",
+            "contract",
+            "created_at",
+        ]
+        read_only_fields = fields

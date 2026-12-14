@@ -147,7 +147,7 @@ describe("catalog API contract", () => {
     ["BOTH", true, true],
   ])("shows the actions allowed for a %s plant", async (serviceType, canBuy, canRent) => {
     const variant = { id: "size-s", size_display: "Size S", sale_price_vnd: 200000, deposit_vnd: 50000,
-      can_sell: canBuy, is_active: true, stock_quantity: 5 };
+      can_sell: canBuy, can_rent: canRent, is_active: true, stock_quantity: 5 };
     vi.spyOn(httpClient, "get").mockResolvedValue({
       data: { ...product, service_type: serviceType, variants: [variant] },
     });
@@ -168,7 +168,7 @@ describe("catalog API contract", () => {
     expect(screen.queryAllByText("200.000 ₫")).toHaveLength(count(canBuy));
     expect(screen.queryAllByRole("button", { name: LABELS.catalog.RENT })).toHaveLength(count(canRent));
     expect(screen.queryAllByText("50.000 ₫")).toHaveLength(count(canRent));
-    expect(screen.queryAllByText("40.000 ₫")).toHaveLength(count(canRent));
+    expect(screen.queryAllByText("60.000 ₫")).toHaveLength(count(canRent));
     client.clear();
   });
 

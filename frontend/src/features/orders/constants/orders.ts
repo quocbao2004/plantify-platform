@@ -15,6 +15,7 @@ export const USER_ORDER_TAB_KEYS = {
   COMPLETED: "COMPLETED",
   CANCELLED: "CANCELLED",
   RETURNS: "RETURNS",
+  RENTALS: "RENTALS",
 } as const;
 
 export type UserOrderTabKey =
@@ -28,6 +29,7 @@ export const USER_ORDER_TABS = [
   { key: USER_ORDER_TAB_KEYS.COMPLETED, label: LABELS.orders.TAB_COMPLETED },
   { key: USER_ORDER_TAB_KEYS.CANCELLED, label: LABELS.orders.TAB_CANCELLED },
   { key: USER_ORDER_TAB_KEYS.RETURNS, label: LABELS.orders.TAB_RETURNS },
+  { key: USER_ORDER_TAB_KEYS.RENTALS, label: LABELS.orders.TAB_RENTALS },
 ] as const;
 
 export const USER_ORDER_STATUS_CONFIG: Record<

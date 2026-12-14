@@ -4,6 +4,10 @@ import { cn } from "@/utils/cn";
 import { ButtonCommon } from "./ButtonCommon";
 import { TextFieldCommon } from "./TextFieldCommon";
 
+/** Số gợi ý hiện thêm mỗi lần cuộn tới cuối danh sách. */
+const OPTION_PAGE_SIZE = 20;
+const LOAD_MORE_DISTANCE_PX = 48;
+
 export interface AddressAutocompleteOption {
   id: string;
   label: string;
@@ -48,8 +52,15 @@ export const AddressAutocompleteCommon: React.FC<
   onClear,
 }) => {
   const [open, setOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(OPTION_PAGE_SIZE);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listboxRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
+
+  useEffect(() => {
+    setVisibleCount(OPTION_PAGE_SIZE);
+    if (listboxRef.current) listboxRef.current.scrollTop = 0;
+  }, [value, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -71,6 +82,16 @@ export const AddressAutocompleteCommon: React.FC<
       document.removeEventListener("keydown", handleEscape);
     };
   }, [open]);
+
+  const handleScroll = ({ currentTarget }: React.UIEvent<HTMLDivElement>) => {
+    const { scrollHeight, scrollTop, clientHeight } = currentTarget;
+    if (
+      visibleCount < options.length &&
+      scrollHeight - scrollTop - clientHeight < LOAD_MORE_DISTANCE_PX
+    ) {
+      setVisibleCount((count) => count + OPTION_PAGE_SIZE);
+    }
+  };
 
   const handleSelect = (option: AddressAutocompleteOption) => {
     onSelectOption(option);
@@ -127,12 +148,14 @@ export const AddressAutocompleteCommon: React.FC<
 
       {open && !disabled && (
         <div
+          ref={listboxRef}
           id={listboxId}
+          onScroll={handleScroll}
           role="listbox"
           className="absolute left-0 right-0 z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-surface-200 bg-white shadow-lg py-1"
         >
           {options.length > 0 ? (
-            options.map((option) => {
+            options.slice(0, visibleCount).map((option) => {
               const isSelected = selectedId === option.id;
               return (
                 <ButtonCommon

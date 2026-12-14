@@ -3,6 +3,7 @@ from .contracts import (
     IsOwnerOfRentalContract,
     IsRentalAdmin,
     IsStaffMember,
+    is_rental_admin,
 )
 
 __all__ = [
@@ -10,4 +11,5 @@ __all__ = [
     "IsOwnerOfRentalContract",
     "IsRentalAdmin",
     "IsStaffMember",
+    "is_rental_admin",
 ]

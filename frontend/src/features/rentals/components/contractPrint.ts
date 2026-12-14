@@ -1,4 +1,4 @@
-import type { ContractDocument } from "../../types";
+import type { ContractDocument } from "../types";
 
 /** Kiểu chữ khớp với .contract-document trong styles/common.css. */
 const PRINT_STYLES = `

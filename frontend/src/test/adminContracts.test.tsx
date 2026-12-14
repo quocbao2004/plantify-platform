@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AdminContractsPage } from "@/features/admin/pages/AdminContractsPage";
 import { AdminContractEditorPage } from "@/features/admin/pages/AdminContractEditorPage";
 import { adminContractsApi } from "@/features/admin/api/adminContractsApi";
-import { buildContractPage } from "@/features/admin/components/contracts/contractPrint";
+import { buildContractPage } from "@/features/rentals/components/contractPrint";
 import type {
   ContractTemplate,
   RentalContract,
@@ -133,6 +133,7 @@ beforeEach(() => {
       delivery_address: "12 Lê Lợi",
       recipient_name: "Công ty ABC",
       recipient_phone: "0901234567",
+      lessee_info: { id_number: "0312345678", representative: "Trần Thị C" },
     },
   ]);
 });
@@ -178,6 +179,8 @@ describe("AdminContractEditorPage", () => {
     fireEvent.change(screen.getByLabelText("Đơn thuê"), { target: { value: "o1" } });
     expect(screen.getByLabelText<HTMLInputElement>("Tiền cọc (đồng)").value).toBe("900.000");
     expect(screen.getByLabelText<HTMLInputElement>("Họ tên / Tên công ty").value).toBe("Công ty ABC");
+    expect(screen.getByDisplayValue("0312345678")).toBeDefined();
+    expect(screen.getByDisplayValue("Trần Thị C")).toBeDefined();
 
     // Tìm không dấu trong mọi nhóm, rồi chèn.
     fireEvent.change(screen.getByLabelText("Tìm trường động"), { target: { value: "tien coc" } });

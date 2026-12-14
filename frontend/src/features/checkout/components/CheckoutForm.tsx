@@ -11,6 +11,7 @@ import {
   searchHcmcWards,
 } from "@/constants/hcmcLocations";
 import { LABELS } from "@/constants/labels";
+import { VIETNAM_PHONE_PATTERN } from "@/constants/validation";
 import { useCartStore } from "@/features/cart/cartStore";
 import { canBuyCartLine } from "@/features/cart/hooks/useCartQuote";
 import type { CartQuote } from "@/features/cart/types";
@@ -20,8 +21,6 @@ import type { User } from "@/types";
 import { getApiErrorMessage, getApiFieldErrors } from "@/utils/apiError";
 import { formatCurrencyVND } from "@/utils/formatCurrency";
 import type { DeliveryDetails } from "../types";
-
-const phonePattern = /^(?:0[35789][0-9]{8}|\+?84[35789][0-9]{8})$/;
 
 interface CheckoutFormProps {
   user: User;
@@ -164,7 +163,7 @@ export function CheckoutForm({
               setValueAs: (value: string) => value.trim(),
               required: LABELS.checkout.RECIPIENT_PHONE_REQUIRED,
               pattern: {
-                value: phonePattern,
+                value: VIETNAM_PHONE_PATTERN,
                 message: LABELS.checkout.RECIPIENT_PHONE_INVALID,
               },
             })}

@@ -24,6 +24,11 @@ from .rentals import (
     ShipPlantsListCreateView,
     StaffMyTasksView,
 )
+from .requests import (
+    RentalOrderCancelView,
+    RentalQuoteView,
+    RentalRequestPreviewView,
+)
 
 __all__ = [
     "ContractFieldListView",
@@ -32,6 +37,9 @@ __all__ = [
     "ContractTemplateListCreateView",
     "LessorProfileView",
     "RentalContractDocumentView",
+    "RentalOrderCancelView",
+    "RentalQuoteView",
+    "RentalRequestPreviewView",
     "AdminRunRentalSchedulerView",
     "MaintenanceTaskAutoAssignView",
     "MaintenanceTaskCompleteView",

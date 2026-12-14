@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from importlib import import_module
 
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
@@ -293,7 +294,7 @@ class ContractApiTests(TestCase):
             template.content,
             rental_order=str(self.order.pk),
             start_date="2027-01-01",
-            end_date="2027-07-01",
+            end_date="2027-06-30",
             total_value="3600000",
             deposit_amount="900000",
             header=str(template.header_id),
@@ -301,7 +302,7 @@ class ContractApiTests(TestCase):
         )
         validate_document(template.header.content)
         validate_document(template.footer.content)
-        self.assertIn("<strong>6</strong> tháng", result["body_html"])
+        self.assertIn("Thời hạn thuê là <strong>6 tháng</strong>, từ ngày", result["body_html"])
         self.assertIn("Chín trăm nghìn đồng", result["body_html"])
         lessee_part = result["body_html"].split("BÊN THUÊ (BÊN B)")[1].split("ĐIỀU 1")[0]
         self.assertNotIn("Người đại diện", lessee_part)
@@ -334,13 +335,12 @@ class ContractApiTests(TestCase):
         self.assertEqual(delete(header.pk), 409)
         self.assertEqual(delete(old_default.pk), 204)
 
-    def test_contract_documents_are_admin_only(self):
+    def test_contract_management_is_admin_only(self):
         contract = self.create_contract(lessee_info={"id_number": "079123456789"})
         admin_only = [
             reverse("api_v1:rentals:contract-field-list"),
             reverse("api_v1:rentals:contract-template-list"),
             reverse("api_v1:rentals:lessor-profile"),
-            reverse("api_v1:rentals:rental-contract-document", args=[contract.pk]),
         ]
         for user in (self.staff, self.customer):
             self.client.force_authenticate(user)
@@ -356,9 +356,41 @@ class ContractApiTests(TestCase):
         self.assertEqual(own.status_code, 200)
         self.assertNotIn("lessee_info", own.data)
 
+        # Khách đọc được bản in hợp đồng của mình; nhân viên thì không.
+        document_url = reverse("api_v1:rentals:rental-contract-document", args=[contract.pk])
+        self.assertEqual(self.client.get(document_url).status_code, 200)
+        self.client.force_authenticate(self.staff)
+        self.assertEqual(self.client.get(document_url).status_code, 404)
+
     def test_lessor_profile_is_updated_in_place(self):
         url = reverse("api_v1:rentals:lessor-profile")
         response = self.client.put(url, {"name": "K&B Plants", "tax_code": "MST"}, format="json")
         self.assertEqual(response.status_code, 200, response.data)
         self.assertEqual(LessorProfile.objects.count(), 1)
         self.assertEqual(LessorProfile.objects.get().tax_code, "MST")
+
+
+class RentalTermMigrationTests(SimpleTestCase):
+    def test_old_month_field_is_replaced_together_with_its_unit(self):
+        migration = import_module("apps.rentals.migrations.0008_contract_rental_term")
+
+        def months():
+            return {"type": "variable", "attrs": {"key": "contract.rental_months"}}
+
+        document = {"type": "doc", "content": [
+            {"type": "paragraph", "content": [
+                {"type": "text", "text": "Thuê "}, months(), {"type": "text", "text": " tháng, từ ngày"},
+            ]},
+            {"type": "paragraph", "content": [months(), {"type": "text", "text": " tháng"}]},
+            {"type": "paragraph"},
+        ]}
+        term = {"type": "variable", "attrs": {"key": "contract.rental_term"}}
+        self.assertTrue(migration.use_rental_term(document))
+        self.assertEqual(document["content"], [
+            {"type": "paragraph", "content": [
+                {"type": "text", "text": "Thuê "}, term, {"type": "text", "text": ", từ ngày"},
+            ]},
+            {"type": "paragraph", "content": [term]},
+            {"type": "paragraph"},
+        ])
+        self.assertFalse(migration.use_rental_term(document))

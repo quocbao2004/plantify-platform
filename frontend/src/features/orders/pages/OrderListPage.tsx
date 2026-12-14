@@ -24,6 +24,7 @@ import { MESSAGES } from "@/constants/messages";
 import { useAuthStore } from "@/stores/authStore";
 import { formatCurrencyVND, formatShortOrderCode } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
+import { UserRentalList } from "@/features/rentals/components/UserRentalList";
 import { orderApi } from "../api/orderApi";
 import { UserReturnList } from "../components/UserReturnList";
 import { UserReturnRequestModal } from "../components/UserReturnRequestModal";
@@ -45,14 +46,20 @@ export function OrderListPage() {
   const invalidReturn = params.get("payment_error") === "invalid";
   const userId = useAuthStore((auth) => auth.user?.id);
 
-  const [activeTab, setActiveTab] = useState<UserOrderTabKey>(USER_ORDER_TAB_KEYS.ALL);
+  const [activeTab, setActiveTab] = useState<UserOrderTabKey>(
+    params.get("tab") === USER_ORDER_TAB_KEYS.RENTALS
+      ? USER_ORDER_TAB_KEYS.RENTALS
+      : USER_ORDER_TAB_KEYS.ALL,
+  );
   const [page, setPage] = useState(1);
   const [cancelTargetOrder, setCancelTargetOrder] = useState<Order | null>(null);
   const [returnTargetOrder, setReturnTargetOrder] = useState<Order | null>(null);
 
   const isReturnsTab = activeTab === USER_ORDER_TAB_KEYS.RETURNS;
+  const isRentalsTab = activeTab === USER_ORDER_TAB_KEYS.RENTALS;
+  const showsOrders = !isReturnsTab && !isRentalsTab;
   const orderStatusParam =
-    activeTab === USER_ORDER_TAB_KEYS.ALL || isReturnsTab ? undefined : activeTab;
+    activeTab === USER_ORDER_TAB_KEYS.ALL || !showsOrders ? undefined : activeTab;
 
   const orders = useQuery({
     queryKey: ["orders", userId, page, paymentRef, orderStatusParam],
@@ -61,7 +68,7 @@ export function OrderListPage() {
         { page, status: orderStatusParam, payment_ref: paymentRef },
         signal
       ),
-    enabled: !isReturnsTab,
+    enabled: showsOrders,
     refetchInterval: (query) => {
       const payment = query.state.data?.data[0]?.payment;
       return paymentRef && payment?.status === "PENDING" && !payment.expired
@@ -178,6 +185,8 @@ export function OrderListPage() {
 
       {isReturnsTab ? (
         <UserReturnList />
+      ) : isRentalsTab ? (
+        <UserRentalList />
       ) : (
         <div className="space-y-4">
           {orders.isLoading && <LoadingOverlay />}

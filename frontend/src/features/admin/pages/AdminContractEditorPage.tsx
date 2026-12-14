@@ -112,6 +112,7 @@ function ContractForm({ contract, template, registry }: ContractFormProps) {
           phone: order.recipient_phone,
           email: order.user_email,
           address: order.delivery_address,
+          ...order.lessee_info,
         },
       }),
     });

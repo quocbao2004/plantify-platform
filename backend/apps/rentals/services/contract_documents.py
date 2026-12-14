@@ -31,16 +31,22 @@ from apps.rentals.constants.contracts import (
     FieldFormat,
     FieldType,
 )
-from apps.rentals.models import ContractTemplate, LessorProfile, RentalContract, RentalOrder
-from apps.rentals.services.care_scheduler import resolve_order_care_interval_days
+from apps.rentals.models import (
+    ContractTemplate,
+    LessorProfile,
+    RentalContract,
+    RentalOrder,
+    RentalOrderDetail,
+)
+from apps.rentals.services.care_scheduler import resolve_care_interval_days
 from apps.rentals.services.vietnamese_text import (
     format_date,
     format_date_long,
     format_money,
     format_money_words,
 )
+from apps.rentals.utils.rental_periods import format_rental_term
 
-DAYS_PER_MONTH = 30
 DAYS_PER_WEEK = 7
 MAX_INDENT = 8
 INDENT_STEP_PX = 32
@@ -66,6 +72,8 @@ class ContractData:
     """What a contract document is filled with; works for unsaved contracts too."""
 
     order: RentalOrder | None = None
+    # Chỉ cần truyền khi đơn chưa lưu; nếu không, danh sách cây được đọc từ đơn.
+    details: list[RentalOrderDetail] | None = None
     code: str = ""
     sign_date: date | None = None
     start_date: date | None = None
@@ -151,28 +159,29 @@ def is_blank_document(document: Any) -> bool:
     return True
 
 
-def _order_details(order: RentalOrder | None) -> list:
-    if order is None:
+def _order_details(data: ContractData) -> list[RentalOrderDetail]:
+    if data.details is not None:
+        return data.details
+    if data.order is None:
         return []
-    return list(order.details.select_related("plant_detail__plant").order_by("created_at"))
+    return list(data.order.details.select_related("plant_detail__plant").order_by("created_at"))
 
 
 def build_field_values(data: ContractData) -> dict[str, Any]:
     order = data.order
-    details = _order_details(order)
+    details = _order_details(data)
     start, end = data.start_date, data.end_date
-    months = max(1, round((end - start).days / DAYS_PER_MONTH)) if start and end else None
 
     care_interval = ""
     if details:
-        care_interval = f"{resolve_order_care_interval_days(order) // DAYS_PER_WEEK} tuần/lần"
+        care_interval = f"{resolve_care_interval_days(details) // DAYS_PER_WEEK} tuần/lần"
 
     values: dict[str, Any] = {
         "contract.code": data.code,
         "contract.sign_date": data.sign_date,
         "contract.start_date": start,
         "contract.end_date": end,
-        "contract.rental_months": str(months) if months else "",
+        "contract.rental_term": format_rental_term(start, end) if start and end else "",
         "contract.monthly_amount": (
             sum((detail.rental_price * detail.quantity for detail in details), Decimal("0"))
             if details
@@ -180,6 +189,7 @@ def build_field_values(data: ContractData) -> dict[str, Any]:
         ),
         "contract.total_value": data.total_value,
         "contract.deposit_amount": data.deposit_amount,
+        "contract.payment_plan": order.get_payment_plan_display() if order else "",
         "contract.care_interval": care_interval,
         "contract.delivery_address": order.delivery_address if order else "",
         "contract.order_code": order.order_code if order else "",
@@ -223,7 +233,7 @@ class DocumentRenderer:
 
     def __init__(self, data: ContractData):
         self.values = build_field_values(data)
-        self.details = _order_details(data.order)
+        self.details = _order_details(data)
 
     def render(self, document: dict | None) -> str:
         return self._children(document) if document else ""

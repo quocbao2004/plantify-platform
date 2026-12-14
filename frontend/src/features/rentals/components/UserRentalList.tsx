@@ -1,0 +1,248 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, FileText, Sprout, XCircle } from "lucide-react";
+import {
+  BadgeCommon,
+  ButtonCommon,
+  EmptyState,
+  LinkCommon,
+  LoadingOverlay,
+  ModalCommon,
+} from "@/components/common";
+import { LABELS } from "@/constants/labels";
+import { MESSAGES } from "@/constants/messages";
+import { useAuthStore } from "@/stores/authStore";
+import { formatCurrencyVND, formatDateOnly } from "@/utils";
+import { rentalsApi } from "../api/rentalsApi";
+import { RENTAL_STATUS_CONFIG } from "../constants";
+import type { CustomerRentalOrder } from "../types";
+import { ContractFrame } from "./ContractFrame";
+
+const T = LABELS.rentals;
+
+/** Khớp với máy chủ: hủy được cho tới khi hợp đồng được xác nhận ký. */
+const canCancel = (order: CustomerRentalOrder) =>
+  (order.status === "PENDING" || order.status === "APPROVED") &&
+  (!order.contract || order.contract.status === "DRAFT");
+
+export function UserRentalList() {
+  const queryClient = useQueryClient();
+  const userId = useAuthStore((auth) => auth.user?.id);
+  const [page, setPage] = useState(1);
+  const [viewing, setViewing] = useState<CustomerRentalOrder | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CustomerRentalOrder | null>(null);
+
+  const rentals = useQuery({
+    queryKey: ["user-rentals", userId, page],
+    queryFn: ({ signal }) => rentalsApi.list(page, signal),
+    meta: { silentError: true },
+  });
+  const contractId = viewing?.contract?.id;
+  const contractDocument = useQuery({
+    queryKey: ["user-rental-contract", contractId],
+    queryFn: () => rentalsApi.getDocument(contractId ?? ""),
+    enabled: Boolean(contractId),
+    gcTime: 0,
+    meta: { silentError: true },
+  });
+
+  const cancel = useMutation({
+    mutationFn: rentalsApi.cancel,
+    onSettled: () => {
+      setCancelTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ["user-rentals"] });
+    },
+    meta: { successMessage: MESSAGES.RENTAL_CANCELLED, errorMessage: MESSAGES.RENTAL_CANCEL_ERROR },
+  });
+
+  return (
+    <div className="space-y-4">
+      {rentals.isLoading && <LoadingOverlay />}
+
+      {rentals.isError && (
+        <div role="alert" className="space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-4">
+          <p className="text-sm text-rose-700">{T.LOAD_ERROR}</p>
+          <ButtonCommon size="sm" onClick={() => void rentals.refetch()} isLoading={rentals.isFetching}>
+            {LABELS.orders.RETRY}
+          </ButtonCommon>
+        </div>
+      )}
+
+      {rentals.data?.data.length === 0 && (
+        <EmptyState
+          icon={<Sprout className="h-6 w-6 text-surface-400" />}
+          title={T.EMPTY_TITLE}
+          description={T.EMPTY_DESCRIPTION}
+          action={
+            <LinkCommon to="/catalog" variant="primary" size="sm">
+              {T.CTA}
+            </LinkCommon>
+          }
+        />
+      )}
+
+      {rentals.data?.data.map((order) => {
+        const status = RENTAL_STATUS_CONFIG[order.status];
+        return (
+          <article
+            key={order.id}
+            className="overflow-hidden rounded-2xl border border-surface-200/80 bg-white shadow-2xs"
+          >
+            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-100 bg-surface-50/70 px-5 py-3.5">
+              <span className="font-mono text-xs font-bold text-brand">{order.order_code}</span>
+              <BadgeCommon variant={status.variant} size="sm" dot dotColor={status.dotColor}>
+                {status.label}
+              </BadgeCommon>
+            </header>
+
+            <div className="space-y-4 p-5">
+              {order.status === "CANCELLED" && order.cancel_reason && (
+                <p className="rounded-xl border border-surface-200 bg-surface-50 p-3 text-xs text-surface-600">
+                  {T.CANCEL_REASON(order.cancel_reason)}
+                </p>
+              )}
+
+              <ul className="divide-y divide-surface-100">
+                {order.details.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {item.image ? (
+                        <img
+                          src={item.image}
+                          alt=""
+                          className="h-12 w-12 shrink-0 rounded-xl border border-surface-200 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-surface-200 bg-surface-50 text-brand">
+                          <Sprout className="h-5 w-5" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-surface-900">{item.plant_name}</p>
+                        <p className="text-xs text-surface-500">
+                          {item.plant_size ? `${LABELS.orders.SIZE_PREFIX(item.plant_size)} · ` : ""}×{" "}
+                          {item.quantity}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold text-surface-900">
+                      {T.PER_MONTH(formatCurrencyVND(Number(item.rental_price) * item.quantity))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <dl className="grid gap-x-6 gap-y-1.5 border-t border-surface-100 pt-3 text-xs text-surface-600 sm:grid-cols-2">
+                {[
+                  [T.PERIOD, `${formatDateOnly(order.start_date)} - ${formatDateOnly(order.end_date)}`],
+                  [T.TOTAL, formatCurrencyVND(Number(order.total_rental_amount))],
+                  [T.PAYMENT_PLAN, order.payment_plan_display],
+                  [T.DEPOSIT, formatCurrencyVND(Number(order.deposit_amount))],
+                  [T.DELIVERY_ADDRESS, order.delivery_address],
+                  [T.CONTRACT_CODE, order.contract?.contract_code ?? ""],
+                ]
+                  .filter(([, value]) => value)
+                  .map(([label, value]) => (
+                    <div key={label} className="flex gap-1.5">
+                      <dt className="shrink-0">{label}:</dt>
+                      <dd className="font-medium text-surface-900">{value}</dd>
+                    </div>
+                  ))}
+              </dl>
+
+              {(order.contract || canCancel(order)) && (
+                <div className="flex flex-wrap justify-end gap-2 border-t border-surface-100 pt-3">
+                  {canCancel(order) && (
+                    <ButtonCommon
+                      size="sm"
+                      variant="outline"
+                      className="border-rose-200 text-rose-600 hover:bg-rose-50"
+                      onClick={() => setCancelTarget(order)}
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      {T.CANCEL}
+                    </ButtonCommon>
+                  )}
+                  {order.contract && (
+                    <ButtonCommon
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setViewing(order)}
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      {T.VIEW_CONTRACT}
+                    </ButtonCommon>
+                  )}
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      })}
+
+      {rentals.data && (rentals.data.pagination.previous || rentals.data.pagination.next) && (
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <ButtonCommon
+            variant="outline"
+            size="sm"
+            disabled={!rentals.data.pagination.previous}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+          >
+            <ChevronLeft className="h-4 w-4" />
+            {LABELS.orders.PREV_PAGE}
+          </ButtonCommon>
+          <ButtonCommon
+            variant="outline"
+            size="sm"
+            disabled={!rentals.data.pagination.next}
+            onClick={() => setPage((current) => current + 1)}
+          >
+            {LABELS.orders.NEXT_PAGE}
+            <ChevronRight className="h-4 w-4" />
+          </ButtonCommon>
+        </div>
+      )}
+
+      <ModalCommon
+        open={Boolean(viewing)}
+        onClose={() => setViewing(null)}
+        title={T.CONTRACT_TITLE}
+        className="contract-preview-dialog"
+      >
+        {contractDocument.data ? (
+          <ContractFrame contractDocument={contractDocument.data} />
+        ) : (
+          <p className="py-16 text-center text-sm text-surface-500">
+            {contractDocument.isError ? LABELS.contracts.LOAD_ERROR : LABELS.common.LOADING_DATA}
+          </p>
+        )}
+      </ModalCommon>
+
+      <ModalCommon
+        open={Boolean(cancelTarget)}
+        onClose={() => setCancelTarget(null)}
+        title={T.CANCEL_TITLE}
+        className="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-surface-600">
+            {cancelTarget ? T.CANCEL_TEXT(cancelTarget.order_code) : ""}
+          </p>
+          <div className="flex justify-end gap-2 border-t border-surface-100 pt-2">
+            <ButtonCommon variant="outline" size="sm" onClick={() => setCancelTarget(null)}>
+              {LABELS.orders.CANCEL_DISMISS}
+            </ButtonCommon>
+            <ButtonCommon
+              variant="danger"
+              size="sm"
+              isLoading={cancel.isPending}
+              onClick={() => cancelTarget && cancel.mutate({ id: cancelTarget.id })}
+            >
+              {T.CANCEL_CONFIRM}
+            </ButtonCommon>
+          </div>
+        </div>
+      </ModalCommon>
+    </div>
+  );
+}

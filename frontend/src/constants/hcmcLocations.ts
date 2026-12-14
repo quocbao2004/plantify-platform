@@ -492,20 +492,15 @@ export const HCMC_WARD_OPTIONS: readonly HcmcAddressOption[] = HCMC_DISTRICTS.fl
     })
 );
 
-export const HCMC_DEFAULT_SUGGESTION_LIMIT = 12;
-
-export const searchHcmcWards = (
-  query: string,
-  limit: number = HCMC_DEFAULT_SUGGESTION_LIMIT
-): readonly HcmcAddressOption[] => {
+export const searchHcmcWards = (query: string): readonly HcmcAddressOption[] => {
   const normalizedQuery = normalizeVietnameseText(query);
   if (!normalizedQuery) {
-    return HCMC_WARD_OPTIONS.slice(0, limit);
+    return HCMC_WARD_OPTIONS;
   }
   const tokens = normalizedQuery.split(/\s+/).filter(Boolean);
   return HCMC_WARD_OPTIONS.filter((option) =>
     tokens.every((token) => option.searchKey.includes(token))
-  ).slice(0, limit);
+  );
 };
 
 export const findHcmcWardByFullAddress = (
