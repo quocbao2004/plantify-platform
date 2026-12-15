@@ -27,6 +27,7 @@ from apps.accounts.constants.dashboard import (
     PERCENT_MULTIPLIER,
     RECENT_CONSULTS_LIMIT,
     RECENT_ORDERS_LIMIT,
+    REVENUE_CHART_MONTH_COUNT,
 )
 from apps.accounts.models import User
 from apps.catalog.models import Plants, PlantsDetail
@@ -148,6 +149,36 @@ def _get_revenue_metrics(period: str, now) -> dict:
     }
 
 
+def _get_monthly_revenue(now) -> list[dict]:
+    """Return completed purchase and rental revenue for the latest calendar months."""
+    current_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    months = []
+    for offset in range(REVENUE_CHART_MONTH_COUNT - 1, -1, -1):
+        month_index = current_month.month - 1 - offset
+        year = current_month.year + month_index // 12
+        month = month_index % 12 + 1
+        start = current_month.replace(year=year, month=month)
+        end_year = year + (1 if month == 12 else 0)
+        end_month = 1 if month == 12 else month + 1
+        end = start.replace(year=end_year, month=end_month)
+        purchase = PurchaseOrder.objects.filter(
+            status=PurchaseOrder.OrderStatus.COMPLETED,
+            created_at__gte=start,
+            created_at__lt=end,
+        ).aggregate(total=Sum("total_amount"))["total"] or MIN_REVENUE_AMOUNT
+        rental = RentalOrder.objects.filter(
+            status=RentalOrder.RentalStatus.COMPLETED,
+            created_at__gte=start,
+            created_at__lt=end,
+        ).aggregate(total=Sum("total_rental_amount"))["total"] or MIN_REVENUE_AMOUNT
+        months.append({
+            "month": start.strftime("%Y-%m"),
+            "purchase_revenue": float(purchase),
+            "rental_revenue": float(rental),
+        })
+    return months
+
+
 def _get_order_counts(current_start=None) -> dict:
     """Count total and pending purchase and rental orders in the selected period."""
     date_filters = {"created_at__gte": current_start} if current_start else {}
@@ -167,6 +198,7 @@ def _get_order_counts(current_start=None) -> dict:
         "total_rental_orders": total_rental_orders,
         "total_orders": total_purchase_orders + total_rental_orders,
         "pending_orders": pending_purchase_orders + pending_rental_orders,
+        "pending_purchase_orders": pending_purchase_orders,
         "pending_rental_orders": pending_rental_orders,
     }
 
@@ -323,6 +355,8 @@ def get_admin_dashboard_summary(period: str = DASHBOARD_DEFAULT_PERIOD) -> dict:
             "revenue_trend_pct": float(revenue["revenue_trend_pct"]),
             "total_orders": orders["total_orders"],
             "pending_orders": orders["pending_orders"],
+            "pending_purchase_orders": orders["pending_purchase_orders"],
+            "pending_rental_orders": orders["pending_rental_orders"],
             "total_inventory": inventory["total_inventory"],
             "inventory_indoor": inventory["inventory_indoor"],
             "inventory_desktop": inventory["inventory_desktop"],
@@ -331,6 +365,7 @@ def get_admin_dashboard_summary(period: str = DASHBOARD_DEFAULT_PERIOD) -> dict:
         },
         "recent_orders": recent_orders,
         "recent_consults": recent_consults,
+        "monthly_revenue": _get_monthly_revenue(now),
         "total_revenue": float(revenue["total_revenue"]),
         "gross_revenue": float(revenue["gross_revenue"]),
         "total_refunds": float(revenue["total_refunds"]),

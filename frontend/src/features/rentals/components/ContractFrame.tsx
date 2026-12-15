@@ -17,7 +17,7 @@ export function ContractFrame({ contractDocument }: { contractDocument: Contract
       <iframe
         ref={frameRef}
         title={T.PREVIEW_FRAME}
-        sandbox="allow-same-origin allow-modals"
+        sandbox="allow-same-origin allow-modals allow-scripts"
         srcDoc={buildContractPage(contractDocument)}
         className="h-[65vh] w-full rounded-lg border border-surface-200"
       />
