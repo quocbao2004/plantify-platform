@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FileText, Sprout, XCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, PenLine, Sprout, XCircle } from "lucide-react";
 import {
   BadgeCommon,
   ButtonCommon,
@@ -16,7 +16,9 @@ import { formatCurrencyVND, formatDateOnly } from "@/utils";
 import { rentalsApi } from "../api/rentalsApi";
 import { RENTAL_STATUS_CONFIG } from "../constants";
 import type { CustomerRentalOrder } from "../types";
+import { signingTimeLeft } from "../utils/signingDeadline";
 import { ContractFrame } from "./ContractFrame";
+import { ContractSigningPanel } from "./ContractSigningPanel";
 
 const T = LABELS.rentals;
 
@@ -24,6 +26,12 @@ const T = LABELS.rentals;
 const canCancel = (order: CustomerRentalOrder) =>
   (order.status === "PENDING" || order.status === "APPROVED") &&
   (!order.contract || order.contract.status === "DRAFT");
+
+/** Thời gian còn lại để ký, `undefined` khi đơn không chờ khách ký. */
+const signingTimeLeftFor = ({ status, contract }: CustomerRentalOrder) =>
+  status === "APPROVED" && contract?.status === "DRAFT" && contract.sign_deadline
+    ? signingTimeLeft(contract.sign_deadline)
+    : undefined;
 
 export function UserRentalList() {
   const queryClient = useQueryClient();
@@ -46,14 +54,26 @@ export function UserRentalList() {
     meta: { silentError: true },
   });
 
+  const refreshRentals = () =>
+    void queryClient.invalidateQueries({ queryKey: ["user-rentals"] });
+
   const cancel = useMutation({
     mutationFn: rentalsApi.cancel,
     onSettled: () => {
       setCancelTarget(null);
-      void queryClient.invalidateQueries({ queryKey: ["user-rentals"] });
+      refreshRentals();
     },
     meta: { successMessage: MESSAGES.RENTAL_CANCELLED, errorMessage: MESSAGES.RENTAL_CANCEL_ERROR },
   });
+
+  const closeSigned = () => {
+    setViewing(null);
+    refreshRentals();
+  };
+  const reloadContract = () => {
+    void contractDocument.refetch();
+    refreshRentals();
+  };
 
   return (
     <div className="space-y-4">
@@ -83,6 +103,7 @@ export function UserRentalList() {
 
       {rentals.data?.data.map((order) => {
         const status = RENTAL_STATUS_CONFIG[order.status];
+        const timeLeft = signingTimeLeftFor(order);
         return (
           <article
             key={order.id}
@@ -99,6 +120,12 @@ export function UserRentalList() {
               {order.status === "CANCELLED" && order.cancel_reason && (
                 <p className="rounded-xl border border-surface-200 bg-surface-50 p-3 text-xs text-surface-600">
                   {T.CANCEL_REASON(order.cancel_reason)}
+                </p>
+              )}
+
+              {timeLeft && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  {T.SIGN_WAITING(timeLeft)}
                 </p>
               )}
 
@@ -166,11 +193,15 @@ export function UserRentalList() {
                   {order.contract && (
                     <ButtonCommon
                       size="sm"
-                      variant="outline"
+                      variant={timeLeft ? "primary" : "outline"}
                       onClick={() => setViewing(order)}
                     >
-                      <FileText className="h-3.5 w-3.5" />
-                      {T.VIEW_CONTRACT}
+                      {timeLeft ? (
+                        <PenLine className="h-3.5 w-3.5" />
+                      ) : (
+                        <FileText className="h-3.5 w-3.5" />
+                      )}
+                      {timeLeft ? T.SIGN : T.VIEW_CONTRACT}
                     </ButtonCommon>
                   )}
                 </div>
@@ -210,11 +241,33 @@ export function UserRentalList() {
         className="contract-preview-dialog"
       >
         {contractDocument.data ? (
-          <ContractFrame contractDocument={contractDocument.data} />
+          <>
+            <ContractFrame contractDocument={contractDocument.data} />
+            {viewing?.contract && signingTimeLeftFor(viewing) ? (
+              <ContractSigningPanel
+                contractId={viewing.contract.id}
+                version={contractDocument.data.version}
+                onSigned={closeSigned}
+                onOutdated={reloadContract}
+              />
+            ) : null}
+          </>
         ) : (
-          <p className="py-16 text-center text-sm text-surface-500">
-            {contractDocument.isError ? LABELS.contracts.LOAD_ERROR : LABELS.common.LOADING_DATA}
-          </p>
+          <div className="space-y-3 py-16 text-center text-sm text-surface-500">
+            <p role="status">
+              {contractDocument.isError ? LABELS.contracts.LOAD_ERROR : LABELS.common.LOADING_DATA}
+            </p>
+            {contractDocument.isError && (
+              <ButtonCommon
+                variant="outline"
+                size="sm"
+                isLoading={contractDocument.isFetching}
+                onClick={() => void contractDocument.refetch()}
+              >
+                {LABELS.orders.RETRY}
+              </ButtonCommon>
+            )}
+          </div>
         )}
       </ModalCommon>
 

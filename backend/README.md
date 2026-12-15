@@ -107,6 +107,26 @@ VNPAY_ORDERS_URL=http://127.0.0.1:3000/orders
 .\.venv\Scripts\python.exe manage.py reconcile_vnpay <ma-giao-dich> --server-ip <ip-cua-backend>
 ```
 
+## Ký hợp đồng thuê và hạn ký
+
+Khách ký hợp đồng thuê bằng mã 6 số gửi tới email tài khoản. Điền máy chủ email vào `backend/.env`; với Gmail cần bật xác minh 2 bước rồi tạo [mật khẩu ứng dụng](https://myaccount.google.com/apppasswords):
+
+```dotenv
+EMAIL_HOST=smtp.gmail.com
+EMAIL_PORT=587
+EMAIL_USE_TLS=true
+EMAIL_HOST_USER=
+EMAIL_HOST_PASSWORD=
+```
+
+Khi chạy local mà để trống `EMAIL_HOST`, email kèm mã được in ra cửa sổ backend. Khởi động lại backend sau khi cập nhật `.env`.
+
+Đơn đã duyệt mà khách không ký trong 3 ngày sẽ bị hủy và nhả cây. Việc này được làm khi có người mở danh sách đơn hoặc hợp đồng thuê; để đơn được hủy đúng giờ, đặt lịch chạy lệnh sau mỗi giờ:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py expire_rental_contracts
+```
+
 ## Chat tư vấn cây với Gemini
 
 Widget chat xuất hiện trên trang chủ và catalog. Chatbot dùng **Gemini function calling**: Gemini đóng vai chuyên viên bán hàng và tự gọi các công cụ trong `apps/chat/tools.py` để lấy dữ liệu thật:

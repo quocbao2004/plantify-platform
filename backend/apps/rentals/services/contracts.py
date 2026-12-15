@@ -16,6 +16,7 @@ from apps.rentals.constants.contracts import (
     ORDER_HAS_CONTRACT_ERROR,
     ORDER_NOT_AVAILABLE_ERROR,
 )
+from apps.rentals.constants.signing import SIGNING_EXPIRED_ERROR, SIGNING_PERIOD
 from apps.rentals.models import RentalContract, RentalOrder
 from apps.rentals.services.availability import ensure_order_available
 from apps.rentals.services.care_scheduler import (
@@ -69,6 +70,7 @@ def create_contract(validated_data: dict[str, Any]) -> RentalContract:
             **validated_data,
             "rental_order": order,
             "contract_code": validated_data.get("contract_code") or _generate_contract_code(),
+            "sign_deadline": timezone.now() + SIGNING_PERIOD,
         }
     )
     if order.status == RentalStatus.PENDING:
@@ -94,11 +96,17 @@ def update_contract(contract: RentalContract, validated_data: dict[str, Any]) ->
         contract.save()
 
     if target_status != contract.status:
-        _change_status(contract, target_status)
+        change_contract_status(contract, target_status)
     return contract
 
 
-def _change_status(contract: RentalContract, target: str) -> None:
+def ensure_signing_open(contract: RentalContract) -> None:
+    if contract.sign_deadline and contract.sign_deadline <= timezone.now():
+        raise ConflictError(SIGNING_EXPIRED_ERROR)
+
+
+def change_contract_status(contract: RentalContract, target: str, *, signature_html: str = "") -> None:
+    """Move a locked contract, inside the caller's transaction, along with its order."""
     if target not in CONTRACT_TRANSITIONS.get(contract.status, ()):
         raise ConflictError(
             CONTRACT_TRANSITION_ERROR.format(
@@ -110,10 +118,12 @@ def _change_status(contract: RentalContract, target: str) -> None:
     if target == ContractStatus.ACTIVE:
         if order.status not in CONTRACTABLE_ORDER_STATUSES:
             raise ConflictError(ORDER_NOT_AVAILABLE_ERROR)
+        ensure_signing_open(contract)
         if is_blank_document(contract.content):
             raise BusinessRuleError(DOCUMENT_EMPTY_ERROR)
         contract.signed_date = contract.signed_date or timezone.now()
-        contract.signed_document = render_saved_contract(contract)
+        document = render_saved_contract(contract)
+        contract.signed_document = {**document, "body_html": document["body_html"] + signature_html}
 
     contract.status = target
     contract.save(update_fields=["status", "signed_date", "signed_document", "updated_at"])

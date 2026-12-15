@@ -5,10 +5,11 @@ from uuid import UUID
 
 from django.db.models import Count, IntegerField, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
+from django.utils import timezone
 
 from apps.catalog.models import PlantAsset, PlantsDetail
 from apps.rentals.constants.orders import PLANT_NOT_ENOUGH_ERROR, PLANT_OUT_OF_STOCK_ERROR
-from apps.rentals.models import RentalOrder, RentalOrderDetail
+from apps.rentals.models import RentalContract, RentalOrder, RentalOrderDetail
 from config.exceptions import ConflictError
 
 RENTABLE_HEALTH = (PlantAsset.HealthCondition.EXCELLENT, PlantAsset.HealthCondition.FAIR)
@@ -25,6 +26,11 @@ def load_variants(variant_ids: Iterable[UUID]) -> dict[UUID, PlantsDetail]:
     held = (
         RentalOrderDetail.objects.filter(
             plant_detail=OuterRef("pk"), rental_order__status__in=HOLDING_ORDER_STATUSES
+        )
+        # Quá hạn ký thì không giữ cây nữa, kể cả khi đơn chưa kịp được hủy.
+        .exclude(
+            rental_order__contract__status=RentalContract.ContractStatus.DRAFT,
+            rental_order__contract__sign_deadline__lte=timezone.now(),
         )
         .order_by()
         .values("plant_detail")

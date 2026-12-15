@@ -31,6 +31,12 @@ class RentalContract(UUIDTimeStampedModel):
         blank=True,
         verbose_name="Ngày ký kết",
     )
+    sign_deadline = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name="Hạn khách ký",
+    )
     start_date = models.DateField(verbose_name="Ngày bắt đầu hiệu lực")
     end_date = models.DateField(verbose_name="Ngày kết thúc hiệu lực")
     total_value = models.DecimalField(

@@ -18,6 +18,7 @@ from apps.rentals.serializers import (
     ContractTemplateSerializer,
     LessorProfileSerializer,
 )
+from apps.rentals.services.contract_signing import document_version
 from apps.rentals.services.contract_documents import (
     render_contract_document,
     render_saved_contract,
@@ -118,4 +119,5 @@ class RentalContractDocumentView(APIView):
         if not is_rental_admin(request.user):
             contracts = contracts.filter(rental_order__user=request.user)
         contract = get_object_or_404(contracts, pk=pk)
-        return Response(render_saved_contract(contract))
+        document = render_saved_contract(contract)
+        return Response({**document, "version": document_version(contract)})
