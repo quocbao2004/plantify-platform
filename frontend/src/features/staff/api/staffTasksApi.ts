@@ -45,6 +45,10 @@ export const staffTasksApi = {
     return data.data;
   },
 
+  completeReplacement: async ({ shipmentId, photo, notes }: { shipmentId: string; photo: string; notes: string }) => {
+    await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/replace/`, { photo, notes });
+  },
+
   checkPlant: async (taskId: string, payload: CheckPlantPayload): Promise<AdminMaintenanceTask> => {
     const { data } = await httpClient.post<{ data: AdminMaintenanceTask }>(
       `${API_ENDPOINTS.RENTALS.MAINTENANCE_TASKS}${taskId}/plants/`,

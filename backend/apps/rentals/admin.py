@@ -6,6 +6,7 @@ from apps.rentals.models import (
     RentalContract,
     MaintenanceTask,
     MaintenanceTaskItem,
+    PlantDamageReport,
     ShipPlants,
 )
 
@@ -78,3 +79,10 @@ class MaintenanceTaskItemAdmin(admin.ModelAdmin):
     list_display = ("task", "asset", "health_status", "updated_at")
     list_filter = ("health_status",)
     search_fields = ("task__task_code", "asset__asset_code")
+
+
+@admin.register(PlantDamageReport)
+class PlantDamageReportAdmin(admin.ModelAdmin):
+    list_display = ("contract", "asset", "status", "cause", "severity", "compensation_status", "created_at")
+    list_filter = ("status", "cause", "severity", "compensation_status")
+    search_fields = ("contract__contract_code", "asset__asset_code")

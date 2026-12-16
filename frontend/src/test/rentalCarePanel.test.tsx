@@ -11,7 +11,13 @@ vi.mock("@/services/notifications", () => ({
   notify: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
 }));
 vi.mock("@/features/rentals/api/rentalsApi", () => ({
-  rentalsApi: { care: vi.fn(), confirmCare: vi.fn(), disputeCare: vi.fn(), reportIssue: vi.fn() },
+  rentalsApi: {
+    care: vi.fn(),
+    confirmCare: vi.fn(),
+    disputeCare: vi.fn(),
+    reportIssue: vi.fn(),
+    damageReports: vi.fn().mockResolvedValue([]),
+  },
 }));
 
 const T = LABELS.rentals;

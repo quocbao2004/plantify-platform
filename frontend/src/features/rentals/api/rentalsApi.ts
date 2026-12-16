@@ -1,6 +1,6 @@
 import { API_ENDPOINTS } from "@/constants";
 import { httpClient } from "@/services/api";
-import type { AdminMaintenanceTask } from "@/features/admin/types";
+import type { AdminMaintenanceTask, PlantDamageReport } from "@/features/admin/types";
 import type {
   CustomerRentalOrder,
   RentalQuote,
@@ -54,6 +54,11 @@ export const rentalsApi = {
     (await httpClient.post<{ payment_url: string }>(`${URLS.ORDERS}${orderId}/pay/`)).data.payment_url,
   care: async (contractId: string) =>
     (await httpClient.get<{ data: AdminMaintenanceTask[] }>(`${URLS.CONTRACTS}${contractId}/care/`)).data.data,
+  damageReports: async (contractId: string) =>
+    (await httpClient.get<{ data: PlantDamageReport[] }>(`${URLS.CONTRACTS}${contractId}/damage-reports/`)).data.data,
+  complainDamage: async ({ id, text }: { id: string; text: string }): Promise<void> => {
+    await httpClient.post(`${URLS.DAMAGE_REPORTS}${id}/complain/`, { text });
+  },
   confirmCare: async (taskId: string): Promise<void> => {
     await httpClient.post(`${URLS.MAINTENANCE_TASKS}${taskId}/confirm/`);
   },

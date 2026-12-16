@@ -159,6 +159,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
     plant_names = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     handover_assets = serializers.SerializerMethodField()
+    replacement = serializers.SerializerMethodField()
 
     class Meta:
         model = ShipPlants
@@ -195,10 +196,26 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "items_count",
             "plant_names",
             "handover_assets",
+            "replacement",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "ship_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
+
+    def get_replacement(self, obj) -> dict | None:
+        """For a plant swap: which damaged plant goes back and which one takes its place."""
+        if obj.ship_type != ShipPlants.ShipType.REPLACEMENT:
+            return None
+        report = getattr(obj, "damage_report", None)
+        if report is None:
+            return None
+        return {
+            "report": str(report.pk),
+            "old_asset_code": report.asset.asset_code,
+            "new_asset_code": report.replacement_asset.asset_code if report.replacement_asset_id else "",
+            "plant_name": report.asset.plant_detail.plant.name,
+            "size": report.asset.plant_detail.size,
+        }
 
     def get_handover_assets(self, obj) -> list[dict]:
         """Plants the delivery staff photographs at the customer's place, for rental deliveries."""

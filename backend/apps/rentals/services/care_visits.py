@@ -160,6 +160,11 @@ def complete_care_visit(task: MaintenanceTask, *, notes: str = "") -> Maintenanc
         ]
     )
 
+    # Cây hư hại: lập biên bản để quản lý đánh giá và đổi cây (6b).
+    from apps.rentals.services.damage import open_reports_for_visit
+
+    open_reports_for_visit(task)
+
     needs_care = [item.asset.asset_code for item in items if item.health_status == Health.NEEDS_CARE]
     if needs_care:
         _schedule_follow_up(task, needs_care)

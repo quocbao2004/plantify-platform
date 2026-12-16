@@ -10,6 +10,7 @@ import type { AdminMaintenanceTask, CareCustomerStatus } from "@/features/admin/
 import { formatDateOnly, formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { rentalsApi } from "../api/rentalsApi";
+import { DamageNotices } from "./DamageNotices";
 
 const T = LABELS.rentals;
 const MAX_TEXT_LENGTH = 1000;
@@ -94,6 +95,8 @@ export function CarePanel({ contractId }: { contractId: string }) {
       )}
 
       {care.isError ? <p className="text-xs text-rose-600">{T.CARE_LOAD_ERROR}</p> : null}
+
+      <DamageNotices contractId={contractId} />
 
       {next ? (
         <div className="text-xs text-emerald-900">

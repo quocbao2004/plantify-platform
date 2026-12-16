@@ -410,6 +410,14 @@ export interface AdminShipment {
   plant_names?: string[];
   /** Cây cần chụp ảnh khi bàn giao, chỉ có ở vận đơn giao cây thuê. */
   handover_assets?: { id: string; asset_code: string; plant_name: string; size: string }[];
+  /** Vận đơn đổi cây: cây hư mang về và cây mới đặt vào. */
+  replacement?: {
+    report: string;
+    old_asset_code: string;
+    new_asset_code: string;
+    plant_name: string;
+    size: string;
+  } | null;
   assigned_at?: string | null;
   scheduled_date?: string | null;
   delivered_at?: string | null;
@@ -567,4 +575,5 @@ export interface UpdateAdminMaintenancePayload {
   notes?: string;
 }
 export * from "./contracts";
+export * from "./damage";
 export * from "./rentals";

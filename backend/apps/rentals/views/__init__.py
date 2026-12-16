@@ -1,3 +1,12 @@
+from .damage import (
+    AdminDamageReportListView,
+    ContractDamageReportsView,
+    DamageReportAssessView,
+    DamageReportCandidatesView,
+    DamageReportComplainView,
+    DamageReportResolveComplaintView,
+    ShipmentReplacementDoneView,
+)
 from .contracts import (
     ContractFieldListView,
     ContractPreviewView,
@@ -45,6 +54,13 @@ from .requests import (
 from .signing import ContractSigningCodeView, ContractSignView
 
 __all__ = [
+    "AdminDamageReportListView",
+    "ContractDamageReportsView",
+    "DamageReportAssessView",
+    "DamageReportCandidatesView",
+    "DamageReportComplainView",
+    "DamageReportResolveComplaintView",
+    "ShipmentReplacementDoneView",
     "ContractSignView",
     "ContractSigningCodeView",
     "ContractFieldListView",
