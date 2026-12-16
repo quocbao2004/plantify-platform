@@ -5,6 +5,7 @@ from apps.rentals.models import (
     RentalOrderDetail,
     RentalContract,
     MaintenanceTask,
+    MaintenanceTaskItem,
     ShipPlants,
 )
 
@@ -70,3 +71,10 @@ class ContractSignatureAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
+
+@admin.register(MaintenanceTaskItem)
+class MaintenanceTaskItemAdmin(admin.ModelAdmin):
+    list_display = ("task", "asset", "health_status", "updated_at")
+    list_filter = ("health_status",)
+    search_fields = ("task__task_code", "asset__asset_code")

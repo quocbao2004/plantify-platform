@@ -1,13 +1,32 @@
 import React, { useEffect, useState } from "react";
 import { LABELS } from "@/constants/labels";
+import { BadgeCommon } from "@/components/common/BadgeCommon";
+import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { ModalCommon } from "@/components/common/ModalCommon";
-import { FormCommon } from "@/components/common/FormCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TextareaCommon } from "@/components/common/TextareaCommon";
-import { ButtonCommon } from "@/components/common/ButtonCommon";
-import { AdminMaintenanceTask, MaintenanceHealthStatus } from "@/features/admin/types";
-import { CompleteCarePayload } from "../types";
+import { TextFieldCommon } from "@/components/common/TextFieldCommon";
+import { MAINTENANCE_HEALTH_CONFIG } from "@/features/admin/constants/maintenance";
+import type { AdminMaintenanceTask, CarePlant, MaintenanceHealthStatus } from "@/features/admin/types";
+import { getApiErrorMessage } from "@/utils/apiError";
+import { useCheckPlant } from "../hooks/useStaffTasks";
+import type { CompleteCarePayload } from "../types";
 import { ProofImageUploader } from "./ProofImageUploader";
+
+const T = LABELS.staff;
+
+const HEALTH_OPTIONS = (Object.keys(MAINTENANCE_HEALTH_CONFIG) as MaintenanceHealthStatus[]).map((value) => ({
+  value,
+  label: MAINTENANCE_HEALTH_CONFIG[value].label,
+}));
+
+/** Mã QR in trên chậu là `<site>/qr/<mã cây>`; nhân viên cũng có thể gõ mã. */
+export function scannedCode(raw: string): string {
+  let text = raw.trim();
+  const at = text.lastIndexOf("/qr/");
+  if (at >= 0) text = text.slice(at + 4);
+  return text.split(/[?#]/)[0].replace(/^\/+|\/+$/g, "").trim();
+}
 
 interface StaffCompleteCareModalProps {
   task: AdminMaintenanceTask | null;
@@ -17,12 +36,7 @@ interface StaffCompleteCareModalProps {
   onSubmit: (taskId: string, payload: CompleteCarePayload) => void;
 }
 
-const HEALTH_OPTIONS = [
-  { value: "GOOD", label: "Cây khỏe mạnh (GOOD)" },
-  { value: "NEEDS_CARE", label: "Cần chăm sóc bổ sung (NEEDS_CARE)" },
-  { value: "DAMAGED", label: "Hư hại / Cần đổi cây (DAMAGED)" },
-];
-
+/** Phiếu chăm sóc: nhân viên quét từng cây, chụp ảnh, đánh giá rồi hoàn thành lượt. */
 export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
   task,
   open,
@@ -30,81 +44,210 @@ export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
   onClose,
   onSubmit,
 }) => {
-  const [healthStatus, setHealthStatus] = useState<MaintenanceHealthStatus>("GOOD");
-  const [proofImage, setProofImage] = useState("");
-  const [isUploading, setIsUploading] = useState(false);
+  const [current, setCurrent] = useState<AdminMaintenanceTask | null>(task);
+  const [scan, setScan] = useState("");
+  const [scanError, setScanError] = useState("");
+  const [selected, setSelected] = useState<CarePlant | null>(null);
+  const [health, setHealth] = useState<MaintenanceHealthStatus>("GOOD");
+  const [photo, setPhoto] = useState("");
+  const [plantNotes, setPlantNotes] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [notes, setNotes] = useState("");
+  const checkPlant = useCheckPlant();
 
   useEffect(() => {
-    if (open && task) {
-      setHealthStatus(task.health_status || "GOOD");
-      setProofImage(task.proof_image || "");
-      setNotes(task.notes || "");
-    }
-  }, [open, task]);
+    setCurrent(task);
+    setScan("");
+    setScanError("");
+    setSelected(null);
+    setNotes("");
+    checkPlant.reset();
+    // Chỉ làm mới khi mở cho lượt chăm sóc khác.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id]);
 
-  if (!task) return null;
+  if (!current) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (isUploading) return;
-    onSubmit(task.id, {
-      health_status: healthStatus,
-      proof_image: proofImage.trim() || undefined,
-      notes: notes.trim() || undefined,
-    });
+  const plants = current.plants ?? [];
+  const items = current.items ?? [];
+  const resultOf = (assetId: string) => items.find((item) => item.asset === assetId);
+  const checkedCount = plants.filter((plant) => resultOf(plant.asset)).length;
+  const isPeriodic = current.task_type === "PERIODIC_CARE";
+  const canComplete = isPeriodic ? plants.length > 0 && checkedCount === plants.length : items.length > 0;
+
+  const pick = (plant: CarePlant) => {
+    const earlier = resultOf(plant.asset);
+    setSelected(plant);
+    setHealth(earlier?.health_status ?? "GOOD");
+    setPhoto(earlier?.photo ?? "");
+    setPlantNotes(earlier?.notes ?? "");
+    setScan("");
+    setScanError("");
+    checkPlant.reset();
+  };
+
+  const handleScan = (event: React.FormEvent) => {
+    event.preventDefault();
+    const code = scannedCode(scan);
+    if (!code) return;
+    const plant = plants.find((item) => item.asset_code.toLowerCase() === code.toLowerCase());
+    if (plant) pick(plant);
+    else setScanError(T.CARE_UNKNOWN_CODE(code));
+  };
+
+  const savePlant = () => {
+    if (!selected) return;
+    checkPlant.mutate(
+      {
+        taskId: current.id,
+        payload: { code: selected.asset_code, health_status: health, photo, notes: plantNotes.trim() },
+      },
+      {
+        onSuccess: (updated) => {
+          setCurrent(updated);
+          setSelected(null);
+        },
+      },
+    );
   };
 
   return (
-    <ModalCommon
-      open={open}
-      onClose={onClose}
-      title={LABELS.staff.MODAL_CARE_TITLE}
-      className="max-w-md w-full"
-    >
-      <FormCommon onSubmit={handleSubmit} isSubmitting={isLoading} className="space-y-4 pt-2">
-        <div className="p-3 rounded-lg bg-surface-50 border border-surface-200 text-xs space-y-1">
-          <p className="font-mono font-bold text-surface-900">{task.task_code} · {task.contract_code}</p>
-          <p className="text-surface-700 font-medium">{task.title}</p>
-          <p className="text-surface-500">{task.recipient_name} · {task.delivery_address}</p>
+    <ModalCommon open={open} onClose={onClose} title={T.MODAL_CARE_TITLE} className="w-full max-w-lg">
+      <div className="space-y-4 pt-2 text-sm">
+        <div className="space-y-1 rounded-lg border border-surface-200 bg-surface-50 p-3 text-xs">
+          <p className="font-mono font-bold text-surface-900">
+            {current.task_code} · {current.contract_code}
+          </p>
+          <p className="font-medium text-surface-700">{current.title}</p>
+          <p className="text-surface-500">
+            {current.recipient_name} · {current.delivery_address}
+          </p>
+        </div>
+        <p className="text-surface-600">{T.CARE_HELP}</p>
+
+        <form onSubmit={handleScan} className="flex items-end gap-2">
+          <TextFieldCommon
+            id="care-scan"
+            label={T.CARE_SCAN_LABEL}
+            placeholder={T.CARE_SCAN_PLACEHOLDER}
+            value={scan}
+            onChange={(event) => setScan(event.target.value)}
+            error={scanError || undefined}
+            wrapperClassName="flex-1"
+            autoComplete="off"
+          />
+          <ButtonCommon type="submit" variant="secondary" size="sm" disabled={!scan.trim()}>
+            {T.CARE_SCAN_BUTTON}
+          </ButtonCommon>
+        </form>
+
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-surface-700">{T.CARE_PROGRESS(checkedCount, plants.length)}</p>
+          <ul className="divide-y divide-surface-100 rounded-lg border border-surface-200">
+            {plants.map((plant) => {
+              const result = resultOf(plant.asset);
+              const config = result ? MAINTENANCE_HEALTH_CONFIG[result.health_status] : null;
+              return (
+                <li key={plant.asset}>
+                  <button
+                    type="button"
+                    onClick={() => pick(plant)}
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-surface-50 ${
+                      selected?.asset === plant.asset ? "bg-brand-sage" : ""
+                    }`}
+                  >
+                    <span>
+                      <span className="font-mono font-semibold text-surface-900">{plant.asset_code}</span>
+                      <span className="text-surface-600"> · {plant.plant_name} ({plant.size})</span>
+                    </span>
+                    {config ? (
+                      <BadgeCommon variant={config.variant} size="sm">
+                        {config.label}
+                      </BadgeCommon>
+                    ) : (
+                      <span className="text-surface-400">{T.CARE_NOT_CHECKED}</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
-        <SelectCommon
-          id="care-health-status"
-          label="Đánh giá sức khỏe cây"
-          value={healthStatus}
-          onChange={(e) => setHealthStatus(e.target.value as MaintenanceHealthStatus)}
-          options={HEALTH_OPTIONS}
-          className="w-full text-xs"
-        />
-
-        <ProofImageUploader
-          id="care-proof-file"
-          label="Ảnh sau chăm sóc"
-          value={proofImage}
-          onChange={setProofImage}
-          onUploadingChange={setIsUploading}
-          disabled={isLoading}
-        />
+        {selected ? (
+          <div className="space-y-3 rounded-lg border border-brand-line p-3">
+            <p className="font-semibold text-surface-900">{T.CARE_PLANT_TITLE(selected.asset_code, selected.plant_name)}</p>
+            <SelectCommon
+              id="care-health-status"
+              label={T.CARE_HEALTH}
+              value={health}
+              onChange={(event) => setHealth(event.target.value as MaintenanceHealthStatus)}
+              options={HEALTH_OPTIONS}
+              className="w-full text-xs"
+            />
+            <ProofImageUploader
+              key={selected.asset}
+              id={`care-photo-${selected.asset}`}
+              label={T.CARE_PHOTO}
+              value={photo}
+              onChange={setPhoto}
+              onUploadingChange={setUploading}
+              disabled={checkPlant.isPending}
+            />
+            <TextareaCommon
+              id="care-plant-notes"
+              label={T.CARE_PLANT_NOTES}
+              rows={2}
+              maxLength={1000}
+              value={plantNotes}
+              onChange={(event) => setPlantNotes(event.target.value)}
+              className="w-full resize-none text-xs"
+            />
+            {checkPlant.error ? (
+              <p role="alert" className="text-red-600">
+                {getApiErrorMessage(checkPlant.error)}
+              </p>
+            ) : null}
+            <div className="flex justify-end">
+              <ButtonCommon
+                size="sm"
+                disabled={!photo || uploading}
+                isLoading={checkPlant.isPending}
+                onClick={savePlant}
+              >
+                {T.CARE_SAVE_PLANT}
+              </ButtonCommon>
+            </div>
+          </div>
+        ) : null}
 
         <TextareaCommon
           id="care-notes"
-          label="Ghi chú báo cáo"
+          label={T.CARE_NOTES}
           rows={2}
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className="w-full text-xs resize-none min-h-0"
+          onChange={(event) => setNotes(event.target.value)}
+          className="w-full resize-none text-xs"
         />
 
-        <div className="flex items-center justify-end gap-2 pt-3 border-t border-surface-200">
-          <ButtonCommon type="button" variant="outline" size="sm" onClick={onClose} disabled={isLoading || isUploading}>
+        {!canComplete ? (
+          <p className="text-xs text-amber-700">{isPeriodic ? T.CARE_ALL_REQUIRED : T.CARE_ONE_REQUIRED}</p>
+        ) : null}
+
+        <div className="flex items-center justify-end gap-2 border-t border-surface-200 pt-3">
+          <ButtonCommon type="button" variant="outline" size="sm" onClick={onClose} disabled={isLoading}>
             {LABELS.common.CLOSE}
           </ButtonCommon>
-          <ButtonCommon type="submit" variant="primary" size="sm" disabled={isUploading} isLoading={isLoading}>
-            {LABELS.staff.ACTION_COMPLETE_CARE}
+          <ButtonCommon
+            size="sm"
+            disabled={!canComplete || Boolean(selected)}
+            isLoading={isLoading}
+            onClick={() => onSubmit(current.id, { notes: notes.trim() || undefined })}
+          >
+            {T.ACTION_COMPLETE_CARE}
           </ButtonCommon>
         </div>
-      </FormCommon>
+      </div>
     </ModalCommon>
   );
 };

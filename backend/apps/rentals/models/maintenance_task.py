@@ -12,6 +12,7 @@ class MaintenanceTask(UUIDTimeStampedModel):
     class TaskType(models.TextChoices):
         PERIODIC_CARE = "PERIODIC_CARE", "Chăm sóc định kỳ"
         ISSUE_CHECK = "ISSUE_CHECK", "Kiểm tra sự cố khách báo (48h)"
+        FOLLOW_UP_CARE = "FOLLOW_UP_CARE", "Chăm sóc bổ sung"
 
     class TaskStatus(models.TextChoices):
         SCHEDULED = "SCHEDULED", "Đã lên lịch"

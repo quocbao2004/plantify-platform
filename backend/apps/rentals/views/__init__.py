@@ -9,6 +9,7 @@ from .contracts import (
 from .rentals import (
     AdminRunRentalSchedulerView,
     MaintenanceTaskAutoAssignView,
+    MaintenanceTaskCheckPlantView,
     MaintenanceTaskCompleteView,
     MaintenanceTaskDetailView,
     MaintenanceTaskListCreateView,
@@ -63,6 +64,7 @@ __all__ = [
     "RentalRequestPreviewView",
     "AdminRunRentalSchedulerView",
     "MaintenanceTaskAutoAssignView",
+    "MaintenanceTaskCheckPlantView",
     "MaintenanceTaskCompleteView",
     "MaintenanceTaskDetailView",
     "MaintenanceTaskListCreateView",

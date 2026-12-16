@@ -2,9 +2,20 @@ from rest_framework import serializers
 from apps.rentals.models import (
     RentalContract,
     MaintenanceTask,
+    MaintenanceTaskItem,
     ShipPlants,
 )
 from apps.accounts.serializers import StaffSerializer
+
+
+class MaintenanceTaskItemSerializer(serializers.ModelSerializer):
+    asset_code = serializers.CharField(source="asset.asset_code", read_only=True)
+    health_status_display = serializers.CharField(source="get_health_status_display", read_only=True)
+
+    class Meta:
+        model = MaintenanceTaskItem
+        fields = ["id", "asset", "asset_code", "health_status", "health_status_display", "photo", "notes", "updated_at"]
+        read_only_fields = fields
 
 
 class MaintenanceTaskSerializer(serializers.ModelSerializer):
@@ -19,6 +30,8 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     health_status_display = serializers.CharField(source="get_health_status_display", read_only=True)
     plant_names = serializers.SerializerMethodField()
+    plants = serializers.SerializerMethodField()
+    items = MaintenanceTaskItemSerializer(many=True, read_only=True)
 
     class Meta:
         model = MaintenanceTask
@@ -30,6 +43,8 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             "recipient_name",
             "recipient_phone",
             "plant_names",
+            "plants",
+            "items",
             "staff",
             "staff_info",
             "staff_name",
@@ -63,10 +78,30 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             if d.plant_detail and d.plant_detail.plant
         ]
 
+    def get_plants(self, obj):
+        """The plants at the customer's place that this visit has to look after."""
+        order = getattr(obj.rental_contract, "rental_order", None)
+        if not order:
+            return []
+        return [
+            {
+                "asset": str(link.asset_id),
+                "asset_code": link.asset.asset_code,
+                "plant_name": link.detail.plant_detail.plant.name,
+                "size": link.detail.plant_detail.size,
+            }
+            for link in order.assets.all()
+        ]
+
+
+class CheckPlantInputSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=255)
+    health_status = serializers.ChoiceField(choices=MaintenanceTask.HealthStatus.choices)
+    photo = serializers.CharField(allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
 
 class CompleteMaintenanceTaskInputSerializer(serializers.Serializer):
-    health_status = serializers.ChoiceField(choices=MaintenanceTask.HealthStatus.choices)
-    proof_image = serializers.CharField(required=False, allow_blank=True, default="")
     notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 

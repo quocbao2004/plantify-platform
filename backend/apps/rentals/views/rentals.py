@@ -29,6 +29,7 @@ from apps.rentals.serializers import (
     AdminRentalOrderDetailSerializer,
     AdminRentalOrderSerializer,
     AutoAssignTasksInputSerializer,
+    CheckPlantInputSerializer,
     CompleteMaintenanceTaskInputSerializer,
     CustomerRentalOrderSerializer,
     MaintenanceTaskSerializer,
@@ -45,9 +46,19 @@ from apps.rentals.services import (
     generate_maintenance_schedule,
     run_daily_rental_schedule_cycle,
 )
+from apps.rentals.services.care_visits import complete_care_visit, record_plant_check
 from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES, delete_draft_contract
 from apps.rentals.services.rental_requests import submit_request
 from apps.rentals.views.signing import ExpireOverdueOrdersMixin
+
+
+# Cây tại nhà khách và kết quả từng cây của mỗi lượt chăm sóc.
+CARE_TASK_PREFETCH = (
+    "rental_contract__rental_order__details__plant_detail__plant",
+    "rental_contract__rental_order__assets__asset",
+    "rental_contract__rental_order__assets__detail__plant_detail__plant",
+    "items__asset",
+)
 
 
 def _is_admin_user(user) -> bool:
@@ -128,6 +139,9 @@ def _visible_contracts(user):
         return RentalContract.objects.select_related("rental_order__user")
     return RentalContract.objects.select_related("rental_order__user").prefetch_related(
         "maintenance_tasks__staff__user",
+        "maintenance_tasks__items__asset",
+        "rental_order__assets__asset",
+        "rental_order__assets__detail__plant_detail__plant",
         "ship_tasks__staff__user",
     )
 
@@ -200,9 +214,7 @@ class MaintenanceTaskListCreateView(generics.ListCreateAPIView):
         queryset = MaintenanceTask.objects.select_related(
             "rental_contract__rental_order",
             "staff__user",
-        ).prefetch_related(
-            "rental_contract__rental_order__details__plant_detail__plant",
-        )
+        ).prefetch_related(*CARE_TASK_PREFETCH)
 
         if not _is_admin_user(user):
             if user.role in STAFF_ROLES:
@@ -273,9 +285,7 @@ class MaintenanceTaskDetailView(generics.RetrieveUpdateDestroyAPIView):
         base = MaintenanceTask.objects.select_related(
             "rental_contract__rental_order",
             "staff__user",
-        ).prefetch_related(
-            "rental_contract__rental_order__details__plant_detail__plant",
-        )
+        ).prefetch_related(*CARE_TASK_PREFETCH)
         if _is_admin_user(user):
             return base
         if user.role in STAFF_ROLES:
@@ -443,49 +453,39 @@ class MaintenanceTaskStartView(APIView):
         return Response({"success": True, "data": MaintenanceTaskSerializer(task).data})
 
 
-class MaintenanceTaskCompleteView(APIView):
-    """Assigned staff completes a maintenance task with health status, proof photo, and notes."""
+class MaintenanceTaskCheckPlantView(APIView):
+    """Assigned staff scans one plant's QR and records its health, photo and notes (BR-18)."""
     permission_classes = [permissions.IsAuthenticated, IsAssignedStaffOrAdmin]
 
-    @transaction.atomic
     def post(self, request, pk):
-        task = generics.get_object_or_404(
-            MaintenanceTask.objects.select_for_update(of=("self",)).select_related("staff__user", "rental_contract__rental_order"),
-            pk=pk,
-        )
+        task = generics.get_object_or_404(MaintenanceTask.objects.select_related("staff__user"), pk=pk)
         self.check_object_permissions(request, task)
+        input_ser = CheckPlantInputSerializer(data=request.data)
+        input_ser.is_valid(raise_exception=True)
+        record_plant_check(task, **input_ser.validated_data)
+        return Response({"success": True, "data": _care_task_data(task.pk)})
 
-        if task.status not in (
-            MaintenanceTask.TaskStatus.SCHEDULED,
-            MaintenanceTask.TaskStatus.IN_PROGRESS,
-        ):
-            return Response(
-                {"error": {"message": "Nhiệm vụ không thể hoàn thành từ trạng thái hiện tại."}},
-                status=status.HTTP_409_CONFLICT,
-            )
 
+class MaintenanceTaskCompleteView(APIView):
+    """Assigned staff closes the visit once every plant has been rated."""
+    permission_classes = [permissions.IsAuthenticated, IsAssignedStaffOrAdmin]
+
+    def post(self, request, pk):
+        task = generics.get_object_or_404(MaintenanceTask.objects.select_related("staff__user"), pk=pk)
+        self.check_object_permissions(request, task)
         input_ser = CompleteMaintenanceTaskInputSerializer(data=request.data)
         input_ser.is_valid(raise_exception=True)
-        validated = input_ser.validated_data
+        complete_care_visit(task, notes=input_ser.validated_data["notes"])
+        return Response({"success": True, "data": _care_task_data(task.pk)})
 
-        task.status = MaintenanceTask.TaskStatus.COMPLETED
-        task.completed_date = timezone.now()
-        task.health_status = validated["health_status"]
-        if validated.get("proof_image"):
-            task.proof_image = validated["proof_image"]
-        if validated.get("notes"):
-            task.notes = validated["notes"]
-        task.save(
-            update_fields=[
-                "status",
-                "completed_date",
-                "health_status",
-                "proof_image",
-                "notes",
-                "updated_at",
-            ]
-        )
-        return Response({"success": True, "data": MaintenanceTaskSerializer(task).data})
+
+def _care_task_data(task_id) -> dict:
+    task = (
+        MaintenanceTask.objects.select_related("rental_contract__rental_order", "staff__user")
+        .prefetch_related(*CARE_TASK_PREFETCH)
+        .get(pk=task_id)
+    )
+    return MaintenanceTaskSerializer(task).data
 
 
 class MaintenanceTaskRescheduleView(APIView):
@@ -585,7 +585,7 @@ class StaffMyTasksView(APIView):
         )
         maint_qs = (
             MaintenanceTask.objects.select_related("rental_contract__rental_order", "staff__user")
-            .prefetch_related("rental_contract__rental_order__details__plant_detail__plant")
+            .prefetch_related(*CARE_TASK_PREFETCH)
             .filter(staff=staff)
             .exclude(status=MaintenanceTask.TaskStatus.CANCELLED)
             .order_by("scheduled_date")

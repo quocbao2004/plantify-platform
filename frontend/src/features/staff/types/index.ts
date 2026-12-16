@@ -29,7 +29,12 @@ export interface SubmitPODPayload {
 }
 
 export interface CompleteCarePayload {
+  notes?: string;
+}
+
+export interface CheckPlantPayload {
+  code: string;
   health_status: MaintenanceHealthStatus;
-  proof_image?: string;
+  photo: string;
   notes?: string;
 }

@@ -27,6 +27,7 @@ export const MAINTENANCE_HEALTH_CONFIG: Record<
 export const MAINTENANCE_TYPE_LABELS: Record<MaintenanceTaskType, string> = {
   PERIODIC_CARE: "Chăm sóc định kỳ",
   ISSUE_CHECK: "Kiểm tra sự cố (48h)",
+  FOLLOW_UP_CARE: "Chăm sóc bổ sung",
 };
 
 export const MAINTENANCE_TABS = [

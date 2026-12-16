@@ -182,7 +182,7 @@ export const StaffTasksPage: React.FC = () => {
                     )}
                     {(t.status === "SCHEDULED" || t.status === "IN_PROGRESS") && (
                       <ButtonCommon size="sm" variant="primary" onClick={() => setCareTarget(t)}>
-                        {LABELS.staff.ACTION_COMPLETE_CARE}
+                        {LABELS.staff.ACTION_OPEN_CARE}
                       </ButtonCommon>
                     )}
                   </div>
