@@ -6,7 +6,11 @@ from apps.accounts.views.auth import (
     SocialAuthInterfaceView,
     GoogleLoginView,
 )
-from apps.accounts.views.profile import ProfileView
+from apps.accounts.views.profile import (
+    ProfilePhoneOtpRequestView,
+    ProfilePhoneOtpVerifyView,
+    ProfileView,
+)
 from apps.accounts.views.admin_users import (
     AdminStaffDetailView,
     AdminStaffListView,
@@ -31,6 +35,8 @@ urlpatterns = [
     path("auth/social/google/", GoogleLoginView.as_view(), name="social-google"),
     # Profile
     path("me/", ProfileView.as_view(), name="profile"),
+    path("me/phone-otp/request/", ProfilePhoneOtpRequestView.as_view(), name="profile-phone-otp-request"),
+    path("me/phone-otp/verify/", ProfilePhoneOtpVerifyView.as_view(), name="profile-phone-otp-verify"),
     # Admin User Management
     path("admin/dashboard/", AdminDashboardSummaryView.as_view(), name="admin-dashboard-summary"),
     path("admin/users/", AdminUserListView.as_view(), name="admin-user-list"),

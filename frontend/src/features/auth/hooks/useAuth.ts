@@ -81,3 +81,47 @@ export const useLogout = () => {
     navigate("/login");
   };
 };
+
+export const useUpdateProfile = () => {
+  const updateUser = useAuthStore((state) => state.updateUser);
+
+  return useMutation({
+    mutationFn: (payload: {
+      full_name?: string;
+      phone?: string;
+      otp_code?: string;
+      ward_address?: string;
+      street_address?: string;
+      id_card?: string;
+    }) => authApi.updateMe(payload),
+    meta: {
+      successMessage: MESSAGES.PROFILE_UPDATED,
+      errorMessage: MESSAGES.PROFILE_UPDATE_ERROR,
+    },
+    onSuccess: (updatedUser) => {
+      updateUser(updatedUser);
+    },
+  });
+};
+
+export const useRequestPhoneOtp = () => {
+  return useMutation({
+    mutationFn: (payload?: { new_phone?: string }) =>
+      authApi.requestPhoneOtp(payload),
+    meta: {
+      successMessage: MESSAGES.PROFILE_OTP_SENT,
+      errorMessage: MESSAGES.PROFILE_OTP_SEND_ERROR,
+    },
+  });
+};
+
+export const useVerifyPhoneOtp = () => {
+  return useMutation({
+    mutationFn: (payload: { otp_code: string }) =>
+      authApi.verifyPhoneOtp(payload),
+    meta: {
+      successMessage: MESSAGES.PROFILE_OTP_VERIFIED,
+      errorMessage: MESSAGES.PROFILE_OTP_VERIFY_ERROR,
+    },
+  });
+};

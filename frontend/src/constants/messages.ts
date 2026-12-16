@@ -101,6 +101,12 @@ export const MESSAGES = {
   CONTRACT_TEMPLATE_LOAD_ERROR: "Không thể tải mẫu hợp đồng. Vui lòng thử lại.",
   LESSOR_PROFILE_SAVED: "Đã lưu thông tin cửa hàng.",
   LESSOR_PROFILE_SAVE_ERROR: "Không thể lưu thông tin cửa hàng. Vui lòng thử lại.",
+  PROFILE_UPDATED: "Cập nhật thông tin tài khoản thành công.",
+  PROFILE_UPDATE_ERROR: "Không thể cập nhật thông tin tài khoản. Vui lòng kiểm tra lại.",
+  PROFILE_OTP_SENT: "Mã OTP đã được gửi đến Gmail của bạn.",
+  PROFILE_OTP_SEND_ERROR: "Không thể gửi mã OTP. Vui lòng thử lại sau.",
+  PROFILE_OTP_VERIFIED: "Xác nhận mã OTP thành công. Bạn có thể lưu số điện thoại mới.",
+  PROFILE_OTP_VERIFY_ERROR: "Mã OTP không chính xác hoặc đã hết hạn.",
 } as const;
 
 export const VALIDATION_MESSAGES = {
@@ -117,6 +123,9 @@ export const VALIDATION_MESSAGES = {
   EMAIL_MAX: "Email tối đa 254 ký tự",
   PHONE_REQUIRED: "Vui lòng nhập số điện thoại",
   PHONE_INVALID: "Số điện thoại Việt Nam không hợp lệ",
+  ID_CARD_INVALID: "Số CCCD/CMND phải gồm 9 đến 12 chữ số",
+  OTP_REQUIRED: "Vui lòng nhập mã OTP 6 chữ số",
+  OTP_VERIFY_REQUIRED: "Vui lòng xác nhận mã OTP qua Gmail trước khi đổi số điện thoại",
   PASSWORD_CONFIRM_REQUIRED: "Vui lòng xác nhận mật khẩu",
   PASSWORD_MISMATCH: "Mật khẩu xác nhận không trùng khớp",
   INVALID_FORMAT: "Thông tin chưa đúng định dạng. Vui lòng kiểm tra lại.",

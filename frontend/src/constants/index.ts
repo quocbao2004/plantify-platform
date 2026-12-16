@@ -32,6 +32,8 @@ export const API_ENDPOINTS = {
     REGISTER: "/accounts/register/",
     REFRESH: "/accounts/refresh/",
     ME: "/accounts/me/",
+    PHONE_OTP_REQUEST: "/accounts/me/phone-otp/request/",
+    PHONE_OTP_VERIFY: "/accounts/me/phone-otp/verify/",
     CHANGE_PASSWORD: "/accounts/change-password/",
     SOCIAL_LOGIN: "/accounts/auth/social/",
     SOCIAL_GOOGLE: "/accounts/auth/social/google/",
