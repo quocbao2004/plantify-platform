@@ -576,4 +576,5 @@ export interface UpdateAdminMaintenancePayload {
 }
 export * from "./contracts";
 export * from "./damage";
+export * from "./extension";
 export * from "./rentals";

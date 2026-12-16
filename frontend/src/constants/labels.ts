@@ -564,6 +564,23 @@ export const LABELS = {
     CANCEL_TEXT: (code: string) =>
       `Yêu cầu ${code} sẽ bị hủy. Bạn có thể gửi yêu cầu mới bất cứ lúc nào.`,
     CANCEL_CONFIRM: "Xác nhận hủy",
+    EXTEND_TITLE: "Gia hạn hợp đồng",
+    EXTEND_ENDS: (end: string, deadline: string) =>
+      `Hợp đồng kết thúc ngày ${end}. Gửi gia hạn trước ngày ${deadline} nếu muốn thuê tiếp.`,
+    EXTEND_CLOSED: (end: string) =>
+      `Hợp đồng kết thúc ngày ${end}. Đã quá hạn gửi gia hạn, nhân viên sẽ đến thu hồi cây vào ngày kết thúc.`,
+    EXTEND_MONTHS: "Thời gian gia hạn",
+    EXTEND_OPTION: (months: number, amount: string) => `${months} tháng · ${amount}`,
+    EXTEND_NOTE: "Ghi chú cho cửa hàng (không bắt buộc)",
+    EXTEND_SEND: "Gửi yêu cầu gia hạn",
+    EXTEND_PENDING: (months: number, to: string) =>
+      `Đã gửi gia hạn ${months} tháng (đến ${to}). Cửa hàng duyệt trong 24 giờ.`,
+    EXTEND_APPROVED: (months: number, to: string, amount: string) =>
+      `Cửa hàng đã duyệt gia hạn ${months} tháng (đến ${to}). Thanh toán ${amount} trước ngày kết thúc hợp đồng.`,
+    EXTEND_PAY: "Thanh toán qua VNPay",
+    EXTEND_PAID: (to: string) => `Đã gia hạn, hợp đồng kéo dài đến ${to}.`,
+    EXTEND_REJECTED: (reason: string) => `Cửa hàng từ chối gia hạn: ${reason}`,
+    EXTEND_EXPIRED: "Yêu cầu gia hạn đã hết hiệu lực vì không được thanh toán kịp.",
   },
   profile: {
     TITLE: "Hồ sơ tài khoản",
@@ -1155,6 +1172,7 @@ export const LABELS = {
     SIDEBAR_SHIPPING: "Quản lý vận chuyển",
     SIDEBAR_MAINTENANCE: "Chăm sóc & Bảo trì",
     SIDEBAR_DAMAGE: "Hư hỏng & Đổi cây",
+    SIDEBAR_EXTENSIONS: "Gia hạn hợp đồng",
     SIDEBAR_RENTALS: "Đơn thuê cây",
     SIDEBAR_CONTRACTS: "Hợp đồng thuê",
     SHIPPING_ACTION_AUTO_ASSIGN: "Phân công tự động",
@@ -1342,6 +1360,28 @@ export const LABELS = {
     COMPLAINT_RESPONSE: "Phản hồi khách",
     WAIVE: "Miễn bồi thường",
     KEEP: "Giữ khoản bồi thường",
+  },
+  adminExtensions: {
+    TITLE: "Gia hạn hợp đồng",
+    DESCRIPTION:
+      "Khách gửi gia hạn trước ngày kết thúc ít nhất 3 ngày. Duyệt hoặc từ chối trong 24 giờ; khách trả tiền kỳ mới qua VNPay.",
+    TABS: [
+      { value: "PENDING", label: "Chờ duyệt" },
+      { value: "APPROVED", label: "Chờ thanh toán" },
+      { value: "PAID", label: "Đã gia hạn" },
+      { value: "REJECTED", label: "Đã từ chối" },
+      { value: "", label: "Tất cả" },
+    ],
+    EMPTY: "Không có yêu cầu gia hạn nào.",
+    TERM: (months: number, from: string, to: string) => `+${months} tháng: ${from} → ${to}`,
+    AMOUNT: "Tiền thuê kỳ mới",
+    NOTE: (note: string) => `Khách ghi chú: ${note}`,
+    REJECTED: (reason: string) => `Lý do từ chối: ${reason}`,
+    APPROVE: "Duyệt gia hạn",
+    REJECT: "Từ chối",
+    REJECT_TITLE: "Từ chối gia hạn",
+    REJECT_REASON: "Lý do từ chối",
+    REJECT_HELP: "Không gia hạn thì nhân viên đến thu hồi cây vào ngày kết thúc hợp đồng.",
   },
   adminRentals: {
     TITLE: "Đơn thuê cây",

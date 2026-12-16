@@ -23,6 +23,7 @@ import {
   AdminShippingPage,
   AdminMaintenancePage,
   AdminDamageReportsPage,
+  AdminExtensionsPage,
   AdminContractsPage,
   AdminRentalsPage,
 } from "@/features/admin";
@@ -95,6 +96,7 @@ export const router = createBrowserRouter([
               { path: "shipping", element: <AdminShippingPage /> },
               { path: "maintenance", element: <AdminMaintenancePage /> },
               { path: "damage", element: <AdminDamageReportsPage /> },
+              { path: "extensions", element: <AdminExtensionsPage /> },
               { path: "rentals", element: <AdminRentalsPage /> },
               { path: "contracts", element: <AdminContractsPage /> },
               // Trình soạn thảo khá nặng nên chỉ tải khi mở các trang này.

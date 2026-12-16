@@ -1,3 +1,10 @@
+from .extensions import (
+    AdminExtensionApproveView,
+    AdminExtensionListView,
+    AdminExtensionRejectView,
+    ContractExtensionPayView,
+    ContractExtensionsView,
+)
 from .damage import (
     AdminDamageReportListView,
     ContractDamageReportsView,
@@ -54,6 +61,11 @@ from .requests import (
 from .signing import ContractSigningCodeView, ContractSignView
 
 __all__ = [
+    "AdminExtensionApproveView",
+    "AdminExtensionListView",
+    "AdminExtensionRejectView",
+    "ContractExtensionPayView",
+    "ContractExtensionsView",
     "AdminDamageReportListView",
     "ContractDamageReportsView",
     "DamageReportAssessView",

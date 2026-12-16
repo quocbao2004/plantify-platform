@@ -87,6 +87,12 @@ class RentalContract(UUIDTimeStampedModel):
         verbose_name="Bản hợp đồng đã ký",
         help_text="Bản in được chốt khi ký, không đổi theo mẫu hay dữ liệu về sau.",
     )
+    expiry_reminder_days = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        verbose_name="Mốc nhắc hết hạn đã gửi",
+        help_text="14, 7 hoặc 3 ngày trước khi hết hạn (BR-20); trống khi chưa nhắc hoặc vừa gia hạn.",
+    )
 
     class Meta:
         db_table = "rental_contracts"

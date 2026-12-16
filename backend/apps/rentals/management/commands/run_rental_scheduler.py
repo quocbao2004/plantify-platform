@@ -22,6 +22,7 @@ class Command(BaseCommand):
                 f"sinh {result['tasks_generated']} lịch chăm sóc, "
                 f"phân công {result['shipments_assigned']}/{result['shipments_processed']} vận đơn, "
                 f"phân công {result['maintenance_assigned']}/{result['maintenance_processed']} lịch chăm sóc, "
-                f"tự xác nhận {result['reports_auto_confirmed']} phiếu chăm sóc."
+                f"tự xác nhận {result['reports_auto_confirmed']} phiếu chăm sóc, "
+                f"gửi {result['expiry_reminders_sent']} email nhắc hết hạn."
             )
         )

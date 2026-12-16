@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from apps.orders.models import PurchaseOrder
 from apps.payments.models import Transaction
-from apps.payments.services.vnpay import payment_url, process_ipn, purchase_payment, valid_callback
+from apps.payments.services.vnpay import RENTAL_TYPES, payment_url, process_ipn, purchase_payment, valid_callback
 from config.exceptions import ConflictError
 
 IPN_MESSAGES = {
@@ -48,7 +48,7 @@ class VNPayReturnView(APIView):
         payload = callback_params(request.query_params)
         reference = payload.get("vnp_TxnRef", "")
         rental = Transaction.objects.filter(
-            transaction_code=reference, transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT
+            transaction_code=reference, transaction_type__in=RENTAL_TYPES
         ).first()
         if not valid_callback(payload):
             params = {"payment_error": "invalid"}

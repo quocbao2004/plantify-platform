@@ -9,6 +9,7 @@ from .ship_plants import ShipPlants
 from .rental_order_asset import RentalOrderAsset
 from .rental_handover import RentalHandover
 from .damage_report import PlantDamageReport
+from .rental_extension import RentalExtension
 
 __all__ = [
     "ContractSignature",
@@ -22,5 +23,6 @@ __all__ = [
     "MaintenanceTask",
     "MaintenanceTaskItem",
     "PlantDamageReport",
+    "RentalExtension",
     "ShipPlants",
 ]
