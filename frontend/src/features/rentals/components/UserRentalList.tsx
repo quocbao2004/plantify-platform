@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FileText, PenLine, Sprout, XCircle } from "lucide-react";
 import {
@@ -19,6 +20,7 @@ import type { CustomerRentalOrder } from "../types";
 import { signingTimeLeft } from "../utils/signingDeadline";
 import { ContractFrame } from "./ContractFrame";
 import { ContractSigningPanel } from "./ContractSigningPanel";
+import { FirstPaymentPanel } from "./FirstPaymentPanel";
 
 const T = LABELS.rentals;
 
@@ -33,18 +35,26 @@ const signingTimeLeftFor = ({ status, contract }: CustomerRentalOrder) =>
     ? signingTimeLeft(contract.sign_deadline)
     : undefined;
 
+const isConfirmingPayment = (order: CustomerRentalOrder) =>
+  order.status === "CONTRACT_SIGNED" && order.first_payment?.status === "PENDING" && order.first_payment.in_progress;
+
 export function UserRentalList() {
   const queryClient = useQueryClient();
   const userId = useAuthStore((auth) => auth.user?.id);
   const [page, setPage] = useState(1);
   const [viewing, setViewing] = useState<CustomerRentalOrder | null>(null);
   const [cancelTarget, setCancelTarget] = useState<CustomerRentalOrder | null>(null);
+  // Vừa quay về từ VNPay: hỏi lại cho tới khi VNPay báo kết quả.
+  const returnedFromVnpay = Boolean(useSearchParams()[0].get("rental_payment"));
 
   const rentals = useQuery({
     queryKey: ["user-rentals", userId, page],
     queryFn: ({ signal }) => rentalsApi.list(page, signal),
+    refetchInterval: (query) =>
+      returnedFromVnpay && query.state.data?.data.some(isConfirmingPayment) ? 5000 : false,
     meta: { silentError: true },
   });
+  const confirming = returnedFromVnpay && rentals.data?.data.some(isConfirmingPayment);
   const contractId = viewing?.contract?.id;
   const contractDocument = useQuery({
     queryKey: ["user-rental-contract", contractId],
@@ -88,6 +98,12 @@ export function UserRentalList() {
         </div>
       )}
 
+      {confirming && (
+        <p role="status" className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-800">
+          {T.PAY_CHECKING}
+        </p>
+      )}
+
       {rentals.data?.data.length === 0 && (
         <EmptyState
           icon={<Sprout className="h-6 w-6 text-surface-400" />}
@@ -128,6 +144,8 @@ export function UserRentalList() {
                   {T.SIGN_WAITING(timeLeft)}
                 </p>
               )}
+
+              {order.first_payment && <FirstPaymentPanel order={order} payment={order.first_payment} />}
 
               <ul className="divide-y divide-surface-100">
                 {order.details.map((item) => (

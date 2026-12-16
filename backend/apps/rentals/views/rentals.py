@@ -47,7 +47,7 @@ from apps.rentals.services import (
 )
 from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES, delete_draft_contract
 from apps.rentals.services.rental_requests import submit_request
-from apps.rentals.views.signing import ExpireUnsignedOrdersMixin
+from apps.rentals.views.signing import ExpireOverdueOrdersMixin
 
 
 def _is_admin_user(user) -> bool:
@@ -56,7 +56,7 @@ def _is_admin_user(user) -> bool:
 
 def _rental_orders():
     return RentalOrder.objects.select_related("user", "contract").prefetch_related(
-        "details__plant_detail__plant", "details__plant_detail__media"
+        "details__plant_detail__plant", "details__plant_detail__media", "contract__transactions"
     )
 
 
@@ -64,7 +64,7 @@ def _customer_rental_orders(user):
     return _rental_orders().filter(user=user)
 
 
-class RentalOrderListCreateView(ExpireUnsignedOrdersMixin, generics.ListCreateAPIView):
+class RentalOrderListCreateView(ExpireOverdueOrdersMixin, generics.ListCreateAPIView):
     """Admins see every order; with ?mine=true, and for everyone else, only their own."""
 
     permission_classes = [permissions.IsAuthenticated]
@@ -103,7 +103,7 @@ class RentalOrderListCreateView(ExpireUnsignedOrdersMixin, generics.ListCreateAP
         return Response(CustomerRentalOrderSerializer(order).data, status=status.HTTP_201_CREATED)
 
 
-class RentalOrderDetailView(ExpireUnsignedOrdersMixin, generics.RetrieveAPIView):
+class RentalOrderDetailView(ExpireOverdueOrdersMixin, generics.RetrieveAPIView):
     """Read only: amounts and status change through quotes, contracts and cancellation."""
 
     permission_classes = [permissions.IsAuthenticated]
@@ -129,7 +129,7 @@ def _visible_contracts(user):
     )
 
 
-class RentalContractListCreateView(ExpireUnsignedOrdersMixin, generics.ListCreateAPIView):
+class RentalContractListCreateView(ExpireOverdueOrdersMixin, generics.ListCreateAPIView):
     filterset_fields = ["status"]
     search_fields = [
         "contract_code",
@@ -162,7 +162,7 @@ class RentalContractListCreateView(ExpireUnsignedOrdersMixin, generics.ListCreat
         return base.filter(rental_order__user=user)
 
 
-class RentalContractDetailView(ExpireUnsignedOrdersMixin, generics.RetrieveUpdateDestroyAPIView):
+class RentalContractDetailView(ExpireOverdueOrdersMixin, generics.RetrieveUpdateDestroyAPIView):
     def get_permissions(self):
         if self.request.method in permissions.SAFE_METHODS:
             return [permissions.IsAuthenticated(), IsOwnerOfRentalContract()]

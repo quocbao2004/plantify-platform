@@ -38,6 +38,8 @@ const order: AdminRentalOrderDetail = {
   recipient_phone: "0901234567",
   notes: "",
   cancel_reason: "",
+  payment_deadline: null,
+  first_payment: null,
   details: [
     {
       id: "d1",

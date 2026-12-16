@@ -27,6 +27,7 @@ from .rentals import (
 from .requests import (
     RentalOrderApproveView,
     RentalOrderCancelView,
+    RentalOrderPayView,
     RentalOrderSurveyView,
     RentalQuoteView,
     RentalRequestPreviewView,
@@ -44,6 +45,7 @@ __all__ = [
     "RentalContractDocumentView",
     "RentalOrderApproveView",
     "RentalOrderCancelView",
+    "RentalOrderPayView",
     "RentalOrderSurveyView",
     "RentalQuoteView",
     "RentalRequestPreviewView",

@@ -1,0 +1,51 @@
+"""VNPay payments for the first payment of a rental."""
+import secrets
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.payments.models import Transaction
+from apps.payments.providers.vnpay import vnpay_enabled
+from apps.payments.services.vnpay import payment_url
+from apps.rentals.constants.payments import (
+    PAYMENT_DONE_ERROR,
+    PAYMENT_EXPIRED_ERROR,
+    PAYMENT_NOT_DUE_ERROR,
+    VNPAY_UNAVAILABLE_ERROR,
+)
+from apps.rentals.models import RentalOrder
+from apps.rentals.services.first_payment import first_payment_for
+from config.exceptions import BusinessRuleError, ConflictError
+
+RENTAL_PAYMENT_PREFIX = "RT"
+
+
+def _payment_code() -> str:
+    return f"{RENTAL_PAYMENT_PREFIX}{timezone.localdate():%Y%m%d}{secrets.token_hex(5).upper()}"
+
+
+def start_rental_payment(order: RentalOrder, ip_address: str) -> str:
+    """A new VNPay payment for each click: VNPay refuses a reference that was already opened.
+
+    Older sessions stay pending until they expire, so a payment finished in another tab still counts.
+    """
+    if not vnpay_enabled():
+        raise BusinessRuleError(VNPAY_UNAVAILABLE_ERROR)
+    with transaction.atomic():
+        order = RentalOrder.objects.select_for_update().get(pk=order.pk)
+        if order.status == RentalOrder.RentalStatus.PAID:
+            raise ConflictError(PAYMENT_DONE_ERROR)
+        if order.status != RentalOrder.RentalStatus.CONTRACT_SIGNED or not hasattr(order, "contract"):
+            raise ConflictError(PAYMENT_NOT_DUE_ERROR)
+        if order.payment_deadline and order.payment_deadline <= timezone.now():
+            raise ConflictError(PAYMENT_EXPIRED_ERROR)
+
+        payment = Transaction.objects.create(
+            user=order.user,
+            rental_contract=order.contract,
+            transaction_code=_payment_code(),
+            amount=first_payment_for(order).total,
+            transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+    return payment_url(payment, ip_address)

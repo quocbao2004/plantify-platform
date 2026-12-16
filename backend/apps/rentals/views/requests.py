@@ -14,6 +14,8 @@ from apps.rentals.serializers.requests import (
     RentalRequestPreviewSerializer,
     SurveyNotesSerializer,
 )
+from apps.chat.limits import client_address
+from apps.payments.services.rental_payments import start_rental_payment
 from apps.rentals.services.rental_requests import (
     approve_rental_order,
     cancel_rental_order,
@@ -65,6 +67,18 @@ class RentalOrderApproveView(APIView):
             "status": contract.rental_order.status,
             "contract": contract.pk,
         })
+
+
+class RentalOrderPayView(APIView):
+    """VNPay link for the first payment of the customer's own signed order."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        order = get_object_or_404(RentalOrder, pk=pk, user=request.user)
+        address = client_address(request.META)
+        url = start_rental_payment(order, "127.0.0.1" if address == "unknown" else address)
+        return Response({"payment_url": url})
 
 
 class RentalOrderCancelView(APIView):

@@ -13,7 +13,7 @@ import { RentalRequestPage } from "@/features/rentals/pages/RentalRequestPage";
 import { isValidCitizenId } from "@/features/rentals/utils/citizenId";
 import { signingTimeLeft } from "@/features/rentals/utils/signingDeadline";
 import { addDays, rentalEndDate } from "@/features/rentals/utils/rentalPeriod";
-import type { CustomerRentalOrder } from "@/features/rentals/types";
+import type { CustomerRentalOrder, FirstPayment } from "@/features/rentals/types";
 
 vi.mock("@/features/auth/api/authApi", () => ({ authApi: { getMe: vi.fn() } }));
 vi.mock("@/features/catalog/api/productsApi", () => ({
@@ -29,6 +29,7 @@ vi.mock("@/features/rentals/api/rentalsApi", () => ({
     getDocument: vi.fn(),
     sendSigningCode: vi.fn(),
     sign: vi.fn(),
+    pay: vi.fn(),
   },
 }));
 
@@ -58,6 +59,8 @@ const order: CustomerRentalOrder = {
   recipient_phone: "0901234567",
   notes: "",
   cancel_reason: "",
+  payment_deadline: null,
+  first_payment: null,
   details: [
     {
       id: "d1",
@@ -292,6 +295,76 @@ describe("customer rentals", () => {
     expect(await screen.findByRole("button", { name: "Xem hợp đồng" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hủy yêu cầu" })).not.toBeInTheDocument();
   });
+});
+
+describe("first payment", () => {
+  const HOUR = 60 * 60 * 1000;
+  const firstPayment: FirstPayment = {
+    deposit: "180000",
+    rent: "146250",
+    delivery_fee: "150000",
+    total: "476250",
+    status: null,
+    in_progress: false,
+    paid_at: null,
+    can_pay: true,
+  };
+  const signed = (overrides: Partial<CustomerRentalOrder> = {}): CustomerRentalOrder => ({
+    ...order,
+    status: "CONTRACT_SIGNED",
+    payment_deadline: new Date(Date.now() + 47 * HOUR + HOUR / 2).toISOString(),
+    first_payment: firstPayment,
+    ...overrides,
+  });
+  const listOf = (item: CustomerRentalOrder) =>
+    api.list.mockResolvedValue({ data: [item], pagination: { next: null, previous: null } });
+
+  it("shows the amounts and sends the customer to VNPay", async () => {
+    listOf(signed());
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    api.pay.mockResolvedValue("https://sandbox.vnpayment.vn/pay");
+    renderAt("/orders");
+
+    const panel = await screen.findByRole("region", { name: "Thanh toán lần đầu" });
+    expect(panel).toHaveTextContent("trong 1 ngày 23 giờ nữa");
+    expect(panel).toHaveTextContent("Tiền thuê tháng đầu");
+    expect(panel).toHaveTextContent(/476\.250/);
+    fireEvent.click(screen.getByRole("button", { name: "Thanh toán qua VNPay" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://sandbox.vnpayment.vn/pay"));
+    expect(api.pay.mock.calls[0][0]).toBe("o1");
+    vi.unstubAllGlobals();
+  });
+
+  it("shows why the payment could not start", async () => {
+    listOf(signed());
+    api.pay.mockRejectedValue(
+      new AxiosError("Conflict", undefined, undefined, undefined, {
+        status: 409,
+        data: { error: { message: "Đã quá hạn thanh toán nên đơn thuê không còn hiệu lực." } },
+      } as AxiosResponse),
+    );
+    renderAt("/orders");
+    fireEvent.click(await screen.findByRole("button", { name: "Thanh toán qua VNPay" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("quá hạn thanh toán");
+  });
+
+  it("waits for VNPay after the customer comes back", async () => {
+    api.list
+      .mockResolvedValueOnce({
+        data: [signed({ first_payment: { ...firstPayment, status: "PENDING", in_progress: true } })],
+        pagination: { next: null, previous: null },
+      })
+      .mockResolvedValue({
+        data: [signed({ status: "PAID", first_payment: { ...firstPayment, status: "SUCCESS", paid_at: "2026-12-16T03:00:00Z", can_pay: false } })],
+        pagination: { next: null, previous: null },
+      });
+    renderAt("/orders?tab=RENTALS&rental_payment=RT1");
+    expect(await screen.findByText("Đang chờ VNPay xác nhận thanh toán...")).toBeInTheDocument();
+    expect(await screen.findByText(/Đã thanh toán lúc/, {}, { timeout: 7000 })).toBeInTheDocument();
+    expect(screen.queryByText("Đang chờ VNPay xác nhận thanh toán...")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Thanh toán qua VNPay" })).not.toBeInTheDocument();
+  }, 10000);
 });
 
 describe("contract signing", () => {

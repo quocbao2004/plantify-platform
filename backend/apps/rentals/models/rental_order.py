@@ -12,6 +12,7 @@ class RentalOrder(UUIDTimeStampedModel):
         PENDING = "PENDING", "Chờ xác nhận"
         APPROVED = "APPROVED", "Đã duyệt đơn"
         CONTRACT_SIGNED = "CONTRACT_SIGNED", "Đã ký hợp đồng"
+        PAID = "PAID", "Đã thanh toán, chờ giao cây"
         ACTIVE = "ACTIVE", "Đang trong kỳ thuê"
         COMPLETED = "COMPLETED", "Đã hoàn thành"
         CANCELLED = "CANCELLED", "Đã hủy"
@@ -62,6 +63,12 @@ class RentalOrder(UUIDTimeStampedModel):
     lessee_info = models.JSONField(default=dict, blank=True, verbose_name="Thông tin bên thuê")
     cancel_reason = models.TextField(blank=True, verbose_name="Lý do hủy")
     survey_notes = models.TextField(blank=True, verbose_name="Ghi chú khảo sát")
+    payment_deadline = models.DateTimeField(
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name="Hạn thanh toán lần đầu",
+    )
 
     class Meta:
         db_table = "rental_orders"

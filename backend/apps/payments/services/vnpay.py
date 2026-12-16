@@ -1,11 +1,18 @@
+import logging
+
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.orders.models import PurchaseOrder
 from apps.orders.services.checkout import restore_stock
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import PAYMENT_WINDOW, VNPayProvider, vnpay_amount, vnpay_enabled
+
+logger = logging.getLogger("plantify")
+
+GATEWAY_FIELDS = ("vnp_ResponseCode", "vnp_TransactionStatus", "vnp_TransactionNo", "vnp_PayDate")
 
 
 def purchase_payment(order):
@@ -41,15 +48,17 @@ def valid_callback(payload):
 @transaction.atomic
 def record_vnpay_result(reference, amount, outcome, gateway_data):
     payment = Transaction.objects.filter(
+        Q(transaction_type=Transaction.TransactionType.PURCHASE, purchase_order__checkout_key__isnull=False)
+        | Q(transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT, rental_contract__isnull=False),
         transaction_code=reference,
         payment_method=Transaction.PaymentMethod.VNPAY,
-        transaction_type=Transaction.TransactionType.PURCHASE,
-        purchase_order__checkout_key__isnull=False,
     ).first()
     if payment is None:
         return "01"
     if amount is not None and str(vnpay_amount(payment.amount)) != amount:
         return "04"
+    if payment.transaction_type == Transaction.TransactionType.RENTAL_DEPOSIT:
+        return _record_rental_result(payment, outcome, gateway_data)
 
     # Fulfillment and payment both lock the order before changing related state.
     order = PurchaseOrder.objects.select_for_update().get(pk=payment.purchase_order_id)
@@ -66,12 +75,30 @@ def record_vnpay_result(reference, amount, outcome, gateway_data):
         order.status = PurchaseOrder.OrderStatus.CANCELLED
 
     order.save(update_fields=["status", "updated_at"])
+    _save_outcome(payment, outcome, gateway_data)
+    return "00"
+
+
+def _save_outcome(payment, outcome, gateway_data):
     payment.status = outcome
-    payment.payment_gateway_response = {
-        key: gateway_data[key] for key in ("vnp_ResponseCode", "vnp_TransactionStatus", "vnp_TransactionNo", "vnp_PayDate")
-        if key in gateway_data
-    }
+    payment.payment_gateway_response = {key: gateway_data[key] for key in GATEWAY_FIELDS if key in gateway_data}
     payment.save(update_fields=["status", "payment_gateway_response", "updated_at"])
+
+
+def _record_rental_result(payment, outcome, gateway_data):
+    from apps.rentals.models import RentalOrder
+    from apps.rentals.services.first_payment import mark_order_paid
+
+    # Cùng thứ tự khóa với lúc tạo phiên thanh toán: đơn thuê trước, giao dịch sau.
+    order = RentalOrder.objects.select_for_update().get(contract__pk=payment.rental_contract_id)
+    payment.refresh_from_db(fields=["status"])
+    if payment.status != Transaction.TransactionStatus.PENDING:
+        return "02"
+    if outcome is None:
+        return "99"
+    _save_outcome(payment, outcome, gateway_data)
+    if outcome == Transaction.TransactionStatus.SUCCESS:
+        mark_order_paid(order)
     return "00"
 
 

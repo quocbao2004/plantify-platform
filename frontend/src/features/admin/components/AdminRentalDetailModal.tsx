@@ -99,6 +99,23 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
         ? formatDateTime(contract.sign_deadline)
         : undefined,
     ],
+    [
+      T.PAYMENT_DEADLINE,
+      order.status === "CONTRACT_SIGNED" && order.payment_deadline
+        ? formatDateTime(order.payment_deadline)
+        : undefined,
+    ],
+    [
+      T.FIRST_PAYMENT,
+      order.first_payment
+        ? order.status === "PAID"
+          ? T.PAID_AT(
+              formatCurrencyVND(Number(order.first_payment.total)),
+              order.first_payment.paid_at ? formatDateTime(order.first_payment.paid_at) : "",
+            )
+          : T.UNPAID(formatCurrencyVND(Number(order.first_payment.total)))
+        : undefined,
+    ],
     [T.CUSTOMER_NOTES, order.notes],
     [T.CANCEL_REASON, order.cancel_reason],
   ];

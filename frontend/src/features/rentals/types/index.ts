@@ -2,6 +2,7 @@ export type RentalOrderStatus =
   | "PENDING"
   | "APPROVED"
   | "CONTRACT_SIGNED"
+  | "PAID"
   | "ACTIVE"
   | "COMPLETED"
   | "CANCELLED";
@@ -83,6 +84,20 @@ export interface CustomerRentalContract {
   signed_date: string | null;
 }
 
+/** Lần thanh toán đầu sau khi ký: cọc, tiền thuê kỳ đầu (hoặc cả kỳ) và phí giao. */
+export interface FirstPayment {
+  deposit: string;
+  rent: string;
+  delivery_fee: string;
+  total: string;
+  /** Trạng thái giao dịch VNPay gần nhất, `null` khi khách chưa bấm thanh toán. */
+  status: "PENDING" | "SUCCESS" | "FAILED" | "CANCELLED" | null;
+  /** Còn phiên VNPay chưa xong. */
+  in_progress: boolean;
+  paid_at: string | null;
+  can_pay: boolean;
+}
+
 export interface CustomerRentalOrder {
   id: string;
   order_code: string;
@@ -108,5 +123,8 @@ export interface CustomerRentalOrder {
     total_price: string;
   }[];
   contract: CustomerRentalContract | null;
+  /** Hạn thanh toán lần đầu, có sau khi khách ký. */
+  payment_deadline: string | null;
+  first_payment: FirstPayment | null;
   created_at: string;
 }
