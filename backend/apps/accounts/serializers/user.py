@@ -13,7 +13,6 @@ class UserSerializer(serializers.ModelSerializer):
             "phone",
             "ward_address",
             "street_address",
-            "address",
             "id_card",
             "role",
             "is_active",
