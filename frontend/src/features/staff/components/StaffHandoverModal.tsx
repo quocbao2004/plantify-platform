@@ -4,6 +4,7 @@ import { ModalCommon } from "@/components/common/ModalCommon";
 import { TextareaCommon } from "@/components/common/TextareaCommon";
 import { LABELS } from "@/constants/labels";
 import type { AdminShipment } from "@/features/admin/types";
+import { formatCurrencyVND } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { useCreateHandover } from "../hooks/useStaffTasks";
 import { ProofImageUploader } from "./ProofImageUploader";
@@ -45,6 +46,11 @@ export function StaffHandoverModal({ shipment, onClose }: StaffHandoverModalProp
             <p className="text-surface-500">{shipment.delivery_address}</p>
           </div>
           <p className="text-surface-600">{T.HANDOVER_HELP}</p>
+          {Number(shipment.cod_amount) > 0 ? (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 font-medium text-amber-800">
+              {T.HANDOVER_COLLECT_FEE(formatCurrencyVND(Number(shipment.cod_amount)))}
+            </p>
+          ) : null}
 
           {assets.map((asset) => (
             <ProofImageUploader

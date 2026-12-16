@@ -86,6 +86,8 @@ export const MESSAGES = {
   RENTAL_SURVEY_SAVED: "Đã lưu ghi chú khảo sát.",
   RENTAL_SURVEY_SAVE_ERROR: "Không thể lưu ghi chú khảo sát. Vui lòng thử lại.",
   RENTAL_APPROVED: "Đã duyệt đơn và tạo hợp đồng dự thảo.",
+  STAFF_DELIVERY_FAILED: "Đã báo giao không thành.",
+  RENTAL_REFUND_COMPLETED: "Đã ghi nhận hoàn tiền cho khách.",
   STAFF_HANDOVER_SENT: "Đã gửi biên bản bàn giao, chờ khách xác nhận.",
   RENTAL_HANDOVER_CONFIRMED: "Đã xác nhận nhận cây. Hợp đồng bắt đầu hiệu lực.",
   RENTAL_HANDOVER_REJECTED: "Đã gửi lý do. Cửa hàng sẽ liên hệ để giao lại.",

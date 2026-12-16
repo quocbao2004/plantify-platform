@@ -18,6 +18,7 @@ import {
 } from "../hooks/useStaffTasks";
 import { StaffSubmitPODModal } from "../components/StaffSubmitPODModal";
 import { StaffHandoverModal } from "../components/StaffHandoverModal";
+import { StaffFailedDeliveryModal } from "../components/StaffFailedDeliveryModal";
 import { StaffCompleteCareModal } from "../components/StaffCompleteCareModal";
 
 export const StaffTasksPage: React.FC = () => {
@@ -26,6 +27,7 @@ export const StaffTasksPage: React.FC = () => {
   const [podTarget, setPodTarget] = useState<AdminShipment | null>(null);
   const [careTarget, setCareTarget] = useState<AdminMaintenanceTask | null>(null);
   const [handoverTarget, setHandoverTarget] = useState<AdminShipment | null>(null);
+  const [failedTarget, setFailedTarget] = useState<AdminShipment | null>(null);
 
   const { data, isLoading, isFetching, refetch } = useStaffMyTasks(statusFilter);
   const { mutate: startDelivery, isPending: isStartingDelivery } = useStartDelivery();
@@ -133,9 +135,14 @@ export const StaffTasksPage: React.FC = () => {
                       )}
                       {(s.status === "ASSIGNED" || s.status === "SHIPPING") &&
                         (s.handover_assets?.length ? (
-                          <ButtonCommon size="sm" variant="primary" onClick={() => setHandoverTarget(s)}>
-                            {LABELS.staff.ACTION_HANDOVER}
-                          </ButtonCommon>
+                          <>
+                            <ButtonCommon size="sm" variant="outline" className="text-red-600" onClick={() => setFailedTarget(s)}>
+                              {LABELS.staff.ACTION_FAILED}
+                            </ButtonCommon>
+                            <ButtonCommon size="sm" variant="primary" onClick={() => setHandoverTarget(s)}>
+                              {LABELS.staff.ACTION_HANDOVER}
+                            </ButtonCommon>
+                          </>
                         ) : (
                           <ButtonCommon size="sm" variant="primary" onClick={() => setPodTarget(s)}>
                             {LABELS.staff.ACTION_SUBMIT_POD}
@@ -187,6 +194,7 @@ export const StaffTasksPage: React.FC = () => {
       )}
 
       <StaffHandoverModal shipment={handoverTarget} onClose={() => setHandoverTarget(null)} />
+      <StaffFailedDeliveryModal shipment={failedTarget} onClose={() => setFailedTarget(null)} />
 
       <StaffSubmitPODModal
         shipment={podTarget}

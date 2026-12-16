@@ -13,7 +13,9 @@ AssetStatus = PlantAsset.AssetStatus
 ShipStatus = ShipPlants.ShipStatus
 
 
-class HandoverTests(RentalApiTestCase):
+class DeliveryTestCase(RentalApiTestCase):
+    """A paid order with two plants picked and a delivery on the way with its assigned staff."""
+
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
@@ -55,6 +57,8 @@ class HandoverTests(RentalApiTestCase):
     def listed(self):
         return self.client.get(self.url("rental-order-list")).data["data"][0]
 
+
+class HandoverTests(DeliveryTestCase):
     def test_staff_records_each_plant_and_customer_sees_the_record(self):
         response = self.hand_over()
         self.assertEqual(response.status_code, 200, response.data)

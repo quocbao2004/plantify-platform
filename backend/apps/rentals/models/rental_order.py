@@ -64,6 +64,8 @@ class RentalOrder(UUIDTimeStampedModel):
     )
     lessee_info = models.JSONField(default=dict, blank=True, verbose_name="Thông tin bên thuê")
     cancel_reason = models.TextField(blank=True, verbose_name="Lý do hủy")
+    failed_deliveries = models.PositiveSmallIntegerField(default=0, verbose_name="Số lần giao không thành")
+    last_failure_reason = models.CharField(max_length=500, blank=True, verbose_name="Lý do giao không thành gần nhất")
     survey_notes = models.TextField(blank=True, verbose_name="Ghi chú khảo sát")
     payment_deadline = models.DateTimeField(
         null=True,

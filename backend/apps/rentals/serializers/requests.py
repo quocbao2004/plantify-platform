@@ -29,7 +29,9 @@ from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.rentals.services.availability import available_quantity, load_variants
 from apps.rentals.constants.assignment import DeliverySlot
+from apps.rentals.constants.delivery_failure import FailureReason
 from apps.rentals.services.asset_assignment import delivery_shipment, slot_of
+from apps.rentals.services.delivery_failure import order_refund
 from apps.rentals.services.first_payment import first_payment_for, open_payment_filter
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
 from apps.rentals.utils.rental_periods import rental_end_date
@@ -199,6 +201,7 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
     first_payment = serializers.SerializerMethodField()
     delivery = serializers.SerializerMethodField()
     handover = serializers.SerializerMethodField()
+    refund = serializers.SerializerMethodField()
 
     class Meta:
         model = RentalOrder
@@ -217,6 +220,9 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "recipient_phone",
             "notes",
             "cancel_reason",
+            "failed_deliveries",
+            "last_failure_reason",
+            "refund",
             "details",
             "contract",
             "payment_deadline",
@@ -260,6 +266,25 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "slot_display": DeliverySlot(slot).label if slot else "",
             "staff_name": shipment.staff.user.full_name if shipment.staff else "",
             "staff_phone": shipment.staff.user.phone if shipment.staff else "",
+            "fee": shipment.cod_amount,
+        }
+
+    def get_refund(self, order) -> dict | None:
+        """Money owed back when the plants could not be delivered."""
+        if order.status != RentalOrder.RentalStatus.CANCELLED:
+            return None
+        refund = order_refund(order)
+        if refund is None:
+            return None
+        return {
+            "refund_code": refund.refund_code,
+            "amount": refund.amount,
+            "reason": refund.reason,
+            "status": refund.status,
+            "status_display": refund.get_status_display(),
+            "created_at": refund.created_at,
+            "processed_at": refund.processed_at,
+            "notes": refund.notes,
         }
 
     def get_first_payment(self, order) -> dict | None:
@@ -367,6 +392,15 @@ class HandoverInputSerializer(serializers.Serializer):
     # Mã cây -> đường dẫn ảnh chụp tại vị trí đặt.
     photos = serializers.DictField(child=serializers.CharField(max_length=1000), allow_empty=False)
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+
+
+class FailedDeliveryInputSerializer(serializers.Serializer):
+    reason = serializers.ChoiceField(choices=FailureReason.choices)
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class CompleteRefundSerializer(serializers.Serializer):
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
 
 class HandoverRejectSerializer(serializers.Serializer):

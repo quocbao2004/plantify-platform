@@ -110,6 +110,19 @@ export interface RentalDelivery {
   slot_display: string;
   staff_name: string;
   staff_phone: string;
+  /** Phí giao lại thu khi bàn giao, "0.00" nếu không có. */
+  fee: string;
+}
+
+export interface RentalRefund {
+  refund_code: string;
+  amount: string;
+  reason: string;
+  status: "PENDING" | "APPROVED" | "REJECTED" | "COMPLETED";
+  status_display: string;
+  created_at: string;
+  processed_at: string | null;
+  notes: string;
 }
 
 export interface RentalHandover {
@@ -153,5 +166,8 @@ export interface CustomerRentalOrder {
   first_payment: FirstPayment | null;
   delivery: RentalDelivery | null;
   handover: RentalHandover | null;
+  failed_deliveries: number;
+  last_failure_reason: string;
+  refund: RentalRefund | null;
   created_at: string;
 }

@@ -13,7 +13,7 @@ import {
 import { LABELS } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
 import { useAuthStore } from "@/stores/authStore";
-import { formatCurrencyVND, formatDateOnly } from "@/utils";
+import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { rentalsApi } from "../api/rentalsApi";
 import { RENTAL_STATUS_CONFIG } from "../constants";
 import type { CustomerRentalOrder } from "../types";
@@ -146,6 +146,26 @@ export function UserRentalList() {
                 </p>
               )}
 
+              {order.refund && (
+                <section
+                  aria-label={T.REFUND_TITLE}
+                  className="space-y-1 rounded-xl border border-sky-200 bg-sky-50/60 p-4 text-sm text-sky-900"
+                >
+                  <p className="font-medium">{T.REFUND_AMOUNT(formatCurrencyVND(Number(order.refund.amount)))}</p>
+                  <p className="text-xs">
+                    {order.refund.status === "COMPLETED" && order.refund.processed_at
+                      ? T.REFUND_DONE(formatDateTime(order.refund.processed_at))
+                      : T.REFUND_PENDING}
+                  </p>
+                </section>
+              )}
+
+              {order.status === "PREPARED" && order.failed_deliveries > 0 && !order.delivery && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                  {T.DELIVERY_FAILED(order.failed_deliveries, order.last_failure_reason)}
+                </p>
+              )}
+
               {order.handover && <HandoverPanel order={order} handover={order.handover} />}
 
               {order.status === "HANDOVER" || order.status === "ACTIVE" ? null : order.delivery ? (
@@ -156,6 +176,9 @@ export function UserRentalList() {
                   </p>
                   {order.delivery.staff_name ? (
                     <p className="text-xs">{T.DELIVERY_STAFF(order.delivery.staff_name, order.delivery.staff_phone)}</p>
+                  ) : null}
+                  {Number(order.delivery.fee) > 0 ? (
+                    <p className="text-xs font-medium">{T.REDELIVERY_FEE(formatCurrencyVND(Number(order.delivery.fee)))}</p>
                   ) : null}
                   <p className="text-xs text-indigo-700">{T.DELIVERY_CODE(order.delivery.ship_code)}</p>
                 </section>

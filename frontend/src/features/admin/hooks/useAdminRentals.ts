@@ -70,6 +70,15 @@ export const useApproveRental = () => {
   });
 };
 
+export const useCompleteRefund = () => {
+  const refresh = useRefreshRentals();
+  return useMutation({
+    mutationFn: ({ id, notes }: { id: string; notes: string }) => adminRentalsApi.completeRefund(id, notes),
+    meta: { successMessage: MESSAGES.RENTAL_REFUND_COMPLETED },
+    onSettled: refresh,
+  });
+};
+
 export const useCancelRental = () => {
   const refresh = useRefreshRentals();
   return useMutation({
