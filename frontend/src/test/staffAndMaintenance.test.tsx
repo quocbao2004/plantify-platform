@@ -60,6 +60,7 @@ vi.mock("@/features/staff/api/staffTasksApi", () => ({
     startDelivery: vi.fn(),
     submitPOD: vi.fn(),
     createHandover: vi.fn(),
+    failDelivery: vi.fn(),
     startMaintenance: vi.fn(),
     completeMaintenance: vi.fn(),
     uploadImage: vi.fn(),
@@ -297,6 +298,56 @@ describe("StaffTasksPage rental handover", () => {
       expect(vi.mocked(staffTasksApi.createHandover).mock.calls[0]).toEqual([
         "ship-2",
         { photos: { a1: "http://img/kt-1.jpg", a2: "http://img/kt-2.jpg" }, notes: "" },
+      ])
+    );
+  });
+});
+
+describe("StaffTasksPage failed delivery", () => {
+  it("reports why the plants could not be handed over", async () => {
+    vi.mocked(staffTasksApi.getMyTasks).mockResolvedValue({
+      success: true,
+      staff: { id: "staff-1", staff_code: "NV-001", is_available: true, max_daily_tasks: 8, service_areas: [] },
+      summary: { open_shipments: 1, pending_confirm_shipments: 0, open_maintenance: 0 },
+      shipments: [
+        {
+          id: "ship-3",
+          ship_code: "SHIP-003",
+          order_code: "RO-1",
+          ship_type: "DELIVERY",
+          status: "SHIPPING",
+          recipient_name: "Chị Lan",
+          recipient_phone: "0909222333",
+          delivery_address: "10 Lê Lợi, Quận 1",
+          cod_amount: 0,
+          cod_collected: 0,
+          handover_assets: [{ id: "a1", asset_code: "KT-1", plant_name: "Kim tiền", size: "M" }],
+          created_at: "2026-12-07T08:00:00Z",
+          updated_at: "2026-12-07T08:00:00Z",
+        },
+      ],
+      maintenance_tasks: [],
+    });
+    vi.mocked(staffTasksApi.failDelivery).mockResolvedValue(undefined);
+
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <StaffTasksPage />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Giao không thành" }));
+    fireEvent.change(screen.getByLabelText("Lý do"), { target: { value: "OTHER" } });
+    const submit = screen.getByRole("button", { name: "Xác nhận giao không thành" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Ghi chú/), { target: { value: "Cổng khóa" } });
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(vi.mocked(staffTasksApi.failDelivery).mock.calls[0]).toEqual([
+        "ship-3",
+        { reason: "OTHER", note: "Cổng khóa" },
       ])
     );
   });

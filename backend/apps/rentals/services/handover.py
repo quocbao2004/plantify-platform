@@ -68,7 +68,11 @@ def create_handover(shipment: ShipPlants, *, user, photos: dict[str, str], notes
     shipment.delivered_date = timezone.now()
     shipment.proof_image = items[0]["photo"] if items else ""
     shipment.shipper_notes = notes.strip()
-    shipment.save(update_fields=["status", "delivered_date", "proof_image", "shipper_notes", "updated_at"])
+    # Phí giao lại (nếu có) thu ngay lúc bàn giao.
+    shipment.cod_collected = shipment.cod_amount
+    shipment.save(
+        update_fields=["status", "delivered_date", "proof_image", "shipper_notes", "cod_collected", "updated_at"]
+    )
     order.status = RentalStatus.HANDOVER
     order.save(update_fields=["status", "updated_at"])
     return handover

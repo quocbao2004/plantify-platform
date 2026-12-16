@@ -16,6 +16,7 @@ vi.mock("@/features/admin/api/adminRentalsApi", () => ({
     cancel: vi.fn(),
     assets: vi.fn(),
     assignAssets: vi.fn(),
+    completeRefund: vi.fn(),
   },
 }));
 
@@ -44,6 +45,9 @@ const order: AdminRentalOrderDetail = {
   first_payment: null,
   delivery: null,
   handover: null,
+  failed_deliveries: 0,
+  last_failure_reason: "",
+  refund: null,
   assigned_assets: [],
   details: [
     {
@@ -204,6 +208,34 @@ describe("AdminRentalsPage", () => {
         slot: "AFTERNOON",
       }),
     );
+  });
+
+  it("records the refund of an undelivered order", async () => {
+    const refund = {
+      refund_code: "HT1",
+      amount: "1129500.00",
+      reason: "",
+      status: "PENDING" as const,
+      status_display: "Chờ xét duyệt hoàn tiền",
+      created_at: "2027-01-05T09:00:00+07:00",
+      processed_at: null,
+      notes: "",
+    };
+    api.get.mockResolvedValue({
+      ...order,
+      status: "CANCELLED",
+      available_quantities: {},
+      failed_deliveries: 3,
+      last_failure_reason: "Khách vắng mặt",
+      refund,
+    });
+    api.completeRefund.mockResolvedValue(undefined);
+    await openOrder();
+    expect(screen.getByText("3 lần, gần nhất: Khách vắng mặt")).toBeInTheDocument();
+    fireEvent.click(button("Đã hoàn tiền"));
+    fireEvent.change(screen.getByLabelText(/Ghi chú hoàn tiền/), { target: { value: " VNPay 123 " } });
+    fireEvent.click(button("Xác nhận đã hoàn"));
+    await waitFor(() => expect(api.completeRefund).toHaveBeenCalledWith("o1", "VNPay 123"));
   });
 
   it("filters by status and search text", async () => {

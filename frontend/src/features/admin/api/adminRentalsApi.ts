@@ -34,6 +34,9 @@ export const adminRentalsApi = {
   ): Promise<void> => {
     await httpClient.post(`${ORDERS}${id}/assets/`, payload);
   },
+  completeRefund: async (id: string, notes: string): Promise<void> => {
+    await httpClient.post(`${ORDERS}${id}/refund/complete/`, { notes });
+  },
   cancel: async (id: string, reason: string): Promise<void> => {
     await httpClient.post(`${ORDERS}${id}/cancel/`, { reason });
   },
