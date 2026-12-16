@@ -20,9 +20,7 @@ class Command(BaseCommand):
         payment = Transaction.objects.filter(
             transaction_code=options["reference"],
             payment_method=Transaction.PaymentMethod.VNPAY,
-            transaction_type=Transaction.TransactionType.PURCHASE,
             status=Transaction.TransactionStatus.PENDING,
-            purchase_order__checkout_key__isnull=False,
         ).first()
         if payment is None:
             raise CommandError("Pending VNPay payment was not found.")

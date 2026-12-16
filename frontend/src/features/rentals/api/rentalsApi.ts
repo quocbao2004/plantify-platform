@@ -43,6 +43,8 @@ export const rentalsApi = {
         { version },
       )
     ).data,
+  pay: async (orderId: string) =>
+    (await httpClient.post<{ payment_url: string }>(`${URLS.ORDERS}${orderId}/pay/`)).data.payment_url,
   sign: async (contractId: string, code: string): Promise<void> => {
     await httpClient.post(`${URLS.CONTRACTS}${contractId}/sign/`, { code });
   },

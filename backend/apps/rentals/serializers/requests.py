@@ -25,7 +25,10 @@ from apps.rentals.constants.orders import (
     PaymentPlan,
 )
 from apps.rentals.models import RentalContract, RentalOrder, RentalOrderDetail
+from apps.payments.models import Transaction
+from apps.payments.providers.vnpay import vnpay_enabled
 from apps.rentals.services.availability import available_quantity, load_variants
+from apps.rentals.services.first_payment import first_payment_for, open_payment_filter
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
 from apps.rentals.utils.rental_periods import rental_end_date
 
@@ -191,6 +194,7 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
     details = CustomerRentalLineSerializer(many=True, read_only=True)
     contract = CustomerRentalContractSerializer(read_only=True)
     payment_plan_display = serializers.CharField(source="get_payment_plan_display", read_only=True)
+    first_payment = serializers.SerializerMethodField()
 
     class Meta:
         model = RentalOrder
@@ -211,9 +215,47 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "cancel_reason",
             "details",
             "contract",
+            "payment_deadline",
+            "first_payment",
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_first_payment(self, order) -> dict | None:
+        """Amounts and the state of the VNPay payment, once the contract is signed."""
+        statuses = (RentalOrder.RentalStatus.CONTRACT_SIGNED, RentalOrder.RentalStatus.PAID)
+        contract = getattr(order, "contract", None)
+        if order.status not in statuses or contract is None:
+            return None
+        amounts = first_payment_for(order)
+        payments = [
+            payment
+            for payment in contract.transactions.all()
+            if payment.transaction_type == Transaction.TransactionType.RENTAL_DEPOSIT
+        ]
+        latest = max(payments, key=lambda payment: payment.transaction_date, default=None)
+        window = open_payment_filter()
+        in_progress = bool(
+            latest
+            and latest.status == window["status"]
+            and latest.payment_method == window["payment_method"]
+            and latest.transaction_date > window["transaction_date__gt"]
+        )
+        due = order.status == RentalOrder.RentalStatus.CONTRACT_SIGNED and (
+            order.payment_deadline is None or order.payment_deadline > timezone.now()
+        )
+        return {
+            "deposit": str(amounts.deposit),
+            "rent": str(amounts.rent),
+            "delivery_fee": str(amounts.delivery_fee),
+            "total": str(amounts.total),
+            "status": latest.status if latest else None,
+            "in_progress": in_progress,
+            "paid_at": next(
+                (p.updated_at for p in payments if p.status == Transaction.TransactionStatus.SUCCESS), None
+            ),
+            "can_pay": due and vnpay_enabled(),
+        }
 
 
 class AdminRentalOrderSerializer(CustomerRentalOrderSerializer):

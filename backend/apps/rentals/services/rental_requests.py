@@ -68,12 +68,12 @@ class RentalQuote:
         return self.first_period + self.deposit + self.delivery_fee
 
 
-def _to_dong(amount: Decimal) -> Decimal:
+def to_dong(amount: Decimal) -> Decimal:
     return amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
 
 def _term_amount(monthly: Decimal, months: int, days: int) -> Decimal:
-    return monthly * months + _to_dong(monthly * days / BILLING_DAYS_PER_MONTH)
+    return monthly * months + to_dong(monthly * days / BILLING_DAYS_PER_MONTH)
 
 
 def discount_rate_for(months: int, payment_plan: str) -> Decimal:
@@ -110,10 +110,10 @@ def quote_rental(items: list[dict], start: date, end: date, payment_plan: str) -
 
         monthly = variant.rental_price * quantity
         # Làm tròn theo tháng để các kỳ tròn tháng luôn trả số tiền bằng nhau.
-        discounted_month = _to_dong(monthly * (1 - rate))
+        discounted_month = to_dong(monthly * (1 - rate))
         total = _term_amount(discounted_month, months, days)
         pays_monthly = payment_plan == PaymentPlan.MONTHLY and months > 0
-        deposit = _to_dong(max(variant.rental_price, variant.sale_price * DEPOSIT_SALE_PRICE_RATE))
+        deposit = to_dong(max(variant.rental_price, variant.sale_price * DEPOSIT_SALE_PRICE_RATE))
         lines.append(
             RentalLine(
                 variant=variant,

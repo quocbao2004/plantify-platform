@@ -121,7 +121,7 @@ EMAIL_HOST_PASSWORD=
 
 Khi chạy local mà để trống `EMAIL_HOST`, email kèm mã được in ra cửa sổ backend. Khởi động lại backend sau khi cập nhật `.env`.
 
-Đơn đã duyệt mà khách không ký trong 3 ngày sẽ bị hủy và nhả cây. Việc này được làm khi có người mở danh sách đơn hoặc hợp đồng thuê; để đơn được hủy đúng giờ, đặt lịch chạy lệnh sau mỗi giờ:
+Đơn đã duyệt mà khách không ký trong 3 ngày, hoặc đã ký mà không thanh toán lần đầu trong 48 giờ, sẽ bị hủy và nhả cây. Việc này được làm khi có người mở danh sách đơn hoặc hợp đồng thuê; để đơn được hủy đúng giờ, đặt lịch chạy lệnh sau mỗi giờ:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py expire_rental_contracts

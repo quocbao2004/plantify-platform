@@ -1,0 +1,91 @@
+"""The first payment of a signed rental: deposit, first rent and delivery (BR-09, BR-10)."""
+import logging
+from dataclasses import dataclass
+from decimal import Decimal
+
+from django.db import transaction
+from django.utils import timezone
+
+from apps.payments.models import Transaction
+from apps.payments.providers.vnpay import PAYMENT_WINDOW
+from apps.rentals.constants.orders import PaymentPlan
+from apps.rentals.constants.payments import PAYMENT_EXPIRED_REASON
+from apps.rentals.models import RentalContract, RentalOrder
+from apps.rentals.services.care_scheduler import cancel_future_maintenance_tasks
+from apps.rentals.services.rental_requests import delivery_fee_for, discount_rate_for, to_dong
+from apps.rentals.utils.rental_periods import split_rental_term
+
+logger = logging.getLogger("plantify")
+
+RentalStatus = RentalOrder.RentalStatus
+
+
+@dataclass
+class FirstPayment:
+    deposit: Decimal
+    rent: Decimal
+    delivery_fee: Decimal
+
+    @property
+    def total(self) -> Decimal:
+        return self.deposit + self.rent + self.delivery_fee
+
+
+def first_payment_for(order: RentalOrder) -> FirstPayment:
+    """Amounts of the signed contract, at the prices locked when the order was sent (BR-05)."""
+    contract = order.contract
+    lines = list(order.details.all())
+    monthly = sum((line.rental_price * line.quantity for line in lines), Decimal("0"))
+    months, _days = split_rental_term(contract.start_date, contract.end_date)
+    rent = contract.total_value
+    if order.payment_plan == PaymentPlan.MONTHLY and months > 0:
+        # Kỳ 1 tính giống báo giá lúc đặt: làm tròn từng dòng sau khi giảm giá.
+        rate = discount_rate_for(months, PaymentPlan.MONTHLY)
+        rent = sum(to_dong(line.rental_price * line.quantity * (1 - rate)) for line in lines)
+    return FirstPayment(contract.deposit_amount, rent, delivery_fee_for(monthly))
+
+
+def open_payment_filter(now=None) -> dict:
+    """A VNPay session the customer may still complete."""
+    return {
+        "status": Transaction.TransactionStatus.PENDING,
+        "payment_method": Transaction.PaymentMethod.VNPAY,
+        "transaction_date__gt": (now or timezone.now()) - PAYMENT_WINDOW,
+    }
+
+
+def mark_order_paid(order: RentalOrder) -> None:
+    """Called with the order locked, once VNPay confirms the money."""
+    if order.status != RentalStatus.CONTRACT_SIGNED:
+        # Tiền về sau khi đơn đã hủy, hoặc khách trả hai lượt: cần hoàn lại cho khách.
+        logger.warning("Rental order %s was paid while %s", order.order_code, order.status)
+        return
+    order.status = RentalStatus.PAID
+    order.save(update_fields=["status", "updated_at"])
+
+
+def expire_unpaid_orders() -> int:
+    """Cancel signed orders not paid in 48 hours, releasing their plants (BR-10)."""
+    now = timezone.now()
+    overdue = (
+        RentalOrder.objects.filter(status=RentalStatus.CONTRACT_SIGNED, payment_deadline__lte=now)
+        # Khách đang ở trang VNPay thì đợi phiên đó kết thúc.
+        .exclude(contract__transactions__in=Transaction.objects.filter(**open_payment_filter(now)))
+        .values_list("pk", flat=True)
+    )
+    cancelled = 0
+    for order_id in list(overdue):
+        with transaction.atomic():
+            contract = RentalContract.objects.select_for_update().filter(rental_order_id=order_id).first()
+            order = RentalOrder.objects.select_for_update().get(pk=order_id)
+            if order.status != RentalStatus.CONTRACT_SIGNED or order.payment_deadline > timezone.now():
+                continue
+            if contract:
+                contract.status = RentalContract.ContractStatus.TERMINATED
+                contract.save(update_fields=["status", "updated_at"])
+                cancel_future_maintenance_tasks(contract)
+            order.status = RentalStatus.CANCELLED
+            order.cancel_reason = PAYMENT_EXPIRED_REASON
+            order.save(update_fields=["status", "cancel_reason", "updated_at"])
+        cancelled += 1
+    return cancelled

@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.chat.limits import client_address
 from apps.rentals.constants.signing import SIGNING_CODE_DIGITS
 from apps.rentals.models import RentalContract
+from apps.rentals.services.first_payment import expire_unpaid_orders
 from apps.rentals.services.contract_signing import (
     expire_unsigned_orders,
     send_signing_code,
@@ -13,13 +14,14 @@ from apps.rentals.services.contract_signing import (
 )
 
 
-class ExpireUnsignedOrdersMixin:
+class ExpireOverdueOrdersMixin:
     """Show overdue orders as cancelled even when the scheduled command has not run yet."""
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         if request.method in permissions.SAFE_METHODS:
             expire_unsigned_orders()
+            expire_unpaid_orders()
 
 
 class SigningCodeInputSerializer(serializers.Serializer):

@@ -18,6 +18,7 @@ RENTABLE_HEALTH = (PlantAsset.HealthCondition.EXCELLENT, PlantAsset.HealthCondit
 HOLDING_ORDER_STATUSES = (
     RentalOrder.RentalStatus.APPROVED,
     RentalOrder.RentalStatus.CONTRACT_SIGNED,
+    RentalOrder.RentalStatus.PAID,
 )
 
 

@@ -16,6 +16,7 @@ from apps.rentals.constants.contracts import (
     ORDER_HAS_CONTRACT_ERROR,
     ORDER_NOT_AVAILABLE_ERROR,
 )
+from apps.rentals.constants.payments import PAYMENT_PERIOD
 from apps.rentals.constants.signing import SIGNING_EXPIRED_ERROR, SIGNING_PERIOD
 from apps.rentals.models import RentalContract, RentalOrder
 from apps.rentals.services.availability import ensure_order_available
@@ -128,7 +129,9 @@ def change_contract_status(contract: RentalContract, target: str, *, signature_h
     contract.status = target
     contract.save(update_fields=["status", "signed_date", "signed_document", "updated_at"])
     order.status = ORDER_STATUS_BY_CONTRACT_STATUS[target]
-    order.save(update_fields=["status", "updated_at"])
+    if target == ContractStatus.ACTIVE:
+        order.payment_deadline = timezone.now() + PAYMENT_PERIOD
+    order.save(update_fields=["status", "payment_deadline", "updated_at"])
 
     if target == ContractStatus.ACTIVE:
         generate_maintenance_schedule(contract)

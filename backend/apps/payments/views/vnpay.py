@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.orders.models import PurchaseOrder
+from apps.payments.models import Transaction
 from apps.payments.services.vnpay import payment_url, process_ipn, purchase_payment, valid_callback
 from config.exceptions import ConflictError
 
@@ -45,10 +46,19 @@ class VNPayReturnView(APIView):
         if not settings.VNPAY_ORDERS_URL:
             raise ConflictError("Chưa cấu hình trang kết quả VNPay.")
         payload = callback_params(request.query_params)
-        if valid_callback(payload):
-            params = {"payment_ref": payload.get("vnp_TxnRef", "")}
-        else:
+        reference = payload.get("vnp_TxnRef", "")
+        rental = Transaction.objects.filter(
+            transaction_code=reference, transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT
+        ).first()
+        if not valid_callback(payload):
             params = {"payment_error": "invalid"}
+        elif rental:
+            # Trang trả về mang cùng dữ liệu đã ký như IPN, nên ghi nhận luôn: khi chạy trên máy,
+            # VNPay không gọi được IPN vào localhost. Kết quả chỉ được ghi một lần.
+            process_ipn(payload)
+            params = {"tab": "RENTALS", "rental_payment": reference}
+        else:
+            params = {"payment_ref": reference}
         separator = "&" if "?" in settings.VNPAY_ORDERS_URL else "?"
         return HttpResponseRedirect(f"{settings.VNPAY_ORDERS_URL}{separator}{urlencode(params)}")
 
