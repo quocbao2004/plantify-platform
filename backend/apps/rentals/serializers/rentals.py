@@ -97,6 +97,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
     items_count = serializers.SerializerMethodField()
     plant_names = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
+    handover_assets = serializers.SerializerMethodField()
 
     class Meta:
         model = ShipPlants
@@ -132,10 +133,25 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "notes",
             "items_count",
             "plant_names",
+            "handover_assets",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "ship_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
+
+    def get_handover_assets(self, obj) -> list[dict]:
+        """Plants the delivery staff photographs at the customer's place, for rental deliveries."""
+        if obj.ship_type != ShipPlants.ShipType.DELIVERY or not obj.rental_contract_id:
+            return []
+        return [
+            {
+                "id": str(link.asset_id),
+                "asset_code": link.asset.asset_code,
+                "plant_name": link.detail.plant_detail.plant.name,
+                "size": link.detail.plant_detail.size,
+            }
+            for link in obj.rental_contract.rental_order.assets.all()
+        ]
 
     def to_internal_value(self, data):
         if hasattr(data, "copy"):

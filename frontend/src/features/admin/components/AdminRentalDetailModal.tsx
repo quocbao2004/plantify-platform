@@ -9,7 +9,13 @@ import { LABELS } from "@/constants/labels";
 import { RENTAL_STATUS_CONFIG } from "@/features/rentals/constants";
 import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { useContractDocument } from "../hooks/useAdminContracts";
-import { useAdminRental, useApproveRental, useCancelRental, useSaveSurvey } from "../hooks/useAdminRentals";
+import {
+  useAdminRental,
+  useApproveRental,
+  useCancelRental,
+  useCompleteRefund,
+  useSaveSurvey,
+} from "../hooks/useAdminRentals";
 import type { AdminRentalOrderDetail } from "../types";
 import { ContractPreviewModal } from "./contracts/ContractPreviewModal";
 import { AssignPlantsPanel } from "./AssignPlantsPanel";
@@ -19,7 +25,7 @@ const T = LABELS.adminRentals;
 const MAX_SURVEY_LENGTH = 2000;
 const MAX_REASON_LENGTH = 500;
 
-type Step = "view" | "approve" | "cancel" | "assign";
+type Step = "view" | "approve" | "cancel" | "assign" | "refund";
 
 interface AdminRentalDetailModalProps {
   orderId: string;
@@ -67,6 +73,7 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
   const saveSurvey = useSaveSurvey();
   const approve = useApproveRental();
   const cancel = useCancelRental();
+  const completeRefund = useCompleteRefund();
 
   const status = RENTAL_STATUS_CONFIG[order.status];
   const isPending = order.status === "PENDING";
@@ -134,6 +141,32 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
         : undefined,
     ],
     [T.ASSIGNED_ASSETS, order.assigned_assets.map((asset) => asset.asset_code).join(", ")],
+    [
+      T.HANDOVER,
+      order.handover
+        ? order.handover.status === "PENDING"
+          ? T.HANDOVER_PENDING(formatDateTime(order.handover.created_at))
+          : order.handover.status === "CONFIRMED"
+            ? T.HANDOVER_CONFIRMED(formatDateTime(order.handover.responded_at ?? order.handover.created_at))
+            : T.HANDOVER_REJECTED(order.handover.reject_reason)
+        : undefined,
+    ],
+    [
+      T.FAILED_DELIVERIES,
+      order.failed_deliveries > 0
+        ? T.FAILED_DELIVERIES_VALUE(order.failed_deliveries, order.last_failure_reason)
+        : undefined,
+    ],
+    [
+      T.REFUND,
+      order.refund
+        ? T.REFUND_VALUE(
+            order.refund.refund_code,
+            formatCurrencyVND(Number(order.refund.amount)),
+            order.refund.status_display,
+          )
+        : undefined,
+    ],
     [T.CUSTOMER_NOTES, order.notes],
     [T.CANCEL_REASON, order.cancel_reason],
   ];
@@ -243,6 +276,16 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
             onChange={(event) => setReason(event.target.value)}
           />
         ) : null}
+        {step === "refund" ? (
+          <TextareaCommon
+            label={T.REFUND_NOTES}
+            helperText={T.REFUND_COMPLETE_HELP}
+            autoFocus
+            maxLength={MAX_REASON_LENGTH}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        ) : null}
         {step === "view" && hasShortage ? (
           <p className="text-red-600">{T.SHORTAGE}</p>
         ) : null}
@@ -264,6 +307,9 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
                   <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                   {T.APPROVE}
                 </ButtonCommon>
+              ) : null}
+              {order.refund?.status === "PENDING" ? (
+                <ButtonCommon onClick={() => setStep("refund")}>{T.REFUND_COMPLETE}</ButtonCommon>
               ) : null}
               {canAssign ? (
                 <ButtonCommon
@@ -292,12 +338,19 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
             <>
               <ButtonCommon
                 variant="outline"
-                disabled={approve.isPending || cancel.isPending}
+                disabled={approve.isPending || cancel.isPending || completeRefund.isPending}
                 onClick={() => setStep("view")}
               >
                 {LABELS.contracts.BACK}
               </ButtonCommon>
-              {step === "approve" ? (
+              {step === "refund" ? (
+                <ButtonCommon
+                  isLoading={completeRefund.isPending}
+                  onClick={() => completeRefund.mutate({ id: order.id, notes: reason.trim() }, backToView)}
+                >
+                  {T.REFUND_COMPLETE_CONFIRM}
+                </ButtonCommon>
+              ) : step === "approve" ? (
                 <ButtonCommon
                   isLoading={approve.isPending}
                   onClick={() => approve.mutate(review, backToView)}

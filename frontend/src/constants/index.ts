@@ -70,6 +70,7 @@ export const API_ENDPOINTS = {
     CONTRACT_TEMPLATES: "/rentals/contract-templates/",
     LESSOR_PROFILE: "/rentals/lessor-profile/",
     MAINTENANCE_TASKS: "/rentals/maintenance-tasks/",
+    SHIP_PLANTS: "/rentals/ship-plants/",
     STAFF_MY_TASKS: "/rentals/staff/my-tasks/",
     EXTENSIONS: "/rentals/extensions/",
     INSPECTIONS: "/rentals/inspections/",

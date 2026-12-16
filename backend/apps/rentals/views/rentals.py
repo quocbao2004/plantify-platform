@@ -56,7 +56,10 @@ def _is_admin_user(user) -> bool:
 
 def _rental_orders():
     return RentalOrder.objects.select_related("user", "contract").prefetch_related(
-        "details__plant_detail__plant", "details__plant_detail__media", "contract__transactions"
+        "details__plant_detail__plant",
+        "details__plant_detail__media",
+        "contract__transactions",
+        "handovers__created_by",
     )
 
 
@@ -573,6 +576,8 @@ class StaffMyTasksView(APIView):
             .prefetch_related(
                 "purchase_order__details__plant_detail__plant",
                 "rental_contract__rental_order__details__plant_detail__plant",
+                "rental_contract__rental_order__assets__asset",
+                "rental_contract__rental_order__assets__detail__plant_detail__plant",
             )
             .filter(staff=staff)
             .exclude(status=ShipPlants.ShipStatus.CANCELLED)

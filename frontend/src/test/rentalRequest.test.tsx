@@ -30,6 +30,8 @@ vi.mock("@/features/rentals/api/rentalsApi", () => ({
     sendSigningCode: vi.fn(),
     sign: vi.fn(),
     pay: vi.fn(),
+    confirmHandover: vi.fn(),
+    rejectHandover: vi.fn(),
   },
 }));
 
@@ -62,6 +64,10 @@ const order: CustomerRentalOrder = {
   payment_deadline: null,
   first_payment: null,
   delivery: null,
+  handover: null,
+  failed_deliveries: 0,
+  last_failure_reason: "",
+  refund: null,
   details: [
     {
       id: "d1",
@@ -384,6 +390,7 @@ describe("delivery", () => {
             slot_display: "Buổi chiều (13:30 – 17:30)",
             staff_name: "Shipper Một",
             staff_phone: "0902000011",
+            fee: "0.00",
           },
         },
       ],
@@ -393,6 +400,117 @@ describe("delivery", () => {
     expect(await screen.findByText(/Lịch giao: 01\/01\/2027, buổi chiều/)).toBeInTheDocument();
     expect(screen.getByText("Nhân viên giao: Shipper Một - 0902000011")).toBeInTheDocument();
     expect(screen.getByText("Đã chuẩn bị cây, chờ giao")).toBeInTheDocument();
+    expect(screen.queryByText(/phí giao lại|thu phí/)).not.toBeInTheDocument();
+  });
+
+  it("explains a failed delivery while the shop books a new date", async () => {
+    api.list.mockResolvedValue({
+      data: [{ ...order, status: "PREPARED", failed_deliveries: 1, last_failure_reason: "Khách vắng mặt" }],
+      pagination: { next: null, previous: null },
+    });
+    renderAt("/orders");
+    expect(await screen.findByText(/Giao không thành lần 1: Khách vắng mặt/)).toBeInTheDocument();
+  });
+
+  it("warns about the fee of the second redelivery", async () => {
+    api.list.mockResolvedValue({
+      data: [
+        {
+          ...order,
+          status: "PREPARED",
+          failed_deliveries: 2,
+          delivery: {
+            ship_code: "SHIP-3",
+            status: "ASSIGNED",
+            status_display: "Đã phân công",
+            scheduled_date: "2027-01-03T08:00:00+07:00",
+            slot: "MORNING",
+            slot_display: "Buổi sáng (08:00 – 12:00)",
+            staff_name: "",
+            staff_phone: "",
+            fee: "100000.00",
+          },
+        },
+      ],
+      pagination: { next: null, previous: null },
+    });
+    renderAt("/orders");
+    expect(await screen.findByText(/Lần giao lại này thu phí 100\.000/)).toBeInTheDocument();
+    expect(screen.queryByText(/Giao không thành lần/)).not.toBeInTheDocument();
+  });
+
+  it("shows the refund of an order that could not be delivered", async () => {
+    api.list.mockResolvedValue({
+      data: [
+        {
+          ...order,
+          status: "CANCELLED",
+          cancel_reason: "Giao không thành 3 lần",
+          refund: {
+            refund_code: "HT1",
+            amount: "1129500.00",
+            reason: "",
+            status: "PENDING",
+            status_display: "Chờ xét duyệt hoàn tiền",
+            created_at: "2027-01-05T09:00:00+07:00",
+            processed_at: null,
+            notes: "",
+          },
+        },
+      ],
+      pagination: { next: null, previous: null },
+    });
+    renderAt("/orders");
+    const refund = await screen.findByRole("region", { name: "Hoàn tiền" });
+    expect(refund).toHaveTextContent(/Số tiền hoàn: 1\.129\.500/);
+    expect(refund).toHaveTextContent(/7 ngày làm việc/);
+  });
+});
+
+describe("handover", () => {
+  const handover = {
+    id: "h1",
+    status: "PENDING" as const,
+    created_at: "2027-01-01T09:00:00+07:00",
+    items: [
+      { asset: "a1", asset_code: "KT-1", plant_name: "Kim tiền", size: "M", health: "Sinh trưởng tốt", photo: "http://img/kt-1.jpg" },
+    ],
+    notes: "Đặt cạnh cửa sổ",
+    staff_name: "Shipper Một",
+    responded_at: null,
+    reject_reason: "",
+  };
+  const handingOver = { ...order, status: "HANDOVER" as const, handover };
+  const listOf = (item: CustomerRentalOrder) =>
+    api.list.mockResolvedValue({ data: [item], pagination: { next: null, previous: null } });
+
+  it("shows each plant's photo and lets the customer confirm", async () => {
+    listOf(handingOver);
+    api.confirmHandover.mockResolvedValue(undefined);
+    renderAt("/orders");
+    const panel = await screen.findByRole("region", { name: "Biên bản bàn giao" });
+    expect(panel).toHaveTextContent("KT-1");
+    expect(screen.getByAltText("Ảnh cây KT-1 tại vị trí đặt")).toHaveAttribute("src", "http://img/kt-1.jpg");
+
+    listOf({ ...handingOver, status: "ACTIVE", handover: { ...handover, status: "CONFIRMED", responded_at: "2027-01-01T09:30:00+07:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đã nhận cây" }));
+    await waitFor(() => expect(api.confirmHandover.mock.calls[0][0]).toBe("o1"));
+    expect(await screen.findByText(/Hợp đồng đã bắt đầu hiệu lực/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Xác nhận đã nhận cây" })).not.toBeInTheDocument();
+  });
+
+  it("asks for a reason before refusing", async () => {
+    listOf(handingOver);
+    api.rejectHandover.mockResolvedValue(undefined);
+    renderAt("/orders");
+    fireEvent.click(await screen.findByRole("button", { name: "Không đồng ý" }));
+    const send = screen.getByRole("button", { name: "Gửi lý do" });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Lý do không đồng ý/), { target: { value: "Cây gãy cành" } });
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(api.rejectHandover.mock.calls[0][0]).toEqual({ id: "o1", reason: "Cây gãy cành" }),
+    );
   });
 });
 

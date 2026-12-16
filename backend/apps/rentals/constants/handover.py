@@ -1,0 +1,7 @@
+NOT_RENTAL_DELIVERY_ERROR = "Vận đơn này không phải giao cây thuê."
+USE_HANDOVER_ERROR = "Vận đơn giao cây thuê cần lập biên bản bàn giao để khách xác nhận."
+HANDOVER_NOT_READY_ERROR = "Vận đơn chưa ở bước giao nên chưa lập được biên bản."
+PHOTO_MISSING_ERROR = "Cần chụp ảnh cây {code} tại vị trí đặt."
+NO_PENDING_HANDOVER_ERROR = "Đơn thuê không có biên bản bàn giao đang chờ xác nhận."
+REJECT_REASON_REQUIRED_ERROR = "Vui lòng cho biết lý do không đồng ý."
+ACTIVATED_LOCATION = "Tại nơi thuê: {address}"

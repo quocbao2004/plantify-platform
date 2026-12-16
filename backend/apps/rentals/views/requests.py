@@ -10,6 +10,10 @@ from apps.rentals.permissions import IsRentalAdmin, is_rental_admin
 from apps.rentals.serializers.requests import (
     AssetChoiceSerializer,
     AssignAssetsInputSerializer,
+    CompleteRefundSerializer,
+    FailedDeliveryInputSerializer,
+    HandoverInputSerializer,
+    HandoverRejectSerializer,
     CancelRentalOrderSerializer,
     RentalQuoteInputSerializer,
     RentalQuoteSerializer,
@@ -18,7 +22,11 @@ from apps.rentals.serializers.requests import (
 )
 from apps.chat.limits import client_address
 from apps.payments.services.rental_payments import start_rental_payment
+from apps.rentals.models import ShipPlants
+from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.services.asset_assignment import assign_assets, assignable_assets
+from apps.rentals.services.delivery_failure import complete_refund, report_failed_delivery
+from apps.rentals.services.handover import confirm_handover, create_handover, reject_handover
 from apps.rentals.services.rental_requests import (
     approve_rental_order,
     cancel_rental_order,
@@ -103,6 +111,79 @@ class RentalOrderAssetsView(APIView):
             slot=data.validated_data["slot"],
         )
         return Response({"ship_code": shipment.ship_code, "scheduled_date": shipment.scheduled_date})
+
+
+class ShipmentHandoverView(APIView):
+    """The delivery staff records each plant at the customer's place for the customer to confirm."""
+
+    permission_classes = [permissions.IsAuthenticated, IsAssignedStaffOrAdmin]
+
+    def post(self, request, pk):
+        shipment = get_object_or_404(ShipPlants.objects.select_related("staff"), pk=pk)
+        self.check_object_permissions(request, shipment)
+        data = HandoverInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        handover = create_handover(
+            shipment, user=request.user, photos=data.validated_data["photos"], notes=data.validated_data["notes"]
+        )
+        return Response({"id": handover.pk, "status": handover.status})
+
+
+class ShipmentFailedView(APIView):
+    """The delivery staff could not hand the plants over (BR-25)."""
+
+    permission_classes = [permissions.IsAuthenticated, IsAssignedStaffOrAdmin]
+
+    def post(self, request, pk):
+        shipment = get_object_or_404(ShipPlants.objects.select_related("staff"), pk=pk)
+        self.check_object_permissions(request, shipment)
+        data = FailedDeliveryInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        order = report_failed_delivery(shipment, user=request.user, **data.validated_data)
+        return Response({"id": order.pk, "status": order.status, "failed_deliveries": order.failed_deliveries})
+
+
+class RentalOrderRefundCompleteView(APIView):
+    """The admin records that the refund of an undelivered order was paid back."""
+
+    permission_classes = [IsRentalAdmin]
+
+    def post(self, request, pk):
+        data = CompleteRefundSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        refund = complete_refund(
+            get_object_or_404(RentalOrder, pk=pk), user=request.user, notes=data.validated_data["notes"]
+        )
+        return Response({"refund_code": refund.refund_code, "status": refund.status})
+
+
+class RentalOrderHandoverConfirmView(APIView):
+    """The customer confirms the plants arrived in the recorded condition."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        address = client_address(request.META)
+        order = confirm_handover(
+            get_object_or_404(RentalOrder, pk=pk, user=request.user),
+            ip_address=None if address == "unknown" else address,
+            user_agent=request.META.get("HTTP_USER_AGENT", ""),
+        )
+        return Response({"id": order.pk, "status": order.status})
+
+
+class RentalOrderHandoverRejectView(APIView):
+    """The customer does not accept the plants' condition."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        data = HandoverRejectSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        order = reject_handover(
+            get_object_or_404(RentalOrder, pk=pk, user=request.user), reason=data.validated_data["reason"]
+        )
+        return Response({"id": order.pk, "status": order.status})
 
 
 class RentalOrderPayView(APIView):

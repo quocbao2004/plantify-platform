@@ -17,6 +17,8 @@ import {
   useSubmitShipmentPOD,
 } from "../hooks/useStaffTasks";
 import { StaffSubmitPODModal } from "../components/StaffSubmitPODModal";
+import { StaffHandoverModal } from "../components/StaffHandoverModal";
+import { StaffFailedDeliveryModal } from "../components/StaffFailedDeliveryModal";
 import { StaffCompleteCareModal } from "../components/StaffCompleteCareModal";
 
 export const StaffTasksPage: React.FC = () => {
@@ -24,6 +26,8 @@ export const StaffTasksPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<"OPEN" | "ALL">("OPEN");
   const [podTarget, setPodTarget] = useState<AdminShipment | null>(null);
   const [careTarget, setCareTarget] = useState<AdminMaintenanceTask | null>(null);
+  const [handoverTarget, setHandoverTarget] = useState<AdminShipment | null>(null);
+  const [failedTarget, setFailedTarget] = useState<AdminShipment | null>(null);
 
   const { data, isLoading, isFetching, refetch } = useStaffMyTasks(statusFilter);
   const { mutate: startDelivery, isPending: isStartingDelivery } = useStartDelivery();
@@ -107,7 +111,10 @@ export const StaffTasksPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {shipments.map((s) => {
-              const cfg = ADMIN_SHIPMENT_STATUS_CONFIG[s.status] ?? { label: s.status, variant: "default" as const, dotColor: "bg-surface-400" };
+              const base = ADMIN_SHIPMENT_STATUS_CONFIG[s.status] ?? { label: s.status, variant: "default" as const, dotColor: "bg-surface-400" };
+              // Cây thuê đã bàn giao thì chờ khách xác nhận trên web, không phải admin.
+              const waitingCustomer = s.status === "DELIVERED_PENDING_CONFIRM" && Boolean(s.handover_assets?.length);
+              const cfg = waitingCustomer ? { ...base, label: LABELS.staff.STATUS_WAITING_CUSTOMER } : base;
               return (
                 <div key={s.id} className="p-4 rounded-lg border border-surface-200 bg-white space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -126,11 +133,21 @@ export const StaffTasksPage: React.FC = () => {
                           {LABELS.staff.ACTION_START_DELIVERY}
                         </ButtonCommon>
                       )}
-                      {(s.status === "ASSIGNED" || s.status === "SHIPPING") && (
-                        <ButtonCommon size="sm" variant="primary" onClick={() => setPodTarget(s)}>
-                          {LABELS.staff.ACTION_SUBMIT_POD}
-                        </ButtonCommon>
-                      )}
+                      {(s.status === "ASSIGNED" || s.status === "SHIPPING") &&
+                        (s.handover_assets?.length ? (
+                          <>
+                            <ButtonCommon size="sm" variant="outline" className="text-red-600" onClick={() => setFailedTarget(s)}>
+                              {LABELS.staff.ACTION_FAILED}
+                            </ButtonCommon>
+                            <ButtonCommon size="sm" variant="primary" onClick={() => setHandoverTarget(s)}>
+                              {LABELS.staff.ACTION_HANDOVER}
+                            </ButtonCommon>
+                          </>
+                        ) : (
+                          <ButtonCommon size="sm" variant="primary" onClick={() => setPodTarget(s)}>
+                            {LABELS.staff.ACTION_SUBMIT_POD}
+                          </ButtonCommon>
+                        ))}
                     </div>
                   </div>
                 </div>
@@ -175,6 +192,9 @@ export const StaffTasksPage: React.FC = () => {
           })}
         </div>
       )}
+
+      <StaffHandoverModal shipment={handoverTarget} onClose={() => setHandoverTarget(null)} />
+      <StaffFailedDeliveryModal shipment={failedTarget} onClose={() => setFailedTarget(null)} />
 
       <StaffSubmitPODModal
         shipment={podTarget}

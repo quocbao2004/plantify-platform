@@ -35,6 +35,46 @@ export const useSubmitShipmentPOD = () => {
   });
 };
 
+export const useCreateHandover = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      shipmentId,
+      ...payload
+    }: {
+      shipmentId: string;
+      photos: Record<string, string>;
+      notes: string;
+    }) => staffTasksApi.createHandover(shipmentId, payload),
+    meta: { silentError: true, successMessage: MESSAGES.STAFF_HANDOVER_SENT },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};
+
+export type FailureReason = "CUSTOMER_ABSENT" | "UNREACHABLE" | "CUSTOMER_POSTPONED" | "WRONG_ADDRESS" | "OTHER";
+
+export const FAILURE_REASONS: { value: FailureReason; label: string }[] = [
+  { value: "CUSTOMER_ABSENT", label: "Khách vắng mặt" },
+  { value: "UNREACHABLE", label: "Không liên lạc được khách" },
+  { value: "CUSTOMER_POSTPONED", label: "Khách hẹn ngày khác" },
+  { value: "WRONG_ADDRESS", label: "Sai hoặc không tìm thấy địa chỉ" },
+  { value: "OTHER", label: "Lý do khác" },
+];
+
+export const useFailDelivery = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shipmentId, ...payload }: { shipmentId: string; reason: FailureReason; note: string }) =>
+      staffTasksApi.failDelivery(shipmentId, payload),
+    meta: { silentError: true, successMessage: MESSAGES.STAFF_DELIVERY_FAILED },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};
+
 export const useStartMaintenance = () => {
   const queryClient = useQueryClient();
   return useMutation({

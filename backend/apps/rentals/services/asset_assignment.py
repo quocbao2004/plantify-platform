@@ -18,8 +18,10 @@ from apps.rentals.constants.assignment import (
     WRONG_COUNT_ERROR,
     DeliverySlot,
 )
+from apps.rentals.constants.delivery_failure import REDELIVERY_DATE_LATE_ERROR, REDELIVERY_FEE, REDELIVERY_NOTE
 from apps.rentals.models import RentalOrder, RentalOrderAsset, ShipPlants
 from apps.rentals.services.availability import RENTABLE_HEALTH
+from apps.rentals.services.delivery_failure import latest_delivery_date, pays_redelivery_fee
 from config.exceptions import BusinessRuleError, ConflictError
 
 RentalStatus = RentalOrder.RentalStatus
@@ -81,8 +83,11 @@ def assign_assets(order: RentalOrder, *, asset_ids: list, delivery_date: date, s
         raise ConflictError(DELIVERY_STARTED_ERROR)
     if delivery_date < timezone.localdate():
         raise BusinessRuleError(DELIVERY_DATE_PAST_ERROR)
-    if delivery_date > order.start_date:
-        raise BusinessRuleError(DELIVERY_DATE_LATE_ERROR)
+    latest = latest_delivery_date(order)
+    if delivery_date > latest:
+        if latest == order.start_date:
+            raise BusinessRuleError(DELIVERY_DATE_LATE_ERROR)
+        raise BusinessRuleError(REDELIVERY_DATE_LATE_ERROR.format(date=latest.strftime("%d/%m/%Y")))
 
     lines = {line.plant_detail_id: line for line in order.details.select_related("plant_detail__plant")}
     current = {link.asset_id: link for link in order.assets.all()}
@@ -140,6 +145,11 @@ def assign_assets(order: RentalOrder, *, asset_ids: list, delivery_date: date, s
             recipient_phone=order.recipient_phone,
             notes=f"Giao cây thuê theo hợp đồng {order.contract.contract_code}",
         )
+        if pays_redelivery_fee(order):
+            # BR-25: lần hẹn lại thứ 2 thu phí khi bàn giao.
+            shipment.cod_amount = REDELIVERY_FEE
+            shipment.notes = REDELIVERY_NOTE.format(count=order.failed_deliveries, fee=REDELIVERY_FEE)
+            shipment.save(update_fields=["cod_amount", "notes", "updated_at"])
     elif shipment.scheduled_date != scheduled:
         shipment.scheduled_date = scheduled
         shipment.save(update_fields=["scheduled_date", "updated_at"])

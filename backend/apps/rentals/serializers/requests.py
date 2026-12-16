@@ -29,7 +29,9 @@ from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.rentals.services.availability import available_quantity, load_variants
 from apps.rentals.constants.assignment import DeliverySlot
+from apps.rentals.constants.delivery_failure import FailureReason
 from apps.rentals.services.asset_assignment import delivery_shipment, slot_of
+from apps.rentals.services.delivery_failure import order_refund
 from apps.rentals.services.first_payment import first_payment_for, open_payment_filter
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
 from apps.rentals.utils.rental_periods import rental_end_date
@@ -198,6 +200,8 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
     payment_plan_display = serializers.CharField(source="get_payment_plan_display", read_only=True)
     first_payment = serializers.SerializerMethodField()
     delivery = serializers.SerializerMethodField()
+    handover = serializers.SerializerMethodField()
+    refund = serializers.SerializerMethodField()
 
     class Meta:
         model = RentalOrder
@@ -216,18 +220,38 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "recipient_phone",
             "notes",
             "cancel_reason",
+            "failed_deliveries",
+            "last_failure_reason",
+            "refund",
             "details",
             "contract",
             "payment_deadline",
             "first_payment",
             "delivery",
+            "handover",
             "created_at",
         ]
         read_only_fields = fields
 
+    def get_handover(self, order) -> dict | None:
+        """The latest handover record, shown while waiting and kept for the record afterwards."""
+        handover = next(iter(order.handovers.all()), None)
+        if handover is None:
+            return None
+        return {
+            "id": str(handover.id),
+            "status": handover.status,
+            "created_at": handover.created_at,
+            "items": handover.items,
+            "notes": handover.notes,
+            "staff_name": handover.created_by.full_name if handover.created_by else "",
+            "responded_at": handover.responded_at,
+            "reject_reason": handover.reject_reason,
+        }
+
     def get_delivery(self, order) -> dict | None:
         """The booked delivery of the plants, once the warehouse has picked them."""
-        if order.status != RentalOrder.RentalStatus.PREPARED:
+        if order.status not in (RentalOrder.RentalStatus.PREPARED, RentalOrder.RentalStatus.HANDOVER):
             return None
         shipment = delivery_shipment(order)
         if shipment is None:
@@ -242,6 +266,25 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "slot_display": DeliverySlot(slot).label if slot else "",
             "staff_name": shipment.staff.user.full_name if shipment.staff else "",
             "staff_phone": shipment.staff.user.phone if shipment.staff else "",
+            "fee": shipment.cod_amount,
+        }
+
+    def get_refund(self, order) -> dict | None:
+        """Money owed back when the plants could not be delivered."""
+        if order.status != RentalOrder.RentalStatus.CANCELLED:
+            return None
+        refund = order_refund(order)
+        if refund is None:
+            return None
+        return {
+            "refund_code": refund.refund_code,
+            "amount": refund.amount,
+            "reason": refund.reason,
+            "status": refund.status,
+            "status_display": refund.get_status_display(),
+            "created_at": refund.created_at,
+            "processed_at": refund.processed_at,
+            "notes": refund.notes,
         }
 
     def get_first_payment(self, order) -> dict | None:
@@ -250,6 +293,8 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             RentalOrder.RentalStatus.CONTRACT_SIGNED,
             RentalOrder.RentalStatus.PAID,
             RentalOrder.RentalStatus.PREPARED,
+            RentalOrder.RentalStatus.HANDOVER,
+            RentalOrder.RentalStatus.ACTIVE,
         )
         contract = getattr(order, "contract", None)
         if order.status not in statuses or contract is None:
@@ -341,6 +386,25 @@ class AssignAssetsInputSerializer(serializers.Serializer):
     assets = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=500)
     delivery_date = serializers.DateField()
     slot = serializers.ChoiceField(choices=DeliverySlot.choices)
+
+
+class HandoverInputSerializer(serializers.Serializer):
+    # Mã cây -> đường dẫn ảnh chụp tại vị trí đặt.
+    photos = serializers.DictField(child=serializers.CharField(max_length=1000), allow_empty=False)
+    notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+
+
+class FailedDeliveryInputSerializer(serializers.Serializer):
+    reason = serializers.ChoiceField(choices=FailureReason.choices)
+    note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class CompleteRefundSerializer(serializers.Serializer):
+    notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
+
+
+class HandoverRejectSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=500, allow_blank=True)
 
 
 class SurveyNotesSerializer(serializers.ModelSerializer):

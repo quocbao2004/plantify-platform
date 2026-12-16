@@ -11,7 +11,10 @@ from apps.accounts.services.staff_sync import sync_staff_profile_for_user
 from apps.orders.models import PurchaseOrder
 from apps.rentals.models.ship_plants import ShipPlants
 from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
+from apps.rentals.constants.handover import USE_HANDOVER_ERROR
 from apps.rentals.serializers.rentals import ShipPlantsSerializer
+from apps.rentals.services.handover import is_rental_delivery
+from config.exceptions import ConflictError
 
 
 class ShipmentListCreateView(generics.ListCreateAPIView):
@@ -124,6 +127,11 @@ class ShipmentDetailView(generics.RetrieveUpdateDestroyAPIView):
         validated_data = serializer.validated_data
         new_status = validated_data.get("status", old_status)
         new_staff = validated_data.get("staff", old_staff)
+
+        # Giao cây thuê chỉ hoàn tất khi khách xác nhận biên bản bàn giao.
+        delivered = (ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM, ShipPlants.ShipStatus.DELIVERED)
+        if is_rental_delivery(instance) and new_status != old_status and new_status in delivered:
+            raise ConflictError(USE_HANDOVER_ERROR)
 
         # Auto timestamps
         if new_staff and new_staff != old_staff:
@@ -309,6 +317,8 @@ class ShipmentSubmitPODView(APIView):
         )
         self.check_object_permissions(request, shipment)
 
+        if is_rental_delivery(shipment):
+            return Response({"error": {"message": USE_HANDOVER_ERROR}}, status=status.HTTP_409_CONFLICT)
         if shipment.status not in (ShipPlants.ShipStatus.ASSIGNED, ShipPlants.ShipStatus.SHIPPING):
             return Response(
                 {"error": {"message": "Vận đơn không ở trạng thái có thể nộp bằng chứng giao hàng."}},
