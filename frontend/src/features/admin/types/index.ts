@@ -535,9 +535,18 @@ export interface AdminMaintenanceTask {
   proof_image?: string;
   reschedule_count: number;
   notes?: string;
+  /** Khách xác nhận phiếu sau khi lượt hoàn thành; trống khi chưa xong. */
+  customer_status?: CareCustomerStatus | "";
+  customer_status_display?: string;
+  customer_feedback?: string;
+  customer_responded_at?: string | null;
+  /** Quá thời điểm này mà khách chưa phản hồi thì phiếu tự xác nhận. */
+  confirm_deadline?: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type CareCustomerStatus = "PENDING" | "CONFIRMED" | "AUTO_CONFIRMED" | "DISPUTED";
 
 export interface AdminMaintenanceQueryParams {
   search?: string;

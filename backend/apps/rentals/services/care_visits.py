@@ -149,11 +149,16 @@ def complete_care_visit(task: MaintenanceTask, *, notes: str = "") -> Maintenanc
 
     task.status = TaskStatus.COMPLETED
     task.completed_date = timezone.now()
+    task.customer_status = MaintenanceTask.CustomerStatus.PENDING
     task.health_status = max((item.health_status for item in items), key=SEVERITY.index)
     task.proof_image = items[0].photo
     if notes.strip():
         task.notes = notes.strip()
-    task.save(update_fields=["status", "completed_date", "health_status", "proof_image", "notes", "updated_at"])
+    task.save(
+        update_fields=[
+            "status", "completed_date", "customer_status", "health_status", "proof_image", "notes", "updated_at",
+        ]
+    )
 
     needs_care = [item.asset.asset_code for item in items if item.health_status == Health.NEEDS_CARE]
     if needs_care:

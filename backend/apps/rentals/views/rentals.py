@@ -32,6 +32,7 @@ from apps.rentals.serializers import (
     CheckPlantInputSerializer,
     CompleteMaintenanceTaskInputSerializer,
     CustomerRentalOrderSerializer,
+    DisputeCareReportInputSerializer,
     MaintenanceTaskSerializer,
     RentalContractSerializer,
     RentalRequestSerializer,
@@ -42,9 +43,14 @@ from apps.rentals.serializers import (
 from apps.rentals.services import (
     auto_assign_maintenance_task,
     auto_assign_pending_workloads,
-    create_issue_maintenance_task,
     generate_maintenance_schedule,
     run_daily_rental_schedule_cycle,
+)
+from apps.rentals.services.care_reports import (
+    auto_confirm_care_reports,
+    confirm_care_report,
+    dispute_care_report,
+    report_weak_plant,
 )
 from apps.rentals.services.care_visits import complete_care_visit, record_plant_check
 from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES, delete_draft_contract
@@ -384,7 +390,7 @@ class RentalContractReportIssueView(APIView):
         input_ser = ReportPlantIssueInputSerializer(data=request.data)
         input_ser.is_valid(raise_exception=True)
 
-        task = create_issue_maintenance_task(
+        task = report_weak_plant(
             contract,
             description=input_ser.validated_data["description"],
             scheduled_date=input_ser.validated_data.get("scheduled_date"),
@@ -393,6 +399,47 @@ class RentalContractReportIssueView(APIView):
             {"success": True, "data": MaintenanceTaskSerializer(task).data},
             status=status.HTTP_201_CREATED,
         )
+
+
+class RentalContractCareView(APIView):
+    """The customer's care history: upcoming visits and the reports to confirm."""
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOfRentalContract]
+
+    def get(self, request, pk):
+        contract = generics.get_object_or_404(RentalContract.objects.select_related("rental_order"), pk=pk)
+        self.check_object_permissions(request, contract)
+        auto_confirm_care_reports()
+        tasks = (
+            contract.maintenance_tasks.select_related("rental_contract__rental_order", "staff__user")
+            .prefetch_related(*CARE_TASK_PREFETCH)
+            .exclude(status=MaintenanceTask.TaskStatus.CANCELLED)
+            .order_by("-scheduled_date")
+        )
+        return Response({"success": True, "data": MaintenanceTaskSerializer(tasks, many=True).data})
+
+
+class MaintenanceTaskConfirmView(APIView):
+    """The customer confirms a care report."""
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOfRentalContract]
+
+    def post(self, request, pk):
+        task = generics.get_object_or_404(MaintenanceTask.objects.select_related("rental_contract__rental_order"), pk=pk)
+        self.check_object_permissions(request, task)
+        confirm_care_report(task)
+        return Response({"success": True, "data": _care_task_data(task.pk)})
+
+
+class MaintenanceTaskDisputeView(APIView):
+    """The customer is not satisfied with a care visit: staff come back to check."""
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOfRentalContract]
+
+    def post(self, request, pk):
+        task = generics.get_object_or_404(MaintenanceTask.objects.select_related("rental_contract__rental_order"), pk=pk)
+        self.check_object_permissions(request, task)
+        input_ser = DisputeCareReportInputSerializer(data=request.data)
+        input_ser.is_valid(raise_exception=True)
+        dispute_care_report(task, feedback=input_ser.validated_data["feedback"])
+        return Response({"success": True, "data": _care_task_data(task.pk)})
 
 
 class MaintenanceTaskAutoAssignView(APIView):

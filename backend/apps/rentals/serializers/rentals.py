@@ -6,6 +6,7 @@ from apps.rentals.models import (
     ShipPlants,
 )
 from apps.accounts.serializers import StaffSerializer
+from apps.rentals.services.care_reports import confirm_deadline
 
 
 class MaintenanceTaskItemSerializer(serializers.ModelSerializer):
@@ -32,6 +33,8 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
     plant_names = serializers.SerializerMethodField()
     plants = serializers.SerializerMethodField()
     items = MaintenanceTaskItemSerializer(many=True, read_only=True)
+    customer_status_display = serializers.CharField(source="get_customer_status_display", read_only=True)
+    confirm_deadline = serializers.SerializerMethodField()
 
     class Meta:
         model = MaintenanceTask
@@ -63,10 +66,29 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             "proof_image",
             "reschedule_count",
             "notes",
+            "customer_status",
+            "customer_status_display",
+            "customer_feedback",
+            "customer_responded_at",
+            "confirm_deadline",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "task_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "task_code",
+            "assigned_at",
+            "reschedule_count",
+            "customer_status",
+            "customer_feedback",
+            "customer_responded_at",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_confirm_deadline(self, obj):
+        deadline = confirm_deadline(obj)
+        return deadline.isoformat() if deadline else None
 
     def get_plant_names(self, obj):
         order = getattr(obj.rental_contract, "rental_order", None)
@@ -99,6 +121,10 @@ class CheckPlantInputSerializer(serializers.Serializer):
     health_status = serializers.ChoiceField(choices=MaintenanceTask.HealthStatus.choices)
     photo = serializers.CharField(allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
+
+class DisputeCareReportInputSerializer(serializers.Serializer):
+    feedback = serializers.CharField(max_length=1000)
 
 
 class CompleteMaintenanceTaskInputSerializer(serializers.Serializer):

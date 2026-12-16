@@ -25,6 +25,12 @@ class MaintenanceTask(UUIDTimeStampedModel):
         NEEDS_CARE = "NEEDS_CARE", "Cần chăm sóc bổ sung"
         DAMAGED = "DAMAGED", "Hư hại / Cần thay thế"
 
+    class CustomerStatus(models.TextChoices):
+        PENDING = "PENDING", "Chờ khách xác nhận"
+        CONFIRMED = "CONFIRMED", "Khách đã xác nhận"
+        AUTO_CONFIRMED = "AUTO_CONFIRMED", "Tự xác nhận sau 48 giờ"
+        DISPUTED = "DISPUTED", "Khách có phản hồi"
+
     rental_contract = models.ForeignKey(
         RentalContract,
         on_delete=models.CASCADE,
@@ -72,6 +78,16 @@ class MaintenanceTask(UUIDTimeStampedModel):
     proof_image = models.TextField(blank=True, default="", verbose_name="Ảnh báo cáo chăm sóc")
     reschedule_count = models.PositiveSmallIntegerField(default=0, verbose_name="Số lần dời lịch")
     notes = models.TextField(blank=True, verbose_name="Ghi chú báo cáo chăm sóc")
+    customer_status = models.CharField(
+        max_length=20,
+        choices=CustomerStatus.choices,
+        blank=True,
+        default="",
+        db_index=True,
+        verbose_name="Khách xác nhận phiếu",
+    )
+    customer_feedback = models.TextField(blank=True, verbose_name="Phản hồi của khách")
+    customer_responded_at = models.DateTimeField(null=True, blank=True, verbose_name="Thời điểm khách phản hồi")
 
     class Meta:
         db_table = "maintenance_tasks"

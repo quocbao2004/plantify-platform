@@ -198,6 +198,7 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
     1. Ensure return shipments for active contracts past end_date.
     2. Ensure upcoming maintenance tasks are generated & assigned within horizon.
     """
+    from apps.rentals.services.care_reports import auto_confirm_care_reports
     from apps.rentals.services.task_assignment import auto_assign_pending_workloads
 
     today = timezone.localdate()
@@ -225,6 +226,7 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
 
     assignment_stats = auto_assign_pending_workloads(maintenance_horizon_days=assign_horizon_days)
     return {
+        "reports_auto_confirmed": auto_confirm_care_reports(),
         "returns_created": returns_created,
         "tasks_generated": tasks_generated,
         **assignment_stats,

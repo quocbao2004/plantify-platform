@@ -21,6 +21,7 @@ import { signingTimeLeft } from "../utils/signingDeadline";
 import { ContractFrame } from "./ContractFrame";
 import { ContractSigningPanel } from "./ContractSigningPanel";
 import { FirstPaymentPanel } from "./FirstPaymentPanel";
+import { CarePanel } from "./CarePanel";
 import { HandoverPanel } from "./HandoverPanel";
 
 const T = LABELS.rentals;
@@ -167,6 +168,8 @@ export function UserRentalList() {
               )}
 
               {order.handover && <HandoverPanel order={order} handover={order.handover} />}
+
+              {order.status === "ACTIVE" && order.contract ? <CarePanel contractId={order.contract.id} /> : null}
 
               {order.status === "HANDOVER" || order.status === "ACTIVE" ? null : order.delivery ? (
                 <section className="space-y-1 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-indigo-900">
