@@ -193,11 +193,7 @@ def update_profile(
         )
         user.ward_address = clean_ward
         user.street_address = clean_street
-        if clean_street and clean_ward:
-            user.address = f"{clean_street}, {clean_ward}"
-        else:
-            user.address = clean_street or clean_ward
-        update_fields.extend(["ward_address", "street_address", "address"])
+        update_fields.extend(["ward_address", "street_address"])
 
     if id_card is not None:
         clean_id_card = id_card.strip()

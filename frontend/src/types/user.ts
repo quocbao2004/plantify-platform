@@ -8,7 +8,6 @@ export interface User extends BaseEntity {
   phone_number?: string;
   ward_address?: string;
   street_address?: string;
-  address?: string;
   id_card?: string;
   avatar_url?: string;
   role: UserRole;
