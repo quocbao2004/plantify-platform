@@ -168,14 +168,20 @@ VNPAY_QUERY_URL = os.getenv("VNPAY_QUERY_URL", "https://sandbox.vnpayment.vn/mer
 VNPAY_RETURN_URL = os.getenv("VNPAY_RETURN_URL", "").strip()
 VNPAY_ORDERS_URL = os.getenv("VNPAY_ORDERS_URL", "").strip()
 
-# Email gửi mã ký hợp đồng. Với Gmail, dùng mật khẩu ứng dụng.
-EMAIL_HOST = os.getenv("EMAIL_HOST", "").strip()
+# Email configuration (Gmail SMTP when credentials are provided, console fallback in local dev)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "smtp.gmail.com").strip()
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
 EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() == "true"
 EMAIL_TIMEOUT = 10
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "").strip() or EMAIL_HOST_USER or "no-reply@localhost"
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "").strip()
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "").strip()
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "").strip() or EMAIL_HOST_USER or "no-reply@kbplants.vn"
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend"
+    if (EMAIL_HOST_USER and EMAIL_HOST_PASSWORD)
+    else "django.core.mail.backends.console.EmailBackend",
+).strip()
 
 # Storefront chat
 CHAT_ENABLED = os.getenv("CHAT_ENABLED", "true").lower() == "true"
