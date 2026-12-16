@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.payments.models import Transaction
-from apps.rentals.models import RentalContract, RentalExtension, RentalOrder, ShipPlants
+from apps.rentals.models import MaintenanceTask, RentalContract, RentalExtension, RentalOrder, ShipPlants
 from apps.rentals.services.care_scheduler import ensure_return_shipment_for_expired_contract, run_daily_rental_schedule_cycle
 from apps.rentals.services.extensions import send_expiry_reminders
 from apps.rentals.tests.test_care_visits import CareVisitTestCase
@@ -148,6 +148,29 @@ class PaymentTests(ExtensionTestCase):
         self.assertTrue(
             self.contract.maintenance_tasks.filter(scheduled_date__date__gt=self.end).exists()
         )
+
+    def test_new_term_care_continues_from_the_last_visit(self):
+        """Lượt đầu kỳ mới cách lượt cuối kỳ cũ đúng một chu kỳ (14 ngày), không bị hở."""
+        self.contract.maintenance_tasks.all().delete()
+        last = timezone.now() + timedelta(days=1)
+        MaintenanceTask.objects.create(
+            rental_contract=self.contract,
+            task_code="MT-LAST",
+            task_type=MaintenanceTask.TaskType.PERIODIC_CARE,
+            title="Lượt cuối kỳ cũ",
+            scheduled_date=last,
+        )
+        self.pay()
+        self.ipn(Transaction.objects.get(transaction_type=Transaction.TransactionType.RENTAL_RECURRING))
+        first_new = (
+            self.contract.maintenance_tasks.filter(task_type=MaintenanceTask.TaskType.PERIODIC_CARE)
+            .exclude(task_code="MT-LAST")
+            .order_by("scheduled_date")
+            .first()
+        )
+        gap = (timezone.localdate(first_new.scheduled_date) - timezone.localdate(last)).days
+        # 14 ngày, cộng tối đa 1 ngày nếu rơi vào Chủ nhật.
+        self.assertIn(gap, (14, 15))
 
     def test_paying_cancels_the_return_already_booked(self):
         RentalContract.objects.filter(pk=self.contract.pk).update(end_date=timezone.localdate())

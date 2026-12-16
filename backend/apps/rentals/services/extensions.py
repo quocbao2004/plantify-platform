@@ -6,6 +6,7 @@ from smtplib import SMTPException
 
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 
 from apps.rentals.constants.extensions import (
@@ -22,7 +23,7 @@ from apps.rentals.constants.extensions import (
     TOO_LATE_ERROR,
 )
 from apps.rentals.constants.orders import PaymentPlan
-from apps.rentals.models import RentalContract, RentalExtension, RentalOrder, ShipPlants
+from apps.rentals.models import MaintenanceTask, RentalContract, RentalExtension, RentalOrder, ShipPlants
 from apps.rentals.services.care_scheduler import generate_maintenance_schedule
 from apps.rentals.services.rental_requests import discount_rate_for, to_dong
 from apps.rentals.utils.rental_periods import rental_end_date
@@ -137,7 +138,17 @@ def mark_extension_paid(order: RentalOrder) -> None:
         ship_type=ShipPlants.ShipType.RETURN,
         status__in=(ShipPlants.ShipStatus.PENDING, ShipPlants.ShipStatus.ASSIGNED),
     ).update(status=ShipPlants.ShipStatus.CANCELLED, updated_at=now)
-    generate_maintenance_schedule(contract, from_date=extension.previous_end_date)
+    generate_maintenance_schedule(contract, from_date=_care_anchor(contract, extension.previous_end_date))
+
+
+def _care_anchor(contract: RentalContract, fallback):
+    """Kỳ mới nối tiếp chu kỳ từ lượt định kỳ cuối, để không hở quá một chu kỳ quanh ngày gia hạn."""
+    last = (
+        contract.maintenance_tasks.filter(task_type=MaintenanceTask.TaskType.PERIODIC_CARE)
+        .exclude(status=MaintenanceTask.TaskStatus.CANCELLED)
+        .aggregate(last=Max("scheduled_date"))["last"]
+    )
+    return timezone.localdate(last) if last else fallback
 
 
 def expire_extensions(today=None) -> int:
