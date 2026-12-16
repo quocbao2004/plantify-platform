@@ -516,7 +516,7 @@ export const ProfilePage: React.FC = () => {
               </div>
             ) : (
               <p className="text-sm font-medium text-surface-900">
-                {user?.address || LABELS.profile.NOT_PROVIDED}
+                {[user?.street_address, user?.ward_address].filter(Boolean).join(", ") || LABELS.profile.NOT_PROVIDED}
               </p>
             )}
           </div>

@@ -83,11 +83,6 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDTimeStampedModel):
         default="",
         verbose_name="Số nhà, tên đường",
     )
-    address = models.TextField(
-        blank=True,
-        default="",
-        verbose_name="Địa chỉ đầy đủ",
-    )
     id_card = models.CharField(
         max_length=ID_CARD_MAX_LENGTH,
         blank=True,
