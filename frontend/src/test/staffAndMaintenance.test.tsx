@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { QueryProvider } from "@/app/providers/QueryProvider";
 import { AdminMaintenancePage } from "@/features/admin/pages/AdminMaintenancePage";
 import { adminMaintenanceApi } from "@/features/admin/api/adminMaintenanceApi";
@@ -34,6 +35,7 @@ vi.mock("lucide-react", () => ({
   UploadCloud: () => null,
   Loader2: () => null,
   Trash2: () => null,
+  ClipboardSignature: () => null,
 }));
 
 vi.mock("@/features/admin/api/adminMaintenanceApi", () => ({
@@ -57,6 +59,7 @@ vi.mock("@/features/staff/api/staffTasksApi", () => ({
     getMyTasks: vi.fn(),
     startDelivery: vi.fn(),
     submitPOD: vi.fn(),
+    createHandover: vi.fn(),
     startMaintenance: vi.fn(),
     completeMaintenance: vi.fn(),
     uploadImage: vi.fn(),
@@ -233,6 +236,69 @@ describe("AdminCreateUserModal", () => {
       role: "DELIVERY",
       is_active: true,
     });
+  });
+});
+
+describe("StaffTasksPage rental handover", () => {
+  it("asks for a photo of every plant before sending the record to the customer", async () => {
+    vi.mocked(staffTasksApi.getMyTasks).mockResolvedValue({
+      success: true,
+      staff: { id: "staff-1", staff_code: "NV-001", is_available: true, max_daily_tasks: 8, service_areas: [] },
+      summary: { open_shipments: 1, pending_confirm_shipments: 0, open_maintenance: 0 },
+      shipments: [
+        {
+          id: "ship-2",
+          ship_code: "SHIP-002",
+          order_code: "RO-1",
+          ship_type: "DELIVERY",
+          status: "SHIPPING",
+          recipient_name: "Chị Lan",
+          recipient_phone: "0909222333",
+          delivery_address: "10 Lê Lợi, Quận 1",
+          cod_amount: 0,
+          cod_collected: 0,
+          handover_assets: [
+            { id: "a1", asset_code: "KT-1", plant_name: "Kim tiền", size: "M" },
+            { id: "a2", asset_code: "KT-2", plant_name: "Kim tiền", size: "M" },
+          ],
+          created_at: "2026-12-07T08:00:00Z",
+          updated_at: "2026-12-07T08:00:00Z",
+        },
+      ],
+      maintenance_tasks: [],
+    });
+    vi.mocked(staffTasksApi.uploadImage).mockImplementation(async (file: File) => ({
+      url: `http://img/${file.name === "a1.jpg" ? "kt-1" : "kt-2"}.jpg`,
+    }));
+    vi.mocked(staffTasksApi.createHandover).mockResolvedValue(undefined);
+
+    // Client riêng để không dùng lại danh sách việc của test trước.
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <StaffTasksPage />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Lập biên bản bàn giao" }));
+    expect(screen.queryByRole("button", { name: "Báo giao xong (POD)" })).toBeNull();
+    const send = screen.getByRole("button", { name: "Gửi biên bản cho khách" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+
+    for (const id of ["a1", "a2"]) {
+      const input = document.getElementById(`handover-${id}`) as HTMLInputElement;
+      fireEvent.change(input, { target: { files: [new File(["img"], `${id}.jpg`, { type: "image/jpeg" })] } });
+      await waitFor(() => expect(staffTasksApi.uploadImage).toHaveBeenCalledTimes(id === "a1" ? 1 : 2));
+    }
+    await waitFor(() => expect(send.disabled).toBe(false));
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(vi.mocked(staffTasksApi.createHandover).mock.calls[0]).toEqual([
+        "ship-2",
+        { photos: { a1: "http://img/kt-1.jpg", a2: "http://img/kt-2.jpg" }, notes: "" },
+      ])
+    );
   });
 });
 

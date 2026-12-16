@@ -20,10 +20,7 @@ from apps.rentals.constants.payments import PAYMENT_PERIOD
 from apps.rentals.constants.signing import SIGNING_EXPIRED_ERROR, SIGNING_PERIOD
 from apps.rentals.models import RentalContract, RentalOrder
 from apps.rentals.services.availability import ensure_order_available
-from apps.rentals.services.care_scheduler import (
-    cancel_future_maintenance_tasks,
-    generate_maintenance_schedule,
-)
+from apps.rentals.services.care_scheduler import cancel_future_maintenance_tasks
 from apps.rentals.services.contract_documents import is_blank_document, render_saved_contract
 from config.exceptions import BusinessRuleError, ConflictError
 
@@ -133,9 +130,8 @@ def change_contract_status(contract: RentalContract, target: str, *, signature_h
         order.payment_deadline = timezone.now() + PAYMENT_PERIOD
     order.save(update_fields=["status", "payment_deadline", "updated_at"])
 
-    if target == ContractStatus.ACTIVE:
-        generate_maintenance_schedule(contract)
-    else:
+    # Lịch chăm sóc được lập khi khách xác nhận bàn giao cây.
+    if target != ContractStatus.ACTIVE:
         cancel_future_maintenance_tasks(contract)
 
 

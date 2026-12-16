@@ -43,6 +43,12 @@ export const rentalsApi = {
         { version },
       )
     ).data,
+  confirmHandover: async (orderId: string): Promise<void> => {
+    await httpClient.post(`${URLS.ORDERS}${orderId}/handover/confirm/`);
+  },
+  rejectHandover: async ({ id, reason }: { id: string; reason: string }): Promise<void> => {
+    await httpClient.post(`${URLS.ORDERS}${id}/handover/reject/`, { reason });
+  },
   pay: async (orderId: string) =>
     (await httpClient.post<{ payment_url: string }>(`${URLS.ORDERS}${orderId}/pay/`)).data.payment_url,
   sign: async (contractId: string, code: string): Promise<void> => {

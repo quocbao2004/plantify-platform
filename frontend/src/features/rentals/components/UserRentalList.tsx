@@ -21,6 +21,7 @@ import { signingTimeLeft } from "../utils/signingDeadline";
 import { ContractFrame } from "./ContractFrame";
 import { ContractSigningPanel } from "./ContractSigningPanel";
 import { FirstPaymentPanel } from "./FirstPaymentPanel";
+import { HandoverPanel } from "./HandoverPanel";
 
 const T = LABELS.rentals;
 
@@ -145,7 +146,9 @@ export function UserRentalList() {
                 </p>
               )}
 
-              {order.delivery ? (
+              {order.handover && <HandoverPanel order={order} handover={order.handover} />}
+
+              {order.status === "HANDOVER" || order.status === "ACTIVE" ? null : order.delivery ? (
                 <section className="space-y-1 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-indigo-900">
                   <p className="flex items-center gap-2 font-medium">
                     <Truck className="h-4 w-4" aria-hidden="true" />

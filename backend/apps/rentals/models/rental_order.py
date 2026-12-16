@@ -14,6 +14,7 @@ class RentalOrder(UUIDTimeStampedModel):
         CONTRACT_SIGNED = "CONTRACT_SIGNED", "Đã ký hợp đồng"
         PAID = "PAID", "Đã thanh toán, chờ chuẩn bị cây"
         PREPARED = "PREPARED", "Đã chuẩn bị cây, chờ giao"
+        HANDOVER = "HANDOVER", "Chờ khách xác nhận bàn giao"
         ACTIVE = "ACTIVE", "Đang trong kỳ thuê"
         COMPLETED = "COMPLETED", "Đã hoàn thành"
         CANCELLED = "CANCELLED", "Đã hủy"

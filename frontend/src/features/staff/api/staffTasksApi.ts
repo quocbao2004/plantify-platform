@@ -27,6 +27,13 @@ export const staffTasksApi = {
     return data.data;
   },
 
+  createHandover: async (
+    shipmentId: string,
+    payload: { photos: Record<string, string>; notes: string },
+  ): Promise<void> => {
+    await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/handover/`, payload);
+  },
+
   startMaintenance: async (taskId: string): Promise<AdminMaintenanceTask> => {
     const { data } = await httpClient.post<{ data: AdminMaintenanceTask }>(
       `${API_ENDPOINTS.RENTALS.MAINTENANCE_TASKS}${taskId}/start/`

@@ -43,6 +43,7 @@ const order: AdminRentalOrderDetail = {
   payment_deadline: null,
   first_payment: null,
   delivery: null,
+  handover: null,
   assigned_assets: [],
   details: [
     {

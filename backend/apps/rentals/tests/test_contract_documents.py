@@ -203,7 +203,7 @@ class ContractApiTests(TestCase):
                 self.assertEqual(response.status_code, status, response.data)
         self.assertFalse(RentalContract.objects.exists())
 
-    def test_signing_freezes_the_document_and_schedules_care(self):
+    def test_signing_freezes_the_document(self):
         contract = self.create_contract(
             content=document(variable("lessee.name"), text(" - "), variable("lessor.name"))
         )
@@ -213,7 +213,8 @@ class ContractApiTests(TestCase):
 
         self.order.refresh_from_db()
         self.assertEqual(self.order.status, RentalOrder.RentalStatus.CONTRACT_SIGNED)
-        self.assertTrue(contract.maintenance_tasks.exists())
+        # Lịch chăm sóc chỉ lập khi khách xác nhận bàn giao cây.
+        self.assertFalse(contract.maintenance_tasks.exists())
 
         LessorProfile.objects.update(name="Tên mới")
         printed = self.client.get(

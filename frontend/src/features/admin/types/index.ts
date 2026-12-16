@@ -408,6 +408,8 @@ export interface AdminShipment {
   notes?: string;
   items_count?: number;
   plant_names?: string[];
+  /** Cây cần chụp ảnh khi bàn giao, chỉ có ở vận đơn giao cây thuê. */
+  handover_assets?: { id: string; asset_code: string; plant_name: string; size: string }[];
   assigned_at?: string | null;
   scheduled_date?: string | null;
   delivered_at?: string | null;

@@ -30,6 +30,8 @@ vi.mock("@/features/rentals/api/rentalsApi", () => ({
     sendSigningCode: vi.fn(),
     sign: vi.fn(),
     pay: vi.fn(),
+    confirmHandover: vi.fn(),
+    rejectHandover: vi.fn(),
   },
 }));
 
@@ -62,6 +64,7 @@ const order: CustomerRentalOrder = {
   payment_deadline: null,
   first_payment: null,
   delivery: null,
+  handover: null,
   details: [
     {
       id: "d1",
@@ -393,6 +396,53 @@ describe("delivery", () => {
     expect(await screen.findByText(/Lịch giao: 01\/01\/2027, buổi chiều/)).toBeInTheDocument();
     expect(screen.getByText("Nhân viên giao: Shipper Một - 0902000011")).toBeInTheDocument();
     expect(screen.getByText("Đã chuẩn bị cây, chờ giao")).toBeInTheDocument();
+  });
+});
+
+describe("handover", () => {
+  const handover = {
+    id: "h1",
+    status: "PENDING" as const,
+    created_at: "2027-01-01T09:00:00+07:00",
+    items: [
+      { asset: "a1", asset_code: "KT-1", plant_name: "Kim tiền", size: "M", health: "Sinh trưởng tốt", photo: "http://img/kt-1.jpg" },
+    ],
+    notes: "Đặt cạnh cửa sổ",
+    staff_name: "Shipper Một",
+    responded_at: null,
+    reject_reason: "",
+  };
+  const handingOver = { ...order, status: "HANDOVER" as const, handover };
+  const listOf = (item: CustomerRentalOrder) =>
+    api.list.mockResolvedValue({ data: [item], pagination: { next: null, previous: null } });
+
+  it("shows each plant's photo and lets the customer confirm", async () => {
+    listOf(handingOver);
+    api.confirmHandover.mockResolvedValue(undefined);
+    renderAt("/orders");
+    const panel = await screen.findByRole("region", { name: "Biên bản bàn giao" });
+    expect(panel).toHaveTextContent("KT-1");
+    expect(screen.getByAltText("Ảnh cây KT-1 tại vị trí đặt")).toHaveAttribute("src", "http://img/kt-1.jpg");
+
+    listOf({ ...handingOver, status: "ACTIVE", handover: { ...handover, status: "CONFIRMED", responded_at: "2027-01-01T09:30:00+07:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận đã nhận cây" }));
+    await waitFor(() => expect(api.confirmHandover.mock.calls[0][0]).toBe("o1"));
+    expect(await screen.findByText(/Hợp đồng đã bắt đầu hiệu lực/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Xác nhận đã nhận cây" })).not.toBeInTheDocument();
+  });
+
+  it("asks for a reason before refusing", async () => {
+    listOf(handingOver);
+    api.rejectHandover.mockResolvedValue(undefined);
+    renderAt("/orders");
+    fireEvent.click(await screen.findByRole("button", { name: "Không đồng ý" }));
+    const send = screen.getByRole("button", { name: "Gửi lý do" });
+    expect(send).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Lý do không đồng ý/), { target: { value: "Cây gãy cành" } });
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(api.rejectHandover.mock.calls[0][0]).toEqual({ id: "o1", reason: "Cây gãy cành" }),
+    );
   });
 });
 

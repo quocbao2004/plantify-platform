@@ -4,6 +4,7 @@ export type RentalOrderStatus =
   | "CONTRACT_SIGNED"
   | "PAID"
   | "PREPARED"
+  | "HANDOVER"
   | "ACTIVE"
   | "COMPLETED"
   | "CANCELLED";
@@ -111,6 +112,17 @@ export interface RentalDelivery {
   staff_phone: string;
 }
 
+export interface RentalHandover {
+  id: string;
+  status: "PENDING" | "CONFIRMED" | "REJECTED";
+  created_at: string;
+  items: { asset: string; asset_code: string; plant_name: string; size: string; health: string; photo: string }[];
+  notes: string;
+  staff_name: string;
+  responded_at: string | null;
+  reject_reason: string;
+}
+
 export interface CustomerRentalOrder {
   id: string;
   order_code: string;
@@ -140,5 +152,6 @@ export interface CustomerRentalOrder {
   payment_deadline: string | null;
   first_payment: FirstPayment | null;
   delivery: RentalDelivery | null;
+  handover: RentalHandover | null;
   created_at: string;
 }

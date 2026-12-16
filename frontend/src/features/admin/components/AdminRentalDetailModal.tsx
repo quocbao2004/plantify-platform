@@ -134,6 +134,16 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
         : undefined,
     ],
     [T.ASSIGNED_ASSETS, order.assigned_assets.map((asset) => asset.asset_code).join(", ")],
+    [
+      T.HANDOVER,
+      order.handover
+        ? order.handover.status === "PENDING"
+          ? T.HANDOVER_PENDING(formatDateTime(order.handover.created_at))
+          : order.handover.status === "CONFIRMED"
+            ? T.HANDOVER_CONFIRMED(formatDateTime(order.handover.responded_at ?? order.handover.created_at))
+            : T.HANDOVER_REJECTED(order.handover.reject_reason)
+        : undefined,
+    ],
     [T.CUSTOMER_NOTES, order.notes],
     [T.CANCEL_REASON, order.cancel_reason],
   ];

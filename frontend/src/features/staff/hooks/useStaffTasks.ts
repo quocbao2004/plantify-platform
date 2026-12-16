@@ -35,6 +35,24 @@ export const useSubmitShipmentPOD = () => {
   });
 };
 
+export const useCreateHandover = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      shipmentId,
+      ...payload
+    }: {
+      shipmentId: string;
+      photos: Record<string, string>;
+      notes: string;
+    }) => staffTasksApi.createHandover(shipmentId, payload),
+    meta: { silentError: true, successMessage: MESSAGES.STAFF_HANDOVER_SENT },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};
+
 export const useStartMaintenance = () => {
   const queryClient = useQueryClient();
   return useMutation({
