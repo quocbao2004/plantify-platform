@@ -74,4 +74,48 @@ export const authApi = {
     const { data } = await httpClient.get<ApiUser>(API_ENDPOINTS.AUTH.ME);
     return normalizeUser(data);
   },
+
+  updateMe: async (payload: {
+    full_name?: string;
+    phone?: string;
+    otp_code?: string;
+    ward_address?: string;
+    street_address?: string;
+    id_card?: string;
+  }): Promise<User> => {
+    const { data } = await httpClient.patch<ApiUser | { data: ApiUser }>(
+      API_ENDPOINTS.AUTH.ME,
+      payload,
+    );
+    const userPayload =
+      data && typeof data === "object" && "data" in data ? data.data : data;
+    return normalizeUser(userPayload);
+  },
+
+  requestPhoneOtp: async (payload?: {
+    new_phone?: string;
+  }): Promise<{
+    message: string;
+    expires_in: number;
+    cooldown: number;
+    dev_otp?: string;
+  }> => {
+    const { data } = await httpClient.post<{
+      message: string;
+      expires_in: number;
+      cooldown: number;
+      dev_otp?: string;
+    }>(API_ENDPOINTS.AUTH.PHONE_OTP_REQUEST, payload ?? {});
+    return data;
+  },
+
+  verifyPhoneOtp: async (payload: {
+    otp_code: string;
+  }): Promise<{ verified: boolean; message: string }> => {
+    const { data } = await httpClient.post<{
+      verified: boolean;
+      message: string;
+    }>(API_ENDPOINTS.AUTH.PHONE_OTP_VERIFY, payload);
+    return data;
+  },
 };

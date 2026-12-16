@@ -3,6 +3,8 @@ from django.db import models
 from django.utils import timezone
 from apps.common.models.base import UUIDTimeStampedModel
 from apps.accounts.constants import (
+    ADDRESS_MAX_LENGTH,
+    ID_CARD_MAX_LENGTH,
     UserRole,
     PHONE_MAX_LENGTH,
     PHONE_REQUIRED_ERROR,
@@ -68,6 +70,29 @@ class User(AbstractBaseUser, PermissionsMixin, UUIDTimeStampedModel):
             "unique": PHONE_ALREADY_EXISTS_ERROR,
             "blank": PHONE_REQUIRED_ERROR,
         },
+    )
+    ward_address = models.CharField(
+        max_length=ADDRESS_MAX_LENGTH,
+        blank=True,
+        default="",
+        verbose_name="Phường / Xã, Quận / Huyện",
+    )
+    street_address = models.CharField(
+        max_length=ADDRESS_MAX_LENGTH,
+        blank=True,
+        default="",
+        verbose_name="Số nhà, tên đường",
+    )
+    address = models.TextField(
+        blank=True,
+        default="",
+        verbose_name="Địa chỉ đầy đủ",
+    )
+    id_card = models.CharField(
+        max_length=ID_CARD_MAX_LENGTH,
+        blank=True,
+        default="",
+        verbose_name="Số CCCD / CMND",
     )
     role = models.CharField(
         max_length=20,
