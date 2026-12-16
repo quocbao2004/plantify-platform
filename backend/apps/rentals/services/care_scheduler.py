@@ -118,6 +118,7 @@ def generate_maintenance_schedule(
 
 
 @transaction.atomic
+@transaction.atomic
 def create_issue_maintenance_task(
     contract: RentalContract,
     *,
@@ -134,6 +135,19 @@ def create_issue_maintenance_task(
             datetime.combine(target_date, time(hour=DEFAULT_CARE_HOUR)),
             timezone.get_current_timezone(),
         )
+
+    # Một hợp đồng chỉ cần một lượt kiểm tra sự cố đang chờ: báo thêm thì ghi vào lượt đó.
+    open_check = (
+        contract.maintenance_tasks.select_for_update()
+        .filter(task_type=MaintenanceTask.TaskType.ISSUE_CHECK, status=MaintenanceTask.TaskStatus.SCHEDULED)
+        .order_by("scheduled_date")
+        .first()
+    )
+    if open_check:
+        open_check.notes = f"{open_check.notes}\n{description.strip()}".strip()
+        open_check.scheduled_date = min(open_check.scheduled_date, scheduled_date)
+        open_check.save(update_fields=["notes", "scheduled_date", "updated_at"])
+        return open_check
 
     task = MaintenanceTask.objects.create(
         rental_contract=contract,

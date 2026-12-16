@@ -88,6 +88,26 @@ class ReportWeakPlantTests(CareReportTestCase):
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["data"]["task_type"], TaskType.ISSUE_CHECK)
 
+    def report_weak(self, text):
+        return self.client.post(self.url("rental-contract-report-issue", self.contract.pk), {"description": text}, format="json")
+
+    def test_reports_before_the_visit_join_one_issue_check(self):
+        self.client.post(self.url("maintenance-task-dispute", self.task.pk), {"feedback": "Lá KT-1 vẫn bụi"}, format="json")
+        response = self.report_weak("Cây KT-0 vàng lá")
+        self.assertEqual(response.status_code, 201, response.data)
+        checks = self.contract.maintenance_tasks.filter(task_type=TaskType.ISSUE_CHECK)
+        self.assertEqual(checks.count(), 1)
+        self.assertIn("Lá KT-1 vẫn bụi", checks.get().notes)
+        self.assertIn("Cây KT-0 vàng lá", checks.get().notes)
+
+    def test_a_report_after_the_check_started_gets_its_own_visit(self):
+        self.report_weak("Cây KT-0 vàng lá")
+        self.contract.maintenance_tasks.filter(task_type=TaskType.ISSUE_CHECK).update(
+            status=MaintenanceTask.TaskStatus.IN_PROGRESS
+        )
+        self.report_weak("Cây KT-1 rụng lá")
+        self.assertEqual(self.contract.maintenance_tasks.filter(task_type=TaskType.ISSUE_CHECK).count(), 2)
+
     def test_no_report_once_the_contract_has_ended(self):
         RentalContract.objects.filter(pk=self.contract.pk).update(status=RentalContract.ContractStatus.COMPLETED)
         response = self.client.post(
