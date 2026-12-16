@@ -9,6 +9,10 @@ export const STORAGE_KEYS = {
 
 export const APP_ROUTES = {
   STAFF_TASKS: "/staff/tasks",
+  CATALOG: "/catalog",
+  CHECKOUT: "/checkout",
+  CART: "/cart",
+  PROFILE: "/profile",
 } as const;
 
 export { LABELS, PRODUCT_LABELS } from "./labels";

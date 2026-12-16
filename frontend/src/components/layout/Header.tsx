@@ -73,9 +73,6 @@ export function Header() {
             <LinkCommon to="/catalog?search=ch%E1%BA%ADu">
               {LABELS.navigation.ACCESSORIES}
             </LinkCommon>
-            <LinkCommon href="/#featured">
-              {LABELS.navigation.OFFERS}
-            </LinkCommon>
             <LinkCommon href="/#plant-care">
               {LABELS.navigation.CARE}
             </LinkCommon>
@@ -247,9 +244,6 @@ export function Header() {
             <LinkCommon to="/catalog">{LABELS.navigation.PLANTS}</LinkCommon>
             <LinkCommon to="/catalog?search=ch%E1%BA%ADu">
               {LABELS.navigation.ACCESSORIES}
-            </LinkCommon>
-            <LinkCommon href="/#featured">
-              {LABELS.navigation.OFFERS}
             </LinkCommon>
             <LinkCommon href="/#plant-care">
               {LABELS.navigation.CARE}

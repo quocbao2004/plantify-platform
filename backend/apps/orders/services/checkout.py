@@ -23,10 +23,20 @@ def _generate_order_code() -> str:
 
 def load_variants(items, *, lock=False):
     variants = PlantsDetail.objects.filter(pk__in=[item["plant_detail"] for item in items])
-    variants = variants.select_related("plant__category").order_by("pk")
+    variants = variants.select_related("plant__category").prefetch_related("media").order_by("pk")
     if lock:
         variants = variants.select_for_update(of=("self",))
     return {variant.pk: variant for variant in variants}
+
+
+def _get_variant_primary_image(variant):
+    if variant is None:
+        return None
+    media_items = list(variant.media.all())
+    image_items = [m for m in media_items if m.media_type == "IMAGE"] or media_items
+    primary = next((m for m in image_items if m.is_primary), None)
+    chosen = primary or (image_items[0] if image_items else None)
+    return chosen.file_url if chosen else None
 
 
 def get_sale_price(variant):
@@ -62,6 +72,9 @@ def quote_cart(items, shipping_district: str = ""):
             "name": variant.plant.name if price is not None else None,
             "slug": variant.plant.slug if price is not None else None,
             "size": variant.size if price is not None else "",
+            "sku": variant.sku if price is not None else "",
+            "category_name": variant.plant.category.name if price is not None and variant.plant.category else "",
+            "primary_image": _get_variant_primary_image(variant) if price is not None else None,
             "unit_price": str(price) if price is not None else None,
             "line_total": str(line_total),
             "available_quantity": variant.stock_quantity if price is not None else 0,
