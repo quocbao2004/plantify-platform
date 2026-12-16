@@ -8,6 +8,8 @@ from apps.rentals.constants.orders import REJECT_REASON_REQUIRED_ERROR
 from apps.rentals.models import RentalOrder
 from apps.rentals.permissions import IsRentalAdmin, is_rental_admin
 from apps.rentals.serializers.requests import (
+    AssetChoiceSerializer,
+    AssignAssetsInputSerializer,
     CancelRentalOrderSerializer,
     RentalQuoteInputSerializer,
     RentalQuoteSerializer,
@@ -16,6 +18,7 @@ from apps.rentals.serializers.requests import (
 )
 from apps.chat.limits import client_address
 from apps.payments.services.rental_payments import start_rental_payment
+from apps.rentals.services.asset_assignment import assign_assets, assignable_assets
 from apps.rentals.services.rental_requests import (
     approve_rental_order,
     cancel_rental_order,
@@ -67,6 +70,39 @@ class RentalOrderApproveView(APIView):
             "status": contract.rental_order.status,
             "contract": contract.pk,
         })
+
+
+class RentalOrderAssetsView(APIView):
+    """The warehouse picks real plants for a paid order and books the delivery."""
+
+    permission_classes = [IsRentalAdmin]
+
+    def get(self, request, pk):
+        order = get_object_or_404(RentalOrder, pk=pk)
+        return Response({
+            "lines": [
+                {
+                    "detail": str(line.pk),
+                    "plant_name": line.plant_detail.plant.name,
+                    "plant_size": line.plant_detail.size,
+                    "quantity": line.quantity,
+                    "picked": AssetChoiceSerializer(picked, many=True).data,
+                    "free": AssetChoiceSerializer(free, many=True).data,
+                }
+                for line, picked, free in assignable_assets(order).values()
+            ],
+        })
+
+    def post(self, request, pk):
+        data = AssignAssetsInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        shipment = assign_assets(
+            get_object_or_404(RentalOrder, pk=pk),
+            asset_ids=data.validated_data["assets"],
+            delivery_date=data.validated_data["delivery_date"],
+            slot=data.validated_data["slot"],
+        )
+        return Response({"ship_code": shipment.ship_code, "scheduled_date": shipment.scheduled_date})
 
 
 class RentalOrderPayView(APIView):

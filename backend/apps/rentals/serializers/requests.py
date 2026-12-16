@@ -28,6 +28,8 @@ from apps.rentals.models import RentalContract, RentalOrder, RentalOrderDetail
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.rentals.services.availability import available_quantity, load_variants
+from apps.rentals.constants.assignment import DeliverySlot
+from apps.rentals.services.asset_assignment import delivery_shipment, slot_of
 from apps.rentals.services.first_payment import first_payment_for, open_payment_filter
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
 from apps.rentals.utils.rental_periods import rental_end_date
@@ -195,6 +197,7 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
     contract = CustomerRentalContractSerializer(read_only=True)
     payment_plan_display = serializers.CharField(source="get_payment_plan_display", read_only=True)
     first_payment = serializers.SerializerMethodField()
+    delivery = serializers.SerializerMethodField()
 
     class Meta:
         model = RentalOrder
@@ -217,13 +220,37 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "contract",
             "payment_deadline",
             "first_payment",
+            "delivery",
             "created_at",
         ]
         read_only_fields = fields
 
+    def get_delivery(self, order) -> dict | None:
+        """The booked delivery of the plants, once the warehouse has picked them."""
+        if order.status != RentalOrder.RentalStatus.PREPARED:
+            return None
+        shipment = delivery_shipment(order)
+        if shipment is None:
+            return None
+        slot = slot_of(shipment.scheduled_date)
+        return {
+            "ship_code": shipment.ship_code,
+            "status": shipment.status,
+            "status_display": shipment.get_status_display(),
+            "scheduled_date": shipment.scheduled_date,
+            "slot": slot,
+            "slot_display": DeliverySlot(slot).label if slot else "",
+            "staff_name": shipment.staff.user.full_name if shipment.staff else "",
+            "staff_phone": shipment.staff.user.phone if shipment.staff else "",
+        }
+
     def get_first_payment(self, order) -> dict | None:
         """Amounts and the state of the VNPay payment, once the contract is signed."""
-        statuses = (RentalOrder.RentalStatus.CONTRACT_SIGNED, RentalOrder.RentalStatus.PAID)
+        statuses = (
+            RentalOrder.RentalStatus.CONTRACT_SIGNED,
+            RentalOrder.RentalStatus.PAID,
+            RentalOrder.RentalStatus.PREPARED,
+        )
         contract = getattr(order, "contract", None)
         if order.status not in statuses or contract is None:
             return None
@@ -280,9 +307,10 @@ class AdminRentalOrderSerializer(CustomerRentalOrderSerializer):
 
 class AdminRentalOrderDetailSerializer(AdminRentalOrderSerializer):
     available_quantities = serializers.SerializerMethodField()
+    assigned_assets = serializers.SerializerMethodField()
 
     class Meta(AdminRentalOrderSerializer.Meta):
-        fields = [*AdminRentalOrderSerializer.Meta.fields, "available_quantities"]
+        fields = [*AdminRentalOrderSerializer.Meta.fields, "available_quantities", "assigned_assets"]
         read_only_fields = fields
 
     def get_available_quantities(self, order) -> dict[str, int]:
@@ -292,6 +320,27 @@ class AdminRentalOrderDetailSerializer(AdminRentalOrderSerializer):
         lines = order.details.all()
         variants = load_variants(line.plant_detail_id for line in lines)
         return {str(line.pk): available_quantity(variants[line.plant_detail_id]) for line in lines}
+
+    def get_assigned_assets(self, order) -> list[dict]:
+        return [
+            {"id": str(link.asset_id), "asset_code": link.asset.asset_code, "detail": str(link.detail_id)}
+            for link in order.assets.select_related("asset")
+        ]
+
+
+class AssetChoiceSerializer(serializers.Serializer):
+    id = serializers.UUIDField()
+    asset_code = serializers.CharField()
+    health_condition = serializers.CharField()
+    health_display = serializers.CharField(source="get_health_condition_display")
+    current_location = serializers.CharField()
+    notes = serializers.CharField()
+
+
+class AssignAssetsInputSerializer(serializers.Serializer):
+    assets = serializers.ListField(child=serializers.UUIDField(), allow_empty=False, max_length=500)
+    delivery_date = serializers.DateField()
+    slot = serializers.ChoiceField(choices=DeliverySlot.choices)
 
 
 class SurveyNotesSerializer(serializers.ModelSerializer):

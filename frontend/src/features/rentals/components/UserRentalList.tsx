@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, FileText, PenLine, Sprout, XCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, PenLine, Sprout, Truck, XCircle } from "lucide-react";
 import {
   BadgeCommon,
   ButtonCommon,
@@ -145,7 +145,20 @@ export function UserRentalList() {
                 </p>
               )}
 
-              {order.first_payment && <FirstPaymentPanel order={order} payment={order.first_payment} />}
+              {order.delivery ? (
+                <section className="space-y-1 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-indigo-900">
+                  <p className="flex items-center gap-2 font-medium">
+                    <Truck className="h-4 w-4" aria-hidden="true" />
+                    {T.DELIVERY_BOOKED(formatDateOnly(order.delivery.scheduled_date), order.delivery.slot_display)}
+                  </p>
+                  {order.delivery.staff_name ? (
+                    <p className="text-xs">{T.DELIVERY_STAFF(order.delivery.staff_name, order.delivery.staff_phone)}</p>
+                  ) : null}
+                  <p className="text-xs text-indigo-700">{T.DELIVERY_CODE(order.delivery.ship_code)}</p>
+                </section>
+              ) : (
+                order.first_payment && <FirstPaymentPanel order={order} payment={order.first_payment} />
+              )}
 
               <ul className="divide-y divide-surface-100">
                 {order.details.map((item) => (

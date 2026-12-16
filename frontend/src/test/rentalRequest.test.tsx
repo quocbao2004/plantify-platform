@@ -61,6 +61,7 @@ const order: CustomerRentalOrder = {
   cancel_reason: "",
   payment_deadline: null,
   first_payment: null,
+  delivery: null,
   details: [
     {
       id: "d1",
@@ -365,6 +366,34 @@ describe("first payment", () => {
     expect(screen.queryByText("Đang chờ VNPay xác nhận thanh toán...")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Thanh toán qua VNPay" })).not.toBeInTheDocument();
   }, 10000);
+});
+
+describe("delivery", () => {
+  it("tells the customer when the plants arrive", async () => {
+    api.list.mockResolvedValue({
+      data: [
+        {
+          ...order,
+          status: "PREPARED",
+          delivery: {
+            ship_code: "SHIP-1",
+            status: "ASSIGNED",
+            status_display: "Đã phân công",
+            scheduled_date: "2027-01-01T13:30:00+07:00",
+            slot: "AFTERNOON",
+            slot_display: "Buổi chiều (13:30 – 17:30)",
+            staff_name: "Shipper Một",
+            staff_phone: "0902000011",
+          },
+        },
+      ],
+      pagination: { next: null, previous: null },
+    });
+    renderAt("/orders");
+    expect(await screen.findByText(/Lịch giao: 01\/01\/2027, buổi chiều/)).toBeInTheDocument();
+    expect(screen.getByText("Nhân viên giao: Shipper Một - 0902000011")).toBeInTheDocument();
+    expect(screen.getByText("Đã chuẩn bị cây, chờ giao")).toBeInTheDocument();
+  });
 });
 
 describe("contract signing", () => {

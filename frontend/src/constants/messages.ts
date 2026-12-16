@@ -86,6 +86,7 @@ export const MESSAGES = {
   RENTAL_SURVEY_SAVED: "Đã lưu ghi chú khảo sát.",
   RENTAL_SURVEY_SAVE_ERROR: "Không thể lưu ghi chú khảo sát. Vui lòng thử lại.",
   RENTAL_APPROVED: "Đã duyệt đơn và tạo hợp đồng dự thảo.",
+  RENTAL_PLANTS_ASSIGNED: "Đã gán cây và tạo vận đơn giao.",
   RENTAL_APPROVE_ERROR: "Không thể duyệt đơn thuê. Vui lòng thử lại.",
   RENTAL_ORDER_CANCELLED: "Đã hủy đơn thuê.",
   RENTAL_ORDER_CANCEL_ERROR: "Không thể hủy đơn thuê. Vui lòng thử lại.",
