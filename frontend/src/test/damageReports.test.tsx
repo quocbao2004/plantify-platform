@@ -130,6 +130,23 @@ describe("Quản lý đánh giá hư hỏng", () => {
   });
 });
 
+describe("Thẻ biên bản khi khách khiếu nại", () => {
+  it("đổi cây xong nhưng còn khiếu nại thì nhãn báo khiếu nại", async () => {
+    vi.mocked(adminDamageApi.list).mockResolvedValue([
+      {
+        ...report,
+        status: "RESOLVED",
+        status_display: "Đã xử lý",
+        compensation_status: "DISPUTED",
+        compensation_status_display: "Khách đang khiếu nại",
+      },
+    ]);
+    wrap(<AdminDamageReportsPage />);
+    expect(await screen.findByText("Khách đang khiếu nại")).toBeTruthy();
+    expect(screen.queryByText("Đã xử lý")).toBeNull();
+  });
+});
+
 describe("Khách xem hư hỏng và khiếu nại", () => {
   it("khách khiếu nại khoản bồi thường còn trong hạn", async () => {
     const deadline = new Date(Date.now() + 86_400_000).toISOString();
@@ -145,6 +162,7 @@ describe("Khách xem hư hỏng và khiếu nại", () => {
         compensation_status: "PENDING",
         compensation_status_display: "Chờ khách khiếu nại",
         complaint_deadline: deadline,
+        assessment_notes: "Thân gãy do va đập",
         replacement_asset_code: "KT-9",
         replacement_date: "2026-12-17T02:00:00Z",
       },
@@ -153,6 +171,7 @@ describe("Khách xem hư hỏng và khiếu nại", () => {
     wrap(<DamageNotices contractId="c-1" />);
 
     expect(await screen.findByText(R.DAMAGE_RESULT("Do khách", "Nặng"))).toBeTruthy();
+    expect(screen.getByText(R.DAMAGE_REASON("Thân gãy do va đập"))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: R.DAMAGE_COMPLAIN }));
     fireEvent.change(screen.getByLabelText(R.DAMAGE_COMPLAIN_LABEL), { target: { value: "Cây yếu từ trước" } });
     fireEvent.click(screen.getByRole("button", { name: R.DAMAGE_COMPLAIN_SEND }));

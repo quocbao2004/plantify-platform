@@ -69,9 +69,16 @@ def open_reports_for_visit(task: MaintenanceTask) -> list[PlantDamageReport]:
                 source_task=task,
                 evidence_photo=item.photo,
                 staff_notes=item.notes,
+                # Ghi giá bán ngay khi lập để quản lý thấy trước tiền bồi thường lúc đánh giá.
+                reference_price=_sale_price(task.rental_contract.rental_order_id, item.asset_id),
             )
         )
     return created
+
+
+def _sale_price(order_id, asset_id) -> Decimal:
+    link = RentalOrderAsset.objects.select_related("detail__plant_detail").get(rental_order=order_id, asset=asset_id)
+    return link.detail.plant_detail.sale_price or Decimal("0")
 
 
 def _link(report: PlantDamageReport) -> RentalOrderAsset:
@@ -146,7 +153,8 @@ def assess_damage(
     report.assessment_notes = notes.strip()
     report.assessed_by = user
     report.assessed_at = now
-    report.reference_price = _link(report).detail.plant_detail.sale_price or Decimal("0")
+    if not report.reference_price:
+        report.reference_price = _sale_price(report.contract.rental_order_id, report.asset_id)
     if cause == PlantDamageReport.Cause.CUSTOMER:
         report.compensation_amount = (report.reference_price * COMPENSATION_RATE[severity]).quantize(
             Decimal("1"), rounding=ROUND_HALF_UP

@@ -45,6 +45,7 @@ function DamageNotice({ report, contractId }: { report: PlantDamageReport; contr
       <p className="font-semibold">{T.DAMAGE_TITLE(report.asset_code, report.plant_name)}</p>
       {report.status === "PENDING_REVIEW" ? <p>{T.DAMAGE_REVIEWING}</p> : null}
       {report.cause ? <p>{T.DAMAGE_RESULT(report.cause_display, report.severity_display)}</p> : null}
+      {report.assessment_notes ? <p>{T.DAMAGE_REASON(report.assessment_notes)}</p> : null}
       {report.status === "REPLACING" && report.replacement_date ? (
         <p>{T.DAMAGE_REPLACING(report.replacement_asset_code, formatDateOnly(report.replacement_date))}</p>
       ) : null}

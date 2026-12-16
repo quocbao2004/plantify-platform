@@ -67,9 +67,16 @@ export function AdminDamageReportsPage() {
                     {report.contract_code} · {report.customer_name} · {report.customer_phone}
                   </p>
                 </div>
-                <BadgeCommon variant={STATUS_VARIANT[report.status]} size="sm">
-                  {report.status_display}
-                </BadgeCommon>
+                {/* Đổi cây xong nhưng khách còn khiếu nại thì việc chưa xong: nhãn theo khiếu nại. */}
+                {report.compensation_status === "DISPUTED" ? (
+                  <BadgeCommon variant="warning" size="sm">
+                    {report.compensation_status_display}
+                  </BadgeCommon>
+                ) : (
+                  <BadgeCommon variant={STATUS_VARIANT[report.status]} size="sm">
+                    {report.status_display}
+                  </BadgeCommon>
+                )}
               </div>
               <ReportSummary report={report} />
               <div className="flex justify-end">
@@ -97,6 +104,7 @@ function ReportSummary({ report }: { report: PlantDamageReport }) {
       <p>{T.FOUND_ON(formatDateOnly(report.created_at), report.source_task_code)}</p>
       {report.staff_notes ? <p>{T.STAFF_NOTES(report.staff_notes)}</p> : null}
       {report.cause ? <p className="font-medium text-surface-800">{T.RESULT(report.cause_display, report.severity_display)}</p> : null}
+      {report.assessment_notes ? <p>{report.assessment_notes}</p> : null}
       {report.compensation_status !== "NONE" ? (
         <p>{T.COMPENSATION(formatCurrencyVND(Number(report.compensation_amount)), report.compensation_status_display)}</p>
       ) : null}

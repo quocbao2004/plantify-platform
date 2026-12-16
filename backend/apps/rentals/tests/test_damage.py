@@ -48,6 +48,8 @@ class OpenReportTests(DamageTestCase):
         self.assertEqual(self.report.source_task, self.task)
         listed = self.admin_client.get(self.url("damage-report-list"), {"status": "PENDING_REVIEW"}).data["data"]
         self.assertEqual([r["asset_code"] for r in listed], ["KT-1"])
+        # Giá bán có sẵn để form đánh giá tính trước tiền bồi thường.
+        self.assertEqual(Decimal(listed[0]["reference_price"]), Decimal("600000"))
 
     def test_the_same_plant_is_not_reported_twice_while_open(self):
         visit = MaintenanceTask.objects.create(

@@ -540,6 +540,7 @@ export const LABELS = {
     DAMAGE_TITLE: (code: string, name: string) => `Cây ${code} - ${name} bị hư hại`,
     DAMAGE_REVIEWING: "Cửa hàng đang đánh giá nguyên nhân và mức độ.",
     DAMAGE_RESULT: (cause: string, severity: string) => `Kết luận: ${cause}, mức ${severity.toLowerCase()}.`,
+    DAMAGE_REASON: (notes: string) => `Căn cứ: ${notes}`,
     DAMAGE_REPLACING: (code: string, date: string) => `Cửa hàng sẽ đổi sang cây ${code} ngày ${date}.`,
     DAMAGE_REPLACED: (code: string) => `Đã đổi sang cây ${code}.`,
     DAMAGE_BILL: (amount: string) => `Khoản bồi thường: ${amount}, trừ vào tiền cọc khi kết thúc hợp đồng.`,
