@@ -5,6 +5,7 @@ from .rental_contract import RentalContract
 from .contract_signature import ContractSignature
 from .maintenance_task import MaintenanceTask
 from .ship_plants import ShipPlants
+from .rental_order_asset import RentalOrderAsset
 
 __all__ = [
     "ContractSignature",
@@ -12,6 +13,7 @@ __all__ = [
     "LessorProfile",
     "RentalOrder",
     "RentalOrderDetail",
+    "RentalOrderAsset",
     "RentalContract",
     "MaintenanceTask",
     "ShipPlants",

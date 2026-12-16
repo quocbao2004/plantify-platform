@@ -3,6 +3,7 @@ export type RentalOrderStatus =
   | "APPROVED"
   | "CONTRACT_SIGNED"
   | "PAID"
+  | "PREPARED"
   | "ACTIVE"
   | "COMPLETED"
   | "CANCELLED";
@@ -98,6 +99,18 @@ export interface FirstPayment {
   can_pay: boolean;
 }
 
+/** Lịch giao cây sau khi kho đã chọn cây cho đơn. */
+export interface RentalDelivery {
+  ship_code: string;
+  status: string;
+  status_display: string;
+  scheduled_date: string;
+  slot: "MORNING" | "AFTERNOON" | "";
+  slot_display: string;
+  staff_name: string;
+  staff_phone: string;
+}
+
 export interface CustomerRentalOrder {
   id: string;
   order_code: string;
@@ -126,5 +139,6 @@ export interface CustomerRentalOrder {
   /** Hạn thanh toán lần đầu, có sau khi khách ký. */
   payment_deadline: string | null;
   first_payment: FirstPayment | null;
+  delivery: RentalDelivery | null;
   created_at: string;
 }

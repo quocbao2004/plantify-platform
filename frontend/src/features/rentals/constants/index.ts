@@ -42,6 +42,7 @@ export const RENTAL_STATUS_CONFIG: Record<
   APPROVED: { label: T.STATUS_APPROVED, variant: "info", dotColor: "bg-sky-500" },
   CONTRACT_SIGNED: { label: T.STATUS_CONTRACT_SIGNED, variant: "info", dotColor: "bg-blue-500" },
   PAID: { label: T.STATUS_PAID, variant: "success", dotColor: "bg-teal-500" },
+  PREPARED: { label: T.STATUS_PREPARED, variant: "info", dotColor: "bg-indigo-500" },
   ACTIVE: { label: T.STATUS_ACTIVE, variant: "success", dotColor: "bg-emerald-500" },
   COMPLETED: { label: T.STATUS_COMPLETED, variant: "neutral", dotColor: "bg-surface-400" },
   CANCELLED: { label: T.STATUS_CANCELLED, variant: "error", dotColor: "bg-rose-500" },

@@ -1,6 +1,12 @@
 import { API_ENDPOINTS } from "@/constants";
 import { httpClient } from "@/services/api";
-import type { AdminRentalOrder, AdminRentalOrderDetail, AdminRentalQueryParams } from "../types";
+import type {
+  AdminRentalOrder,
+  AdminRentalOrderDetail,
+  AdminRentalQueryParams,
+  AssetChoices,
+  DeliverySlot,
+} from "../types";
 
 const ORDERS = API_ENDPOINTS.RENTALS.ORDERS;
 
@@ -19,6 +25,14 @@ export const adminRentalsApi = {
   },
   approve: async (id: string): Promise<void> => {
     await httpClient.post(`${ORDERS}${id}/approve/`);
+  },
+  assets: async (id: string) =>
+    (await httpClient.get<AssetChoices>(`${ORDERS}${id}/assets/`)).data,
+  assignAssets: async (
+    id: string,
+    payload: { assets: string[]; delivery_date: string; slot: DeliverySlot },
+  ): Promise<void> => {
+    await httpClient.post(`${ORDERS}${id}/assets/`, payload);
   },
   cancel: async (id: string, reason: string): Promise<void> => {
     await httpClient.post(`${ORDERS}${id}/cancel/`, { reason });

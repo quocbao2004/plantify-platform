@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ClipboardCheck, FileText } from "lucide-react";
+import { ClipboardCheck, FileText, Truck } from "lucide-react";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { ModalCommon } from "@/components/common/ModalCommon";
@@ -12,13 +12,14 @@ import { useContractDocument } from "../hooks/useAdminContracts";
 import { useAdminRental, useApproveRental, useCancelRental, useSaveSurvey } from "../hooks/useAdminRentals";
 import type { AdminRentalOrderDetail } from "../types";
 import { ContractPreviewModal } from "./contracts/ContractPreviewModal";
+import { AssignPlantsPanel } from "./AssignPlantsPanel";
 import { LoadState } from "./contracts/LoadState";
 
 const T = LABELS.adminRentals;
 const MAX_SURVEY_LENGTH = 2000;
 const MAX_REASON_LENGTH = 500;
 
-type Step = "view" | "approve" | "cancel";
+type Step = "view" | "approve" | "cancel" | "assign";
 
 interface AdminRentalDetailModalProps {
   orderId: string;
@@ -73,6 +74,11 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
   // Khớp với máy chủ: hủy được cho tới khi hợp đồng được ký.
   const canCancel =
     isPending || (order.status === "APPROVED" && (!contract || contract.status === "DRAFT"));
+  // Khớp với máy chủ: đổi được cây cho tới khi vận đơn rời kho.
+  const canAssign =
+    order.status === "PAID" ||
+    (order.status === "PREPARED" &&
+      (order.delivery === null || ["PENDING", "ASSIGNED"].includes(order.delivery.status)));
   const trimmedNotes = notes.trim();
   const notesChanged = trimmedNotes !== order.survey_notes;
   const review = { id: order.id, ...(notesChanged ? { surveyNotes: trimmedNotes } : {}) };
@@ -108,7 +114,7 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
     [
       T.FIRST_PAYMENT,
       order.first_payment
-        ? order.status === "PAID"
+        ? order.status !== "CONTRACT_SIGNED"
           ? T.PAID_AT(
               formatCurrencyVND(Number(order.first_payment.total)),
               order.first_payment.paid_at ? formatDateTime(order.first_payment.paid_at) : "",
@@ -116,9 +122,29 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
           : T.UNPAID(formatCurrencyVND(Number(order.first_payment.total)))
         : undefined,
     ],
+    [
+      T.DELIVERY,
+      order.delivery
+        ? T.DELIVERY_VALUE(
+            formatDateOnly(order.delivery.scheduled_date),
+            order.delivery.slot_display,
+            order.delivery.ship_code,
+            order.delivery.staff_name,
+          )
+        : undefined,
+    ],
+    [T.ASSIGNED_ASSETS, order.assigned_assets.map((asset) => asset.asset_code).join(", ")],
     [T.CUSTOMER_NOTES, order.notes],
     [T.CANCEL_REASON, order.cancel_reason],
   ];
+
+  if (step === "assign") {
+    return (
+      <div className="text-sm">
+        <AssignPlantsPanel order={order} onDone={() => setStep("view")} onBack={() => setStep("view")} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5 text-sm">
@@ -237,6 +263,15 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
                 <ButtonCommon disabled={hasShortage} onClick={() => setStep("approve")}>
                   <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                   {T.APPROVE}
+                </ButtonCommon>
+              ) : null}
+              {canAssign ? (
+                <ButtonCommon
+                  variant={order.status === "PAID" ? "primary" : "outline"}
+                  onClick={() => setStep("assign")}
+                >
+                  <Truck className="h-4 w-4" aria-hidden="true" />
+                  {order.status === "PAID" ? T.ASSIGN : T.REASSIGN}
                 </ButtonCommon>
               ) : null}
               {contract ? (

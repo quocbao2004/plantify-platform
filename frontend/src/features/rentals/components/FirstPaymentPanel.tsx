@@ -23,7 +23,7 @@ export function FirstPaymentPanel({ order, payment }: FirstPaymentPanelProps) {
     meta: { silentError: true },
   });
 
-  const paid = order.status === "PAID";
+  const paid = order.status !== "CONTRACT_SIGNED";
   const timeLeft =
     !paid && order.payment_deadline ? signingTimeLeft(order.payment_deadline) : undefined;
   const rows: [string, string][] = [

@@ -14,6 +14,8 @@ vi.mock("@/features/admin/api/adminRentalsApi", () => ({
     saveSurvey: vi.fn(),
     approve: vi.fn(),
     cancel: vi.fn(),
+    assets: vi.fn(),
+    assignAssets: vi.fn(),
   },
 }));
 
@@ -40,6 +42,8 @@ const order: AdminRentalOrderDetail = {
   cancel_reason: "",
   payment_deadline: null,
   first_payment: null,
+  delivery: null,
+  assigned_assets: [],
   details: [
     {
       id: "d1",
@@ -156,6 +160,49 @@ describe("AdminRentalsPage", () => {
     expect(screen.queryByRole("button", { name: "Duyệt đơn" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hủy đơn" })).not.toBeInTheDocument();
     expect(button("Xem hợp đồng")).toBeInTheDocument();
+  });
+
+  it("picks healthy plants for a paid order and books the delivery", async () => {
+    const paid: AdminRentalOrderDetail = {
+      ...order,
+      status: "PAID",
+      available_quantities: {},
+      contract: { id: "c1", contract_code: "HD-001", status: "ACTIVE", sign_deadline: null, signed_date: "2026-12-15T10:00:00+07:00" },
+    };
+    const asset = (id: string) => ({
+      id,
+      asset_code: id.toUpperCase(),
+      health_condition: "EXCELLENT",
+      health_display: "Sinh trưởng tốt",
+      current_location: "Kho trung tâm",
+      notes: "",
+    });
+    api.get.mockResolvedValue(paid);
+    api.assets.mockResolvedValue({
+      lines: [
+        { detail: "d1", plant_name: "Kim tiền", plant_size: "M", quantity: 2, picked: [], free: ["kt-1", "kt-2", "kt-3"].map(asset) },
+      ],
+    });
+    api.assignAssets.mockResolvedValue(undefined);
+    await openOrder();
+
+    fireEvent.click(button("Gán cây và hẹn giao"));
+    const save = await screen.findByRole("button", { name: "Lưu và tạo vận đơn" });
+    fireEvent.click(screen.getByLabelText(/KT-1/));
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/KT-3/));
+    // Đủ số cây thì không chọn thêm được.
+    expect(screen.getByLabelText(/KT-2/)).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Buổi giao/), { target: { value: "AFTERNOON" } });
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(api.assignAssets).toHaveBeenCalledWith("o1", {
+        assets: ["kt-1", "kt-3"],
+        delivery_date: "2027-01-01",
+        slot: "AFTERNOON",
+      }),
+    );
   });
 
   it("filters by status and search text", async () => {
