@@ -77,6 +77,7 @@ def _rental_orders():
         "details__plant_detail__media",
         "contract__transactions",
         "handovers__created_by",
+        "contract__extensions",
     )
 
 

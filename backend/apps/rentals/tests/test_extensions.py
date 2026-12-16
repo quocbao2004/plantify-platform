@@ -149,6 +149,20 @@ class PaymentTests(ExtensionTestCase):
             self.contract.maintenance_tasks.filter(scheduled_date__date__gt=self.end).exists()
         )
 
+    def test_order_lists_each_term_once_extended(self):
+        listed = lambda: self.client.get(self.url("rental-order-list")).data["data"][0]["terms"]
+        self.assertEqual(listed(), [])
+        self.pay()
+        self.ipn(Transaction.objects.get(transaction_type=Transaction.TransactionType.RENTAL_RECURRING))
+        first, extended = listed()
+        self.assertEqual(str(first["end_date"]), str(self.end))
+        self.assertIsNone(first["months"])
+        self.assertEqual(Decimal(first["amount"]), Decimal(self.order.total_rental_amount))
+        self.assertEqual(extended["months"], 1)
+        self.assertEqual(str(extended["start_date"]), str(self.end + timedelta(days=1)))
+        self.assertEqual(str(extended["end_date"]), str(self.extension.new_end_date))
+        self.assertEqual(Decimal(extended["amount"]), Decimal("300000"))
+
     def test_new_term_care_continues_from_the_last_visit(self):
         """Lượt đầu kỳ mới cách lượt cuối kỳ cũ đúng một chu kỳ (14 ngày), không bị hở."""
         self.contract.maintenance_tasks.all().delete()

@@ -45,6 +45,7 @@ const order: AdminRentalOrderDetail = {
   first_payment: null,
   delivery: null,
   handover: null,
+  terms: [],
   failed_deliveries: 0,
   last_failure_reason: "",
   refund: null,
