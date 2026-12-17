@@ -2,6 +2,8 @@ import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
 import { PaginatedResponse } from "@/types";
 import {
+  AdminAssetHistory,
+  AdminAssetSummary,
   AdminPlantAsset,
   AdminPlantAssetQueryParams,
   BatchGenerateAssetsPayload,
@@ -78,5 +80,26 @@ export const adminAssetsApi = {
       payload
     );
     return data;
+  },
+
+  getSummary: async (): Promise<AdminAssetSummary> => {
+    const { data } = await httpClient.get<AdminAssetSummary>(API_ENDPOINTS.CATALOG.PLANT_ASSETS_SUMMARY);
+    return data;
+  },
+
+  getHistory: async (id: string): Promise<AdminAssetHistory> => {
+    const { data } = await httpClient.get<AdminAssetHistory>(API_ENDPOINTS.CATALOG.PLANT_ASSET_HISTORY(id));
+    return data;
+  },
+
+  /** Mọi cây khớp bộ lọc (đi qua từng trang), tối đa `limit` cây — dùng để in tem. */
+  getAllAssets: async (params: AdminPlantAssetQueryParams, limit: number): Promise<AdminPlantAsset[]> => {
+    const all: AdminPlantAsset[] = [];
+    for (let page = 1; all.length < limit; page += 1) {
+      const result = await adminAssetsApi.getAssets({ ...params, page, page_size: 100 });
+      all.push(...result.results);
+      if (!result.next || result.results.length === 0) break;
+    }
+    return all.slice(0, limit);
   },
 };

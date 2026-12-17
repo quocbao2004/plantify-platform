@@ -4,6 +4,8 @@ import { LABELS } from "@/constants/labels";
 import { ModalCommon } from "@/components/common/ModalCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { AdminPlantAsset } from "../types";
+import { assetQrImage, printAssetLabels } from "../utils/printAssetLabels";
+import { notify } from "@/services/notifications";
 
 interface AdminPlantAssetQRModalProps {
   asset: AdminPlantAsset | null;
@@ -21,13 +23,11 @@ export const AdminPlantAssetQRModal: React.FC<AdminPlantAssetQRModalProps> = ({
   if (!asset) return null;
 
   // URL công khai để quét mã QR bằng điện thoại
-  const publicQrUrl = `${window.location.origin}/qr/${asset.asset_code}`;
-  const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=8&data=${encodeURIComponent(
-    publicQrUrl
-  )}`;
+  const qrImageSrc = assetQrImage(asset.asset_code, 200);
 
+  // In một tem riêng (không in cả trang admin).
   const handlePrint = () => {
-    window.print();
+    if (!printAssetLabels([asset])) notify.error(LABELS.adminAssets.PRINT_BLOCKED);
   };
 
   return (

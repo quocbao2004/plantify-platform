@@ -141,15 +141,18 @@ export const PublicPlantAssetPage: React.FC = () => {
 
             {/* Quick Metadata Box */}
             <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-surface-50 border border-surface-100 text-xs text-surface-700">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-surface-400 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-[10px] text-surface-400 uppercase font-semibold">
-                    {LABELS.admin.PUBLIC_ASSET_LOCATION_HEADER}
-                  </p>
-                  <p className="font-medium truncate">{asset.current_location}</p>
+              {/* Vị trí chỉ quản lý thấy (khi cây đang thuê đó là địa chỉ của khách). */}
+              {asset.current_location ? (
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-surface-400 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] text-surface-400 uppercase font-semibold">
+                      {LABELS.admin.PUBLIC_ASSET_LOCATION_HEADER}
+                    </p>
+                    <p className="font-medium truncate">{asset.current_location}</p>
+                  </div>
                 </div>
-              </div>
+              ) : null}
 
               <div className="flex items-center gap-2">
                 <Activity className="w-4 h-4 text-surface-400 shrink-0" />

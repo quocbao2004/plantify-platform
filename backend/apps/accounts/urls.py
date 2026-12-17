@@ -17,7 +17,7 @@ from apps.accounts.views.admin_users import (
     AdminUserDetailView,
     AdminUserListView,
 )
-from apps.accounts.views.admin_dashboard import AdminDashboardSummaryView
+from apps.accounts.views.admin_dashboard import AdminDashboardSummaryView, AdminSidebarCountsView
 
 app_name = "accounts"
 
@@ -39,6 +39,7 @@ urlpatterns = [
     path("me/phone-otp/verify/", ProfilePhoneOtpVerifyView.as_view(), name="profile-phone-otp-verify"),
     # Admin User Management
     path("admin/dashboard/", AdminDashboardSummaryView.as_view(), name="admin-dashboard-summary"),
+    path("admin/sidebar-counts/", AdminSidebarCountsView.as_view(), name="admin-sidebar-counts"),
     path("admin/users/", AdminUserListView.as_view(), name="admin-user-list"),
     path("admin/users/<uuid:id>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
     path("admin/staff/", AdminStaffListView.as_view(), name="admin-staff-list"),

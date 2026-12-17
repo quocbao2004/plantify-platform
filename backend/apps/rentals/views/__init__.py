@@ -1,3 +1,4 @@
+from .asset_history import PlantAssetHistoryView
 from .extensions import (
     AdminExtensionApproveView,
     AdminExtensionListView,
@@ -74,6 +75,7 @@ from apps.rentals.views.returns import (
 )
 
 __all__ = [
+    "PlantAssetHistoryView",
     "AdminExtensionApproveView",
     "AdminExtensionListView",
     "AdminExtensionRejectView",

@@ -332,8 +332,40 @@ export interface AdminPlantAssetQueryParams {
   date_from?: string;
   date_to?: string;
   health?: string;
+  ordering?: string;
   page?: number;
   page_size?: number;
+}
+
+export interface AdminAssetSummary {
+  total: number;
+  by_status: Record<AssetStatus, number>;
+}
+
+export type AssetHistoryKind =
+  | "CREATED"
+  | "RENTED"
+  | "HANDOVER"
+  | "CARE"
+  | "DAMAGE"
+  | "REPLACED_OUT"
+  | "REPLACED_IN"
+  | "RETURNED";
+
+export interface AssetHistoryEvent {
+  kind: AssetHistoryKind;
+  title: string;
+  at: string;
+  detail: string;
+  photo: string;
+  contract_code: string;
+  status?: string;
+  at_return?: boolean;
+}
+
+export interface AdminAssetHistory {
+  asset: AdminPlantAsset;
+  events: AssetHistoryEvent[];
 }
 
 export interface BatchGenerateAssetsPayload {

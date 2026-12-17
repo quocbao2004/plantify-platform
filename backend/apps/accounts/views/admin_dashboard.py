@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 from apps.accounts.constants.dashboard import DASHBOARD_DEFAULT_PERIOD
 from apps.accounts.permissions.admin import IsAdminOnly
 from apps.accounts.services.admin_dashboard import get_admin_dashboard_summary
+from apps.accounts.services.admin_sidebar import get_admin_sidebar_counts
 
 
 class AdminDashboardSummaryView(APIView):
@@ -20,3 +21,12 @@ class AdminDashboardSummaryView(APIView):
             .lower()
         )
         return Response(get_admin_dashboard_summary(period=period))
+
+
+class AdminSidebarCountsView(APIView):
+    """Số việc đang chờ quản lý xử lý theo từng mục của sidebar."""
+
+    permission_classes = [IsAdminOnly]
+
+    def get(self, request):
+        return Response(get_admin_sidebar_counts())
