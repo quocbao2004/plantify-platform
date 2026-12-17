@@ -51,7 +51,7 @@ def extension_amount(contract: RentalContract, months: int) -> Decimal:
 
 @transaction.atomic
 def request_extension(contract: RentalContract, *, months: int, note: str = "") -> RentalExtension:
-    contract = RentalContract.objects.select_for_update().select_related("rental_order").get(pk=contract.pk)
+    contract = RentalContract.objects.select_for_update(of=("self",)).select_related("rental_order").get(pk=contract.pk)
     if contract.status != RentalContract.ContractStatus.ACTIVE:
         raise ConflictError(NOT_ACTIVE_ERROR)
     if months not in EXTENSION_MONTHS:
@@ -71,7 +71,7 @@ def request_extension(contract: RentalContract, *, months: int, note: str = "") 
 
 
 def _lock_pending(extension: RentalExtension) -> RentalExtension:
-    extension = RentalExtension.objects.select_for_update().select_related("contract").get(pk=extension.pk)
+    extension = RentalExtension.objects.select_for_update(of=("self",)).select_related("contract").get(pk=extension.pk)
     if extension.status != Status.PENDING:
         raise ConflictError(NOT_PENDING_ERROR)
     return extension

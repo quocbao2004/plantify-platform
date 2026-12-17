@@ -137,7 +137,7 @@ def assess_damage(
     replacement_asset=None,
     delivery_date: date | None = None,
 ) -> PlantDamageReport:
-    report = PlantDamageReport.objects.select_for_update().select_related("contract__rental_order", "asset").get(
+    report = PlantDamageReport.objects.select_for_update(of=("self",)).select_related("contract__rental_order", "asset").get(
         pk=report.pk
     )
     if report.status != Status.PENDING_REVIEW:
@@ -193,7 +193,7 @@ def complete_replacement(shipment: ShipPlants, *, photo: str, notes: str = "") -
     photo = (photo or "").strip()
     if not photo:
         raise BusinessRuleError(PHOTO_REQUIRED_ERROR)
-    report = PlantDamageReport.objects.select_for_update().select_related(
+    report = PlantDamageReport.objects.select_for_update(of=("self",)).select_related(
         "contract__rental_order", "asset", "replacement_asset"
     ).get(replacement_shipment=shipment)
 

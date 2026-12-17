@@ -75,7 +75,7 @@ def _line_name(line) -> str:
 @transaction.atomic
 def assign_assets(order: RentalOrder, *, asset_ids: list, delivery_date: date, slot: str) -> ShipPlants:
     """Reserve the chosen plants and create, or move, the delivery of a paid order."""
-    order = RentalOrder.objects.select_for_update().select_related("contract").get(pk=order.pk)
+    order = RentalOrder.objects.select_for_update(of=("self",)).select_related("contract").get(pk=order.pk)
     if order.status not in (RentalStatus.PAID, RentalStatus.PREPARED):
         raise ConflictError(NOT_PAID_ERROR)
     shipment = delivery_shipment(order)
