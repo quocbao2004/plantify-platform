@@ -9,6 +9,7 @@ export const LABELS = {
     LOADING_DATA: "Đang tải dữ liệu...",
     CLOSE: "Đóng",
     CLOSE_DIALOG: "Đóng cửa sổ",
+    ROW_ACTIONS: "Thao tác",
     CONTACT: "Liên hệ",
     RELOAD: "Tải lại trang",
     ERROR_TITLE: "Đã xảy ra sự cố không mong muốn",

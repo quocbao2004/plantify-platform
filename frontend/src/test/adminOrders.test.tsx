@@ -12,6 +12,7 @@ vi.mock("@/services/notifications", () => ({
 }));
 
 vi.mock("lucide-react", () => ({
+  MoreHorizontal: () => null,
   ShoppingBag: () => null,
   Clock: () => null,
   ArrowRight: () => null,
