@@ -105,6 +105,7 @@ export const API_ENDPOINTS = {
   },
   ADMIN: {
     DASHBOARD: "/accounts/admin/dashboard/",
+    SIDEBAR_COUNTS: "/accounts/admin/sidebar-counts/",
     USERS: "/accounts/admin/users/",
     STAFF: "/accounts/admin/staff/",
     ORDERS: "/orders/purchase-orders/",

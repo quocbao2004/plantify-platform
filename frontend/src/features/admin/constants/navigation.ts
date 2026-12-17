@@ -1,31 +1,61 @@
 import {
+  BadgeCheck,
   CalendarClock,
   ClipboardList,
   FileSignature,
+  FileStack,
   FolderTree,
   HeartPulse,
   Hourglass,
-  PackageCheck,
   LayoutDashboard,
   Leaf,
   MessageCircle,
+  PackageCheck,
   RotateCcw,
   Settings,
   ShoppingBag,
+  Sprout,
   Truck,
+  UserCog,
   Users,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 
+/** Tab của trang tài khoản; sidebar tách thành hai mục Khách hàng / Nhân viên. */
+export const ACCOUNT_TABS = { CUSTOMERS: "customers", STAFF: "staff" } as const;
+export type AccountTabParam = (typeof ACCOUNT_TABS)[keyof typeof ACCOUNT_TABS];
+
+/**
+ * Nhóm có `items` một phần tử và `flat: true` hiện như mục thường (không gập).
+ * Thứ tự trong nhóm Cho thuê theo vòng đời một hợp đồng: duyệt → ký → chăm sóc → hư hỏng → gia hạn → thu hồi.
+ */
 export const ADMIN_SIDEBAR_GROUPS = [
-  { key: "overview", label: LABELS.admin.SIDEBAR_GROUP_OVERVIEW, items: ["overview"] },
-  { key: "sales", label: LABELS.admin.SIDEBAR_GROUP_SALES, items: ["orders", "shipping", "returns"] },
-  { key: "rentals", label: LABELS.admin.SIDEBAR_GROUP_RENTALS, items: ["rentals", "maintenance", "damage", "extensions", "closings", "contracts"] },
-  { key: "catalog", label: LABELS.admin.SIDEBAR_GROUP_CATALOG, items: ["plants", "categories"] },
-  { key: "customers", label: LABELS.admin.SIDEBAR_GROUP_CUSTOMERS, items: ["consult", "accounts"] },
-  { key: "system", label: LABELS.admin.SIDEBAR_GROUP_SYSTEM, items: ["settings"] },
+  { key: "overview", label: LABELS.admin.SIDEBAR_GROUP_OVERVIEW, icon: LayoutDashboard, flat: true, items: ["overview"] },
+  { key: "sales", label: LABELS.admin.SIDEBAR_GROUP_SALES, icon: ShoppingBag, items: ["orders", "shipping", "returns"] },
+  {
+    key: "rentals",
+    label: LABELS.admin.SIDEBAR_GROUP_RENTALS,
+    icon: Sprout,
+    items: ["rentals", "contracts", "maintenance", "damage", "extensions", "closings"],
+  },
+  { key: "catalog", label: LABELS.admin.SIDEBAR_GROUP_CATALOG, icon: Leaf, items: ["plants", "categories"] },
+  { key: "customers", label: LABELS.admin.SIDEBAR_GROUP_CUSTOMERS, icon: Users, items: ["accounts", "consult"] },
+  { key: "staff", label: LABELS.admin.SIDEBAR_GROUP_STAFF, icon: BadgeCheck, items: ["staff"] },
+  { key: "system", label: LABELS.admin.SIDEBAR_GROUP_SYSTEM, icon: Wrench, items: ["contractTemplates", "settings"] },
 ] as const;
+
+interface SidebarItem {
+  label: string;
+  path: string;
+  /** Đường dẫn để tô sáng mục; trang con (…/match/…) cũng tính. Mục khớp dài nhất thắng. */
+  match: string;
+  icon: LucideIcon;
+  exact?: boolean;
+  /** Chỉ sáng khi `?tab=` trùng (dùng cho trang tài khoản). */
+  tab?: AccountTabParam;
+}
 
 export const ADMIN_SIDEBAR_ITEMS = {
   overview: { label: LABELS.admin.SIDEBAR_OVERVIEW, path: "/admin", match: "/admin", icon: LayoutDashboard, exact: true },
@@ -33,17 +63,57 @@ export const ADMIN_SIDEBAR_ITEMS = {
   shipping: { label: LABELS.admin.SIDEBAR_SHIPPING, path: "/admin/shipping", match: "/admin/shipping", icon: Truck },
   returns: { label: LABELS.admin.SIDEBAR_RETURNS, path: "/admin/returns", match: "/admin/returns", icon: RotateCcw },
   rentals: { label: LABELS.admin.SIDEBAR_RENTALS, path: "/admin/rentals", match: "/admin/rentals", icon: ClipboardList },
+  contracts: { label: LABELS.admin.SIDEBAR_CONTRACTS, path: "/admin/contracts", match: "/admin/contracts", icon: FileSignature },
   maintenance: { label: LABELS.admin.SIDEBAR_MAINTENANCE, path: "/admin/maintenance", match: "/admin/maintenance", icon: CalendarClock },
   damage: { label: LABELS.admin.SIDEBAR_DAMAGE, path: "/admin/damage", match: "/admin/damage", icon: HeartPulse },
   extensions: { label: LABELS.admin.SIDEBAR_EXTENSIONS, path: "/admin/extensions", match: "/admin/extensions", icon: Hourglass },
   closings: { label: LABELS.admin.SIDEBAR_CLOSINGS, path: "/admin/closings", match: "/admin/closings", icon: PackageCheck },
-  contracts: { label: LABELS.admin.SIDEBAR_CONTRACTS, path: "/admin/contracts", match: "/admin/contracts", icon: FileSignature },
   plants: { label: LABELS.admin.SIDEBAR_PLANTS, path: "/admin/plants", match: "/admin/plants", icon: Leaf },
   categories: { label: LABELS.admin.SIDEBAR_CATEGORIES, path: "/admin/categories", match: "/admin/categories", icon: FolderTree },
+  accounts: {
+    label: LABELS.admin.SIDEBAR_CUSTOMERS,
+    path: `/admin/accounts?tab=${ACCOUNT_TABS.CUSTOMERS}`,
+    match: "/admin/accounts",
+    icon: Users,
+    tab: ACCOUNT_TABS.CUSTOMERS,
+  },
   consult: { label: LABELS.admin.SIDEBAR_CONSULT, path: "/admin/consults", match: "/admin/consults", icon: MessageCircle },
-  accounts: { label: LABELS.admin.SIDEBAR_CUSTOMERS, path: "/admin/accounts", match: "/admin/accounts", icon: Users },
+  staff: {
+    label: LABELS.admin.SIDEBAR_STAFF,
+    path: `/admin/accounts?tab=${ACCOUNT_TABS.STAFF}`,
+    match: "/admin/accounts",
+    icon: UserCog,
+    tab: ACCOUNT_TABS.STAFF,
+  },
+  contractTemplates: {
+    label: LABELS.admin.SIDEBAR_CONTRACT_TEMPLATES,
+    path: "/admin/contracts/templates",
+    match: "/admin/contracts/templates",
+    icon: FileStack,
+  },
   settings: { label: LABELS.admin.SIDEBAR_SETTINGS, path: "/admin/settings", match: "/admin/settings", icon: Settings },
   help: { label: LABELS.admin.SIDEBAR_HELP, path: "/help", match: "/help", icon: MessageCircle },
-} satisfies Record<string, { label: string; path: string; match: string; icon: LucideIcon; exact?: boolean }>;
+} satisfies Record<string, SidebarItem>;
 
 export type AdminSidebarItemKey = keyof typeof ADMIN_SIDEBAR_ITEMS;
+
+/** Khóa nào có số việc chờ (trùng với API `admin/sidebar-counts/`). */
+export type AdminSidebarCounts = Partial<Record<AdminSidebarItemKey, number>>;
+
+/** Mục đang xem: khớp đường dẫn dài nhất, rồi tới tab (mặc định tab đầu). */
+export function findActiveSidebarItem(pathname: string, search: string): AdminSidebarItemKey | null {
+  const tab = new URLSearchParams(search).get("tab") ?? ACCOUNT_TABS.CUSTOMERS;
+  let best: AdminSidebarItemKey | null = null;
+  let bestLength = -1;
+  for (const [key, item] of Object.entries(ADMIN_SIDEBAR_ITEMS) as [AdminSidebarItemKey, SidebarItem][]) {
+    const hit = item.exact
+      ? pathname === item.match || pathname === `${item.match}/`
+      : pathname === item.match || pathname.startsWith(`${item.match}/`);
+    if (!hit || (item.tab && item.tab !== tab)) continue;
+    if (item.match.length > bestLength) {
+      best = key;
+      bestLength = item.match.length;
+    }
+  }
+  return best;
+}

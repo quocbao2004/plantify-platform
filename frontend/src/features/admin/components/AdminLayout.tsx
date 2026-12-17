@@ -3,6 +3,8 @@ import { Outlet, useLocation } from "react-router-dom";
 import {
   Sprout,
   Bell,
+  PanelLeftClose,
+  PanelLeftOpen,
   ClipboardCheck,
   Home,
   UserRound,
@@ -17,30 +19,62 @@ import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { GroupedNavCommon, NavItemCommon } from "@/components/common/GroupedNavCommon";
 import { useAuthStore } from "@/stores/authStore";
 import { CONSULT_STATUS, DASHBOARD_NEW_PURCHASE_STATUSES } from "../constants/dashboard";
-import { ADMIN_SIDEBAR_GROUPS, ADMIN_SIDEBAR_ITEMS, type AdminSidebarItemKey } from "../constants/navigation";
-import { useAdminDashboard } from "../hooks/useAdminDashboard";
+import {
+  ADMIN_SIDEBAR_GROUPS,
+  ADMIN_SIDEBAR_ITEMS,
+  findActiveSidebarItem,
+  type AdminSidebarItemKey,
+} from "../constants/navigation";
+import { useAdminDashboard, useAdminSidebarCounts } from "../hooks/useAdminDashboard";
 import { useLogout } from "@/features/auth/hooks/useAuth";
 import { useState } from "react";
 
+const SIDEBAR_GROUPS_KEY = "plantify.admin.sidebar.groups";
+const SIDEBAR_COLLAPSED_KEY = "plantify.admin.sidebar.collapsed";
+
 const AdminSidebar: React.FC = () => {
-  const { pathname } = useLocation();
-  const groups = ADMIN_SIDEBAR_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.map((itemKey) => {
-      const item = ADMIN_SIDEBAR_ITEMS[itemKey as AdminSidebarItemKey];
-      const Icon = item.icon;
-      const active = "exact" in item && item.exact
-        ? pathname === item.match || pathname === `${item.match}/`
-        : pathname === item.match || pathname.startsWith(`${item.match}/`);
-      return { key: itemKey, label: item.label, to: item.path, icon: <Icon />, active };
-    }),
-  }));
+  const { pathname, search } = useLocation();
+  const [collapsed, setCollapsed] = useState(
+    () => typeof window !== "undefined" && window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1",
+  );
+  const { data: counts } = useAdminSidebarCounts();
+  const activeKey = findActiveSidebarItem(pathname, search);
+  const groups = ADMIN_SIDEBAR_GROUPS.map((group) => {
+    const GroupIcon = group.icon;
+    return {
+      key: group.key,
+      label: group.label,
+      flat: "flat" in group && group.flat,
+      icon: <GroupIcon />,
+      items: group.items.map((itemKey: AdminSidebarItemKey) => {
+        const item = ADMIN_SIDEBAR_ITEMS[itemKey];
+        const Icon = item.icon;
+        return {
+          key: itemKey,
+          label: item.label,
+          to: item.path,
+          icon: <Icon />,
+          active: itemKey === activeKey,
+          badge: counts?.[itemKey],
+        };
+      }),
+    };
+  });
   const HelpIcon = ADMIN_SIDEBAR_ITEMS.help.icon;
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0");
+  };
+  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const toggleLabel = collapsed ? LABELS.admin.SIDEBAR_EXPAND : LABELS.admin.SIDEBAR_COLLAPSE;
 
   return (
-    <aside className="w-56 shrink-0 flex flex-col bg-white border-r border-surface-200 min-h-screen sticky top-0">
+    <aside
+      className={`${collapsed ? "w-16" : "w-56"} shrink-0 flex flex-col bg-white border-r border-surface-200 h-screen sticky top-0 z-30 transition-[width] duration-200`}
+    >
       {/* Brand Header — lấy icon Sprout giống logo trang chủ */}
-      <div className="px-5 py-4 border-b border-surface-100 flex items-center">
+      <div className={`py-4 border-b border-surface-100 flex items-center ${collapsed ? "justify-center px-2" : "px-5"}`}>
         <LinkCommon
           to="/"
           className="inline-flex items-center gap-2 text-surface-900 hover:opacity-85 transition-opacity"
@@ -48,21 +82,43 @@ const AdminSidebar: React.FC = () => {
           title={LABELS.navigation.BRAND_HOME}
         >
           <Sprout className="w-6 h-6 text-brand stroke-[1.5]" aria-hidden="true" />
-          <span className="font-serif text-lg font-bold tracking-tight text-surface-900">
-            {LABELS.common.BRAND}
-          </span>
-          <span className="text-[9px] text-brand -ml-1 -mt-2 font-semibold" aria-hidden="true">
-            {LABELS.common.REGISTERED}
-          </span>
+          {collapsed ? null : (
+            <>
+              <span className="font-serif text-lg font-bold tracking-tight text-surface-900">
+                {LABELS.common.BRAND}
+              </span>
+              <span className="text-[9px] text-brand -ml-1 -mt-2 font-semibold" aria-hidden="true">
+                {LABELS.common.REGISTERED}
+              </span>
+            </>
+          )}
         </LinkCommon>
       </div>
 
       {/* Navigation */}
-      <GroupedNavCommon groups={groups} className="flex-1 space-y-4 overflow-y-auto px-3 py-4" />
+      <GroupedNavCommon
+        groups={groups}
+        collapsed={collapsed}
+        storageKey={SIDEBAR_GROUPS_KEY}
+        className={collapsed ? "flex-1 space-y-1 px-2 py-4" : "flex-1 space-y-1 overflow-y-auto px-3 py-4"}
+      />
 
-      {/* Help link */}
-      <div className="px-3 py-3 border-t border-surface-100">
-        <NavItemCommon item={{ key: "help", icon: <HelpIcon />, label: ADMIN_SIDEBAR_ITEMS.help.label, to: ADMIN_SIDEBAR_ITEMS.help.path }} />
+      {/* Help link + thu gọn menu */}
+      <div className={`py-3 border-t border-surface-100 space-y-1 ${collapsed ? "px-2" : "px-3"}`}>
+        {collapsed ? null : (
+          <NavItemCommon item={{ key: "help", icon: <HelpIcon />, label: ADMIN_SIDEBAR_ITEMS.help.label, to: ADMIN_SIDEBAR_ITEMS.help.path }} />
+        )}
+        <ButtonCommon
+          variant="ghost"
+          size="sm"
+          onClick={toggleCollapsed}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          className={`w-full gap-3 rounded-lg text-sm font-medium text-surface-500 hover:text-surface-900 ${collapsed ? "justify-center px-0" : "justify-start px-3"}`}
+        >
+          <ToggleIcon className="h-4 w-4" />
+          {collapsed ? null : <span>{toggleLabel}</span>}
+        </ButtonCommon>
       </div>
     </aside>
   );

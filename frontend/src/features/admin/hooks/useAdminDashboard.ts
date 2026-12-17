@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   adminDashboardApi,
+  adminSidebarApi,
   type AdminDashboardResponse,
 } from "../api/adminDashboardApi";
 import {
@@ -19,3 +20,15 @@ export const useAdminDashboard = (
     staleTime: 1000 * 60 * 2,
   });
 };
+
+export const ADMIN_SIDEBAR_COUNTS_QUERY_KEY = ["admin-sidebar-counts"] as const;
+
+/** Số việc chờ trên sidebar; cập nhật mỗi phút, lỗi thì im lặng (menu vẫn dùng được). */
+export const useAdminSidebarCounts = () =>
+  useQuery({
+    queryKey: ADMIN_SIDEBAR_COUNTS_QUERY_KEY,
+    queryFn: adminSidebarApi.getCounts,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    meta: { silentError: true },
+  });

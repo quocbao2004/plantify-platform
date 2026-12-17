@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   UserCheck,
   UserX,
@@ -16,6 +17,7 @@ import {
   UserPlus,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
+import { ACCOUNT_TABS } from "../constants/navigation";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon, type SelectOption } from "@/components/common/SelectCommon";
@@ -34,12 +36,22 @@ import { AdminStaffProfile, AdminUser } from "../types";
 type AccountTab = "CUSTOMERS" | "STAFF";
 
 export const AdminCustomersPage: React.FC = () => {
-  // Tab: CUSTOMERS (Khách hàng) | STAFF (Nhân viên)
-  const [activeTab, setActiveTab] = useState<AccountTab>("CUSTOMERS");
+  // Tab lấy từ URL (?tab=customers|staff) để sidebar trỏ thẳng vào từng tab.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab: AccountTab = searchParams.get("tab") === ACCOUNT_TABS.STAFF ? "STAFF" : "CUSTOMERS";
+  const setActiveTab = (tab: AccountTab) =>
+    setSearchParams({ tab: tab === "STAFF" ? ACCOUNT_TABS.STAFF : ACCOUNT_TABS.CUSTOMERS }, { replace: true });
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [staffRoleFilter, setStaffRoleFilter] = useState<string>("ALL");
+
+  // Đổi tab (kể cả từ sidebar) thì bỏ bộ lọc của tab cũ.
+  useEffect(() => {
+    setSearchTerm("");
+    setStatusFilter("ALL");
+    setStaffRoleFilter("ALL");
+  }, [activeTab]);
 
   // Selected user for Edit Modal
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);

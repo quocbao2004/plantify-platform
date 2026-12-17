@@ -1,6 +1,7 @@
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
 import type { AdminDashboardPeriod } from "../constants/dashboard";
+import type { AdminSidebarCounts } from "../constants/navigation";
 
 export interface DashboardSummaryStats {
   revenue: number;
@@ -81,5 +82,14 @@ export const adminDashboardApi = {
       };
     }
     return data;
+  },
+};
+
+export const adminSidebarApi = {
+  getCounts: async (): Promise<AdminSidebarCounts> => {
+    const { data } = await httpClient.get<AdminSidebarCounts | { data: AdminSidebarCounts }>(
+      API_ENDPOINTS.ADMIN.SIDEBAR_COUNTS,
+    );
+    return data && "data" in data && typeof data.data === "object" ? data.data : (data as AdminSidebarCounts);
   },
 };
