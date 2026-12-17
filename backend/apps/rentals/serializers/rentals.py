@@ -160,6 +160,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     handover_assets = serializers.SerializerMethodField()
     replacement = serializers.SerializerMethodField()
+    return_assets = serializers.SerializerMethodField()
 
     class Meta:
         model = ShipPlants
@@ -197,6 +198,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "plant_names",
             "handover_assets",
             "replacement",
+            "return_assets",
             "created_at",
             "updated_at",
         ]
@@ -216,6 +218,20 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "plant_name": report.asset.plant_detail.plant.name,
             "size": report.asset.plant_detail.size,
         }
+
+    def get_return_assets(self, obj) -> list[dict]:
+        """Plants the delivery staff takes back at the end of the rental."""
+        if obj.ship_type != ShipPlants.ShipType.RETURN or not obj.rental_contract_id:
+            return []
+        return [
+            {
+                "id": str(link.asset_id),
+                "asset_code": link.asset.asset_code,
+                "plant_name": link.detail.plant_detail.plant.name,
+                "size": link.detail.plant_detail.size,
+            }
+            for link in obj.rental_contract.rental_order.assets.all()
+        ]
 
     def get_handover_assets(self, obj) -> list[dict]:
         """Plants the delivery staff photographs at the customer's place, for rental deliveries."""

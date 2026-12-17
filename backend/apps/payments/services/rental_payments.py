@@ -17,6 +17,7 @@ from apps.rentals.constants.payments import (
 from apps.rentals.models import RentalContract, RentalOrder
 from apps.rentals.services.extensions import payable_extension
 from apps.rentals.services.first_payment import first_payment_for
+from apps.rentals.services.returns import payable_settlement
 from config.exceptions import BusinessRuleError, ConflictError
 
 RENTAL_PAYMENT_PREFIX = "RT"
@@ -70,6 +71,25 @@ def start_extension_payment(contract: RentalContract, ip_address: str) -> str:
             transaction_code=_payment_code(),
             amount=extension.amount,
             transaction_type=Transaction.TransactionType.RENTAL_RECURRING,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+    return payment_url(payment, ip_address)
+
+
+def start_settlement_payment(contract: RentalContract, ip_address: str) -> str:
+    """VNPay link for what the deposit did not cover at the settlement."""
+    if not vnpay_enabled():
+        raise BusinessRuleError(VNPAY_UNAVAILABLE_ERROR)
+    with transaction.atomic():
+        order = RentalOrder.objects.select_for_update().get(pk=contract.rental_order_id)
+        contract = RentalContract.objects.select_for_update().get(pk=contract.pk)
+        settlement = payable_settlement(contract)
+        payment = Transaction.objects.create(
+            user=order.user,
+            rental_contract=contract,
+            transaction_code=_payment_code(),
+            amount=settlement.amount_due,
+            transaction_type=Transaction.TransactionType.RENTAL_SETTLEMENT,
             payment_method=Transaction.PaymentMethod.VNPAY,
         )
     return payment_url(payment, ip_address)

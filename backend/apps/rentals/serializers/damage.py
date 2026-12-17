@@ -47,6 +47,7 @@ class PlantDamageReportSerializer(serializers.ModelSerializer):
             "cause",
             "cause_display",
             "severity",
+            "at_return",
             "severity_display",
             "assessment_notes",
             "assessed_at",

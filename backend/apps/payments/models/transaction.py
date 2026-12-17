@@ -14,6 +14,7 @@ class Transaction(UUIDTimeStampedModel):
         PURCHASE = "PURCHASE", "Thanh toán mua cây"
         RENTAL_DEPOSIT = "RENTAL_DEPOSIT", "Đặt cọc thuê cây"
         RENTAL_RECURRING = "RENTAL_RECURRING", "Thanh toán kỳ thuê cây"
+        RENTAL_SETTLEMENT = "RENTAL_SETTLEMENT", "Trả phần thiếu khi quyết toán cọc"
         REFUND = "REFUND", "Hoàn tiền"
 
     class PaymentMethod(models.TextChoices):

@@ -32,6 +32,18 @@ export interface CompleteCarePayload {
   notes?: string;
 }
 
+export interface RecallItemPayload {
+  asset: string;
+  condition: "GOOD" | "NEEDS_CARE" | "DAMAGED" | "MISSING";
+  photo: string;
+  notes: string;
+}
+
+export interface RecallPayload {
+  items: RecallItemPayload[];
+  notes: string;
+}
+
 export interface CheckPlantPayload {
   code: string;
   health_status: MaintenanceHealthStatus;

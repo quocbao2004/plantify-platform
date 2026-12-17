@@ -23,6 +23,7 @@ import { ContractSigningPanel } from "./ContractSigningPanel";
 import { FirstPaymentPanel } from "./FirstPaymentPanel";
 import { CarePanel } from "./CarePanel";
 import { ExtensionPanel } from "./ExtensionPanel";
+import { ClosingPanel } from "./ClosingPanel";
 import { HandoverPanel } from "./HandoverPanel";
 
 const T = LABELS.rentals;
@@ -170,14 +171,18 @@ export function UserRentalList() {
 
               {order.handover && <HandoverPanel order={order} handover={order.handover} />}
 
-              {order.status === "ACTIVE" && order.contract ? (
+              {order.status === "ACTIVE" && order.contract?.status === "ACTIVE" ? (
                 <>
                   <ExtensionPanel contractId={order.contract.id} />
                   <CarePanel contractId={order.contract.id} />
                 </>
               ) : null}
 
-              {order.status === "HANDOVER" || order.status === "ACTIVE" ? null : order.delivery ? (
+              {order.contract && ["SETTLING", "COMPLETED"].includes(order.contract.status) ? (
+                <ClosingPanel contractId={order.contract.id} />
+              ) : null}
+
+              {["HANDOVER", "ACTIVE", "COMPLETED"].includes(order.status) ? null : order.delivery ? (
                 <section className="space-y-1 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-indigo-900">
                   <p className="flex items-center gap-2 font-medium">
                     <Truck className="h-4 w-4" aria-hidden="true" />

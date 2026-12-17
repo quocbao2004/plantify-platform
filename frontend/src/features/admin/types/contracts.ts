@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/react";
 
-export type ContractStatus = "DRAFT" | "ACTIVE" | "COMPLETED" | "TERMINATED";
+export type ContractStatus = "DRAFT" | "ACTIVE" | "SETTLING" | "COMPLETED" | "TERMINATED";
 export type ContractTemplateKind = "CONTRACT" | "HEADER" | "FOOTER";
 export type ContractFieldType = "text" | "money" | "date";
 

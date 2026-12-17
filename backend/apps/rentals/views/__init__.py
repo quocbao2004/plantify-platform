@@ -60,6 +60,19 @@ from .requests import (
 )
 from .signing import ContractSigningCodeView, ContractSignView
 
+from apps.rentals.views.returns import (
+    AdminClosingListView,
+    AdminReturnResolveView,
+    AdminSettlementCreateView,
+    AdminSettlementManualRefundView,
+    AdminSettlementVNPayRefundView,
+    ContractClosingView,
+    ContractReturnConfirmView,
+    ContractReturnDisputeView,
+    ContractSettlementPayView,
+    ShipmentRecallView,
+)
+
 __all__ = [
     "AdminExtensionApproveView",
     "AdminExtensionListView",
@@ -113,4 +126,14 @@ __all__ = [
     "ShipPlantsDetailView",
     "ShipPlantsListCreateView",
     "StaffMyTasksView",
+    "AdminClosingListView",
+    "AdminReturnResolveView",
+    "AdminSettlementCreateView",
+    "AdminSettlementManualRefundView",
+    "AdminSettlementVNPayRefundView",
+    "ContractClosingView",
+    "ContractReturnConfirmView",
+    "ContractReturnDisputeView",
+    "ContractSettlementPayView",
+    "ShipmentRecallView",
 ]

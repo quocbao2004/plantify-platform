@@ -38,6 +38,7 @@ const report: PlantDamageReport = {
   delivery_address: "12 Võ Văn Tần",
   asset: "a-1",
   asset_code: "KT-1",
+  at_return: false,
   plant_name: "Kim tiền",
   size: "M",
   source_task_code: "MT-1",
@@ -124,6 +125,23 @@ describe("Quản lý đánh giá hư hỏng", () => {
     await waitFor(() =>
       expect(vi.mocked(adminDamageApi.assess).mock.calls[0][0]).toMatchObject({
         severity: "MINOR",
+        replacement_asset: null,
+      }),
+    );
+  });
+
+  it("cây hư lúc thu hồi chỉ tính bồi thường, không chọn cây thay", async () => {
+    vi.mocked(adminDamageApi.list).mockResolvedValue([{ ...report, at_return: true }]);
+    vi.mocked(adminDamageApi.assess).mockResolvedValue({ ...report, status: "RESOLVED" });
+    wrap(<AdminDamageReportsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: A.ASSESS }));
+    expect(screen.getByText(A.AT_RETURN_NOTE)).toBeTruthy();
+    expect(screen.queryByLabelText(A.REPLACEMENT)).toBeNull();
+    expect(adminDamageApi.candidates).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: A.SUBMIT }));
+    await waitFor(() =>
+      expect(vi.mocked(adminDamageApi.assess).mock.calls[0][0]).toMatchObject({
+        severity: "MAJOR",
         replacement_asset: null,
       }),
     );

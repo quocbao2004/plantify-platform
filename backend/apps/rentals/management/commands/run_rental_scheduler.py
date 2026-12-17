@@ -23,6 +23,7 @@ class Command(BaseCommand):
                 f"phân công {result['shipments_assigned']}/{result['shipments_processed']} vận đơn, "
                 f"phân công {result['maintenance_assigned']}/{result['maintenance_processed']} lịch chăm sóc, "
                 f"tự xác nhận {result['reports_auto_confirmed']} phiếu chăm sóc, "
+                f"tự chốt {result['returns_auto_confirmed']} biên bản thu hồi, "
                 f"gửi {result['expiry_reminders_sent']} email nhắc hết hạn."
             )
         )

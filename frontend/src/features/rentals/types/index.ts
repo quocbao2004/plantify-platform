@@ -80,7 +80,7 @@ export interface SubmitRentalRequestPayload extends RentalRequestPayload {
 export interface CustomerRentalContract {
   id: string;
   contract_code: string;
-  status: "DRAFT" | "ACTIVE" | "COMPLETED" | "TERMINATED";
+  status: "DRAFT" | "ACTIVE" | "SETTLING" | "COMPLETED" | "TERMINATED";
   /** Hạn khách ký, trống với hợp đồng cũ. */
   sign_deadline: string | null;
   signed_date: string | null;

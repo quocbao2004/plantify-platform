@@ -47,6 +47,8 @@ class PlantDamageReport(UUIDTimeStampedModel):
         related_name="damage_reports",
         verbose_name="Lượt chăm sóc phát hiện",
     )
+    # Phát hiện lúc thu hồi: hợp đồng đã kết thúc nên không đổi cây.
+    at_return = models.BooleanField(default=False, verbose_name="Phát hiện khi thu hồi")
     evidence_photo = models.TextField(blank=True, verbose_name="Ảnh hiện trạng")
     staff_notes = models.TextField(blank=True, verbose_name="Ghi chú của nhân viên")
     status = models.CharField(

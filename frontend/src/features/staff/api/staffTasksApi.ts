@@ -1,7 +1,7 @@
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
 import { AdminMaintenanceTask, AdminShipment } from "@/features/admin/types";
-import { CheckPlantPayload, CompleteCarePayload, StaffMyTasksResponse, SubmitPODPayload } from "../types";
+import { CheckPlantPayload, CompleteCarePayload, RecallPayload, StaffMyTasksResponse, SubmitPODPayload } from "../types";
 
 export const staffTasksApi = {
   getMyTasks: async (status?: "OPEN" | "ALL"): Promise<StaffMyTasksResponse> => {
@@ -32,6 +32,10 @@ export const staffTasksApi = {
     payload: { photos: Record<string, string>; notes: string },
   ): Promise<void> => {
     await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/handover/`, payload);
+  },
+
+  recall: async (shipmentId: string, payload: RecallPayload): Promise<void> => {
+    await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/recall/`, payload);
   },
 
   failDelivery: async (shipmentId: string, payload: { reason: string; note: string }): Promise<void> => {

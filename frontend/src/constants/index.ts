@@ -74,6 +74,9 @@ export const API_ENDPOINTS = {
     SHIP_PLANTS: "/rentals/ship-plants/",
     STAFF_MY_TASKS: "/rentals/staff/my-tasks/",
     EXTENSIONS: "/rentals/extensions/",
+    CLOSINGS: "/rentals/closings/",
+    RETURNS: "/rentals/returns/",
+    SETTLEMENTS: "/rentals/settlements/",
     INSPECTIONS: "/rentals/inspections/",
   },
   PAYMENTS: {

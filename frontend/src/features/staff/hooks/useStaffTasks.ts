@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffTasksApi } from "../api/staffTasksApi";
-import { CheckPlantPayload, CompleteCarePayload, SubmitPODPayload } from "../types";
+import { CheckPlantPayload, CompleteCarePayload, RecallPayload, SubmitPODPayload } from "../types";
 import { MESSAGES } from "@/constants/messages";
 
 export const STAFF_TASKS_QUERY_KEY = ["staff-my-tasks"] as const;
@@ -47,6 +47,18 @@ export const useCreateHandover = () => {
       notes: string;
     }) => staffTasksApi.createHandover(shipmentId, payload),
     meta: { silentError: true, successMessage: MESSAGES.STAFF_HANDOVER_SENT },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
+  });
+};
+
+export const useRecall = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ shipmentId, ...payload }: RecallPayload & { shipmentId: string }) =>
+      staffTasksApi.recall(shipmentId, payload),
+    meta: { silentError: true, successMessage: MESSAGES.STAFF_RECALL_SENT },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
     },

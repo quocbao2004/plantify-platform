@@ -44,6 +44,7 @@ export * from "./hooks/useAdminShipping";
 export * from "./pages/AdminMaintenancePage";
 export * from "./pages/AdminDamageReportsPage";
 export * from "./pages/AdminExtensionsPage";
+export * from "./pages/AdminClosingsPage";
 export * from "./components/AdminMaintenanceAssignModal";
 export * from "./components/AdminStaffConfigModal";
 export * from "./components/AdminCreateUserModal";

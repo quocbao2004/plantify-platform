@@ -215,6 +215,7 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
     from apps.rentals.services.care_reports import auto_confirm_care_reports
     from apps.rentals.services.damage import settle_unchallenged_compensations
     from apps.rentals.services.extensions import expire_extensions, send_expiry_reminders
+    from apps.rentals.services.returns import auto_confirm_returns
     from apps.rentals.services.task_assignment import auto_assign_pending_workloads
 
     # Gia hạn chưa duyệt / chưa trả tới ngày cuối thì hết hiệu lực, trước khi tạo vận đơn thu hồi.
@@ -247,6 +248,7 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
     return {
         "reports_auto_confirmed": auto_confirm_care_reports(),
         "compensations_settled": settle_unchallenged_compensations(),
+        "returns_auto_confirmed": auto_confirm_returns(),
         "extensions_expired": extensions_expired,
         "expiry_reminders_sent": send_expiry_reminders(),
         "returns_created": returns_created,

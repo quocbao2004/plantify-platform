@@ -21,6 +21,7 @@ from apps.rentals.constants.damage import (
     REPLACEMENT_DATE_ERROR,
     REPLACEMENT_INVALID_ERROR,
     REPLACEMENT_NOT_NEEDED_ERROR,
+    RETURN_NO_REPLACEMENT_ERROR,
     REPLACEMENT_NOT_READY_ERROR,
     REPLACEMENT_NOTES,
     REPLACEMENT_REQUIRED_ERROR,
@@ -141,7 +142,10 @@ def assess_damage(
     )
     if report.status != Status.PENDING_REVIEW:
         raise ConflictError(REPORT_NOT_PENDING_ERROR)
-    needs_replacement = severity in REPLACE_SEVERITIES
+    # Cây phát hiện hư lúc thu hồi: hợp đồng đã kết thúc nên chỉ tính bồi thường, không đổi cây.
+    needs_replacement = severity in REPLACE_SEVERITIES and not report.at_return
+    if report.at_return and replacement_asset:
+        raise BusinessRuleError(RETURN_NO_REPLACEMENT_ERROR)
     if needs_replacement and not (replacement_asset and delivery_date):
         raise BusinessRuleError(REPLACEMENT_REQUIRED_ERROR)
     if not needs_replacement and replacement_asset:
@@ -168,6 +172,10 @@ def assess_damage(
         report.status = Status.REPLACING
     else:
         report.status = Status.RESOLVED
+    if report.at_return and severity == PlantDamageReport.Severity.LOST:
+        PlantAsset.objects.filter(pk=report.asset_id).update(
+            status=PlantAsset.AssetStatus.RETIRED, updated_at=now
+        )
     report.save()
     if shipment is not None:
         auto_assign_shipment(shipment.pk)

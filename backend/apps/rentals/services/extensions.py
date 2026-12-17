@@ -118,7 +118,11 @@ def mark_extension_paid(order: RentalOrder) -> None:
     """Called with the order locked, once VNPay confirms the money for the new term."""
     contract = RentalContract.objects.select_for_update().get(rental_order=order)
     extension = contract.extensions.select_for_update().filter(status=Status.APPROVED).first()
-    if extension is None or extension.previous_end_date != contract.end_date:
+    if (
+        extension is None
+        or extension.previous_end_date != contract.end_date
+        or contract.status != RentalContract.ContractStatus.ACTIVE
+    ):
         # Tiền về khi gia hạn đã hết hạn thanh toán: cần hoàn lại cho khách.
         logger.warning("Extension paid for contract %s without an approved extension", contract.contract_code)
         return

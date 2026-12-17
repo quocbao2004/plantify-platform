@@ -101,7 +101,10 @@ export function AdminDamageReportsPage() {
 function ReportSummary({ report }: { report: PlantDamageReport }) {
   return (
     <div className="space-y-1 text-xs text-surface-600">
-      <p>{T.FOUND_ON(formatDateOnly(report.created_at), report.source_task_code)}</p>
+      <p>
+        {T.FOUND_ON(formatDateOnly(report.created_at), report.source_task_code)}
+        {report.at_return ? ` · ${T.AT_RETURN_BADGE}` : ""}
+      </p>
       {report.staff_notes ? <p>{T.STAFF_NOTES(report.staff_notes)}</p> : null}
       {report.cause ? <p className="font-medium text-surface-800">{T.RESULT(report.cause_display, report.severity_display)}</p> : null}
       {report.assessment_notes ? <p>{report.assessment_notes}</p> : null}
@@ -128,11 +131,12 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
   const [deliveryDate, setDeliveryDate] = useState("");
   const [response, setResponse] = useState("");
   const pending = report?.status === "PENDING_REVIEW";
-  const needsReplacement = severity !== "MINOR";
+  // Cây hư lúc thu hồi: hợp đồng đã kết thúc nên không đổi cây.
+  const needsReplacement = severity !== "MINOR" && !report?.at_return;
   const candidates = useQuery({
     queryKey: ["admin-damage-candidates", report?.id],
     queryFn: () => adminDamageApi.candidates(report?.id ?? ""),
-    enabled: Boolean(report && pending),
+    enabled: Boolean(report && pending && !report.at_return),
   });
   const done = () => {
     void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -231,7 +235,7 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
                 </>
               )
             ) : (
-              <p className="text-xs text-surface-600">{T.MINOR_NOTE}</p>
+              <p className="text-xs text-surface-600">{report.at_return ? T.AT_RETURN_NOTE : T.MINOR_NOTE}</p>
             )}
             {cause === "CUSTOMER" ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">

@@ -17,6 +17,8 @@ export interface PlantDamageReport {
   plant_name: string;
   size: string;
   source_task_code: string;
+  /** Phát hiện lúc thu hồi: chỉ tính bồi thường, không đổi cây. */
+  at_return: boolean;
   evidence_photo: string;
   staff_notes: string;
   status: DamageStatus;

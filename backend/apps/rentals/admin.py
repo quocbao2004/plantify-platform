@@ -8,6 +8,8 @@ from apps.rentals.models import (
     MaintenanceTaskItem,
     PlantDamageReport,
     RentalExtension,
+    RentalReturn,
+    DepositSettlement,
     ShipPlants,
 )
 
@@ -92,5 +94,19 @@ class PlantDamageReportAdmin(admin.ModelAdmin):
 @admin.register(RentalExtension)
 class RentalExtensionAdmin(admin.ModelAdmin):
     list_display = ("contract", "months", "previous_end_date", "new_end_date", "amount", "status", "created_at")
+    list_filter = ("status",)
+    search_fields = ("contract__contract_code",)
+
+
+@admin.register(RentalReturn)
+class RentalReturnAdmin(admin.ModelAdmin):
+    list_display = ("contract", "status", "auto_confirmed", "confirm_deadline", "created_at")
+    list_filter = ("status",)
+    search_fields = ("contract__contract_code",)
+
+
+@admin.register(DepositSettlement)
+class DepositSettlementAdmin(admin.ModelAdmin):
+    list_display = ("contract", "deposit_amount", "compensation_amount", "refund_amount", "amount_due", "status")
     list_filter = ("status",)
     search_fields = ("contract__contract_code",)

@@ -12,8 +12,12 @@ from apps.payments.providers.vnpay import PAYMENT_WINDOW, VNPayProvider, vnpay_a
 
 logger = logging.getLogger("plantify")
 
-# Lần đầu (cọc + kỳ đầu) và tiền thuê kỳ gia hạn.
-RENTAL_TYPES = (Transaction.TransactionType.RENTAL_DEPOSIT, Transaction.TransactionType.RENTAL_RECURRING)
+# Lần đầu (cọc + kỳ đầu), tiền thuê kỳ gia hạn và phần thiếu khi quyết toán cọc.
+RENTAL_TYPES = (
+    Transaction.TransactionType.RENTAL_DEPOSIT,
+    Transaction.TransactionType.RENTAL_RECURRING,
+    Transaction.TransactionType.RENTAL_SETTLEMENT,
+)
 GATEWAY_FIELDS = ("vnp_ResponseCode", "vnp_TransactionStatus", "vnp_TransactionNo", "vnp_PayDate")
 
 
@@ -91,6 +95,7 @@ def _record_rental_result(payment, outcome, gateway_data):
     from apps.rentals.models import RentalOrder
     from apps.rentals.services.extensions import mark_extension_paid
     from apps.rentals.services.first_payment import mark_order_paid
+    from apps.rentals.services.returns import mark_settlement_paid
 
     # Cùng thứ tự khóa với lúc tạo phiên thanh toán: đơn thuê trước, giao dịch sau.
     order = RentalOrder.objects.select_for_update().get(contract__pk=payment.rental_contract_id)
@@ -103,6 +108,8 @@ def _record_rental_result(payment, outcome, gateway_data):
     if outcome == Transaction.TransactionStatus.SUCCESS:
         if payment.transaction_type == Transaction.TransactionType.RENTAL_RECURRING:
             mark_extension_paid(order)
+        elif payment.transaction_type == Transaction.TransactionType.RENTAL_SETTLEMENT:
+            mark_settlement_paid(order)
         else:
             mark_order_paid(order)
     return "00"

@@ -11,6 +11,7 @@ class RentalContract(UUIDTimeStampedModel):
     class ContractStatus(models.TextChoices):
         DRAFT = "DRAFT", "Dự thảo"
         ACTIVE = "ACTIVE", "Đang hiệu lực"
+        SETTLING = "SETTLING", "Đã thu hồi, đang quyết toán"
         COMPLETED = "COMPLETED", "Đã thanh lý"
         TERMINATED = "TERMINATED", "Chấm dứt trước hạn"
 
