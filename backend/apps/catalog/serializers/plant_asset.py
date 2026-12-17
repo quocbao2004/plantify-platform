@@ -91,3 +91,10 @@ class BatchGenerateAssetsSerializer(serializers.Serializer):
         return created_assets
 
         return created_assets
+
+
+class PublicPlantAssetSerializer(PlantAssetSerializer):
+    """Dữ liệu cho trang quét QR công khai: bỏ vị trí (có thể là địa chỉ khách) và ghi chú nội bộ."""
+
+    class Meta(PlantAssetSerializer.Meta):
+        fields = [f for f in PlantAssetSerializer.Meta.fields if f not in ("current_location", "notes")]

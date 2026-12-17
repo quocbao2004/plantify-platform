@@ -6,6 +6,7 @@ from .plants import (
 )
 from .plant_asset import (
     PlantAssetSerializer,
+    PublicPlantAssetSerializer,
     BatchGenerateAssetsSerializer,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "PlantsDetailSerializer",
     "MediaSerializer",
     "PlantAssetSerializer",
+    "PublicPlantAssetSerializer",
     "BatchGenerateAssetsSerializer",
 ]

@@ -1,6 +1,7 @@
 from django.urls import path
 from apps.rentals.views import (
     AdminRunRentalSchedulerView,
+    PlantAssetHistoryView,
     ContractFieldListView,
     ContractPreviewView,
     ContractSigningCodeView,
@@ -120,6 +121,7 @@ urlpatterns = [
     path("contract-templates/", ContractTemplateListCreateView.as_view(), name="contract-template-list"),
     path("contract-templates/<uuid:pk>/", ContractTemplateDetailView.as_view(), name="contract-template-detail"),
     path("lessor-profile/", LessorProfileView.as_view(), name="lessor-profile"),
+    path("plant-assets/<uuid:pk>/history/", PlantAssetHistoryView.as_view(), name="plant-asset-history"),
     path("maintenance-tasks/", MaintenanceTaskListCreateView.as_view(), name="maintenance-task-list"),
     path("maintenance-tasks/auto-assign/", MaintenanceTaskAutoAssignView.as_view(), name="maintenance-task-auto-assign"),
     path("maintenance-tasks/<uuid:pk>/", MaintenanceTaskDetailView.as_view(), name="maintenance-task-detail"),

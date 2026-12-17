@@ -12,6 +12,7 @@ from .plant_asset import (
     PlantAssetListView,
     PlantAssetDetailView,
     PlantAssetBatchGenerateView,
+    PlantAssetSummaryView,
 )
 
 __all__ = [
@@ -26,4 +27,5 @@ __all__ = [
     "PlantAssetListView",
     "PlantAssetDetailView",
     "PlantAssetBatchGenerateView",
+    "PlantAssetSummaryView",
 ]

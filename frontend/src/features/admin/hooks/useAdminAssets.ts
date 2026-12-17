@@ -63,3 +63,17 @@ export const useUpdateAdminAsset = () => {
     },
   });
 };
+
+export const useAdminAssetSummary = () =>
+  useQuery({
+    queryKey: [...ADMIN_ASSETS_QUERY_KEY, "summary"],
+    queryFn: adminAssetsApi.getSummary,
+    staleTime: 1000 * 30,
+  });
+
+export const useAdminAssetHistory = (id: string | null) =>
+  useQuery({
+    queryKey: [...ADMIN_ASSETS_QUERY_KEY, "history", id],
+    queryFn: () => adminAssetsApi.getHistory(id as string),
+    enabled: Boolean(id),
+  });
