@@ -74,3 +74,36 @@ class SocialAuthInterfaceSerializer(serializers.Serializer):
 class TokenResponseSerializer(serializers.Serializer):
     access = serializers.CharField()
     refresh = serializers.CharField()
+
+
+def _check_new_password(password: str, user: User) -> None:
+    try:
+        validate_password(password, user=user)
+    except ValidationError as exc:
+        raise serializers.ValidationError({"new_password": exc.messages}) from exc
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+
+class ResetPasswordSerializer(serializers.Serializer):
+    uid = serializers.CharField(max_length=64)
+    token = serializers.CharField(max_length=128)
+    new_password = serializers.CharField(write_only=True, min_length=8, max_length=128, trim_whitespace=False)
+
+    def validate(self, attrs):
+        from apps.accounts.services.password_reset import user_from_reset_link
+
+        attrs["user"] = user_from_reset_link(attrs["uid"], attrs["token"])
+        _check_new_password(attrs["new_password"], attrs["user"])
+        return attrs
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True, trim_whitespace=False)
+    new_password = serializers.CharField(write_only=True, min_length=8, max_length=128, trim_whitespace=False)
+
+    def validate(self, attrs):
+        _check_new_password(attrs["new_password"], self.context["request"].user)
+        return attrs

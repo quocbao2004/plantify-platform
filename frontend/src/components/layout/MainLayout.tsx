@@ -7,10 +7,12 @@ import { env } from "@/config/env";
 import { ChatWidget } from "@/features/chat/ChatWidget";
 import { useAuthStore } from "@/stores/authStore";
 
+const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
+
 export const MainLayout: React.FC = () => {
   const { pathname } = useLocation();
   const isHome = pathname === "/";
-  const isAuth = pathname === "/login" || pathname === "/register";
+  const isAuth = AUTH_PAGES.includes(pathname);
   const isAdmin = pathname.startsWith("/admin");
   const userId = useAuthStore((state) => state.user?.id);
   const showChat = env.VITE_CHAT_ENABLED && (isHome || pathname === "/catalog" || pathname.startsWith("/catalog/"));

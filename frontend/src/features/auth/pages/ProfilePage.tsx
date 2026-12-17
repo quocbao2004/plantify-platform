@@ -41,6 +41,7 @@ import {
   MapPin,
   CreditCard,
 } from "lucide-react";
+import { ChangePasswordSection } from "../components/ChangePasswordSection";
 
 export const ProfilePage: React.FC = () => {
   const user = useAuthStore((state) => state.user);
@@ -628,6 +629,7 @@ export const ProfilePage: React.FC = () => {
           )}
         </div>
       </FormCommon>
+      <ChangePasswordSection />
     </div>
   );
 };

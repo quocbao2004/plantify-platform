@@ -6,7 +6,7 @@ import { AuthGuard, GuestGuard, AdminGuard, StaffGuard } from "./guards";
 import { HomePage } from "@/features/catalog/pages/HomePage";
 import { ProductListPage, ProductDetailPage } from "@/features/catalog";
 import { PublicPlantAssetPage } from "@/features/catalog/pages/PublicPlantAssetPage";
-import { LoginPage, RegisterPage, ProfilePage } from "@/features/auth";
+import { ForgotPasswordPage, LoginPage, ProfilePage, RegisterPage, ResetPasswordPage } from "@/features/auth";
 import { CartPage } from "@/features/cart";
 import { CheckoutPage } from "@/features/checkout";
 import { OrderListPage } from "@/features/orders";
@@ -50,6 +50,8 @@ export const router = createBrowserRouter([
       { path: "catalog/:idOrSlug", element: <ProductDetailPage /> },
       { path: "rentals", element: <RentalListPage /> },
       { path: "qr/:assetCode", element: <PublicPlantAssetPage /> },
+      // Mở từ email: vào được cả khi đang đăng nhập tài khoản khác.
+      { path: "reset-password", element: <ResetPasswordPage /> },
       { path: "cart", element: <CartPage /> },
 
       // Guest Only Routes (Login, Register)
@@ -58,6 +60,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "login", element: <LoginPage /> },
           { path: "register", element: <RegisterPage /> },
+          { path: "forgot-password", element: <ForgotPasswordPage /> },
         ],
       },
 

@@ -30,7 +30,19 @@ function readAuthResponse(response: AuthApiData | { data: AuthApiData }): AuthRe
   };
 }
 
+type MessageResponse = { success: boolean; message: string };
+
 export const authApi = {
+  /** Luôn trả cùng một thông báo, dù email có đăng ký hay không. */
+  forgotPassword: async (email: string): Promise<string> =>
+    (await httpClient.post<MessageResponse>(API_ENDPOINTS.AUTH.FORGOT_PASSWORD, { email })).data.message,
+
+  resetPassword: async (payload: { uid: string; token: string; new_password: string }): Promise<string> =>
+    (await httpClient.post<MessageResponse>(API_ENDPOINTS.AUTH.RESET_PASSWORD, payload)).data.message,
+
+  changePassword: async (payload: { current_password: string; new_password: string }): Promise<string> =>
+    (await httpClient.post<MessageResponse>(API_ENDPOINTS.AUTH.CHANGE_PASSWORD, payload)).data.message,
+
   login: async (payload: LoginPayload): Promise<AuthResponse> => {
     const { data } = await httpClient.post<AuthResponse>(
       API_ENDPOINTS.AUTH.LOGIN,

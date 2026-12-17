@@ -40,3 +40,34 @@ export const registerSchema = z
   });
 
 export type RegisterFormValues = z.infer<typeof registerSchema>;
+
+const emailField = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, VALIDATION_MESSAGES.EMAIL_REQUIRED)
+  .email(VALIDATION_MESSAGES.EMAIL_INVALID)
+  .max(254, VALIDATION_MESSAGES.EMAIL_MAX);
+
+const newPasswordFields = {
+  new_password: z.string().min(8, VALIDATION_MESSAGES.PASSWORD_REGISTER_MIN).max(128),
+  confirm_password: z.string().min(1, VALIDATION_MESSAGES.PASSWORD_CONFIRM_REQUIRED),
+};
+
+const passwordsMatch = (data: { new_password: string; confirm_password: string }) =>
+  data.new_password === data.confirm_password;
+const mismatch = { message: VALIDATION_MESSAGES.PASSWORD_MISMATCH, path: ["confirm_password"] };
+
+export const forgotPasswordSchema = z.object({ email: emailField });
+export type ForgotPasswordFormValues = z.infer<typeof forgotPasswordSchema>;
+
+export const resetPasswordSchema = z.object(newPasswordFields).refine(passwordsMatch, mismatch);
+export type ResetPasswordFormValues = z.infer<typeof resetPasswordSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    current_password: z.string().min(1, VALIDATION_MESSAGES.CURRENT_PASSWORD_REQUIRED),
+    ...newPasswordFields,
+  })
+  .refine(passwordsMatch, mismatch);
+export type ChangePasswordFormValues = z.infer<typeof changePasswordSchema>;
