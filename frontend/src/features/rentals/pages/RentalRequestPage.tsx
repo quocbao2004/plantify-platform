@@ -6,6 +6,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Sprout } from "lucide-react";
 import { AddressAutocompleteCommon } from "@/components/common/AddressAutocompleteCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import {
+  DeliveryAddressModeCommon,
+  type DeliveryAddressMode,
+} from "@/components/common/DeliveryAddressModeCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { LinkCommon } from "@/components/common/LinkCommon";
 import { LoadingOverlay } from "@/components/common/LoadingOverlay";
@@ -121,6 +125,16 @@ interface RentalRequestFormProps {
 function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const profileWard = (user.ward_address ?? "").trim();
+  const profileStreet = (user.street_address ?? "").trim();
+  const matchedProfileWard = useMemo(
+    () => (profileWard ? findHcmcWardByFullAddress(profileWard) : undefined),
+    [profileWard],
+  );
+  const hasProfileAddress = Boolean(matchedProfileWard && profileStreet);
+  const [addressMode, setAddressMode] = useState<DeliveryAddressMode>(
+    hasProfileAddress ? "default" : "other",
+  );
   const [contract, setContract] = useState<{
     payload: RentalRequestPayload;
     preview: RentalRequestPreview;
@@ -131,6 +145,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     register,
     handleSubmit,
     setError,
+    clearErrors,
     setValue,
     watch,
     formState: { dirtyFields, errors },
@@ -148,11 +163,24 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
       email: user.email,
       recipient_name: user.full_name ?? "",
       recipient_phone: user.phone_number ?? "",
-      ward_address: "",
-      street_address: "",
+      ward_address:
+        hasProfileAddress && matchedProfileWard ? matchedProfileWard.fullAddress : "",
+      street_address: hasProfileAddress ? profileStreet : "",
       notes: "",
     },
   });
+
+  const handleAddressModeChange = (nextMode: DeliveryAddressMode) => {
+    setAddressMode(nextMode);
+    if (nextMode === "default" && matchedProfileWard) {
+      setValue("ward_address", matchedProfileWard.fullAddress, { shouldValidate: true });
+      setValue("street_address", profileStreet, { shouldValidate: true });
+    } else {
+      setValue("ward_address", "");
+      setValue("street_address", "");
+    }
+    clearErrors(["ward_address", "street_address"]);
+  };
 
   const [quantityInput, startDate, endDate, paymentPlan, customerType, wardQuery] = watch([
     "quantity",
@@ -487,44 +515,55 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   })}
                 />
               </div>
-              <Controller
-                name="ward_address"
-                control={control}
-                rules={{
-                  validate: (value) =>
-                    Boolean(findHcmcWardByFullAddress(value)) ||
-                    (value.trim()
-                      ? LABELS.checkout.SHIPPING_ADDRESS_INVALID_HCMC
-                      : T.WARD_REQUIRED),
-                }}
-                render={({ field }) => (
-                  <AddressAutocompleteCommon
-                    label={LABELS.checkout.SHIPPING_ADDRESS_LABEL}
-                    value={field.value}
-                    options={wardOptions}
-                    selectedId={findHcmcWardByFullAddress(field.value)?.id}
-                    placeholder={LABELS.checkout.SHIPPING_ADDRESS_PLACEHOLDER}
-                    noResultsText={LABELS.checkout.SHIPPING_ADDRESS_NO_RESULTS}
-                    clearLabel={LABELS.checkout.SHIPPING_ADDRESS_CLEAR}
-                    required
-                    maxLength={200}
-                    error={errors.ward_address?.message}
-                    onChange={field.onChange}
-                    onSelectOption={(option) => field.onChange(option.label)}
+              {hasProfileAddress && matchedProfileWard && (
+                <DeliveryAddressModeCommon
+                  mode={addressMode}
+                  defaultAddressText={`${profileStreet}, ${matchedProfileWard.fullAddress}`}
+                  onChangeMode={handleAddressModeChange}
+                />
+              )}
+              {(!hasProfileAddress || addressMode === "other") && (
+                <>
+                  <Controller
+                    name="ward_address"
+                    control={control}
+                    rules={{
+                      validate: (value) =>
+                        Boolean(findHcmcWardByFullAddress(value)) ||
+                        (value.trim()
+                          ? LABELS.checkout.SHIPPING_ADDRESS_INVALID_HCMC
+                          : T.WARD_REQUIRED),
+                    }}
+                    render={({ field }) => (
+                      <AddressAutocompleteCommon
+                        label={LABELS.checkout.SHIPPING_ADDRESS_LABEL}
+                        value={field.value}
+                        options={wardOptions}
+                        selectedId={findHcmcWardByFullAddress(field.value)?.id}
+                        placeholder={LABELS.checkout.SHIPPING_ADDRESS_PLACEHOLDER}
+                        noResultsText={LABELS.checkout.SHIPPING_ADDRESS_NO_RESULTS}
+                        clearLabel={LABELS.checkout.SHIPPING_ADDRESS_CLEAR}
+                        required
+                        maxLength={200}
+                        error={errors.ward_address?.message}
+                        onChange={field.onChange}
+                        onSelectOption={(option) => field.onChange(option.label)}
+                      />
+                    )}
                   />
-                )}
-              />
-              <TextFieldCommon
-                label={LABELS.checkout.STREET_ADDRESS_LABEL}
-                placeholder={LABELS.checkout.STREET_ADDRESS_PLACEHOLDER}
-                required
-                maxLength={250}
-                error={errors.street_address?.message}
-                {...register("street_address", {
-                  setValueAs: trim,
-                  required: LABELS.checkout.STREET_ADDRESS_REQUIRED,
-                })}
-              />
+                  <TextFieldCommon
+                    label={LABELS.checkout.STREET_ADDRESS_LABEL}
+                    placeholder={LABELS.checkout.STREET_ADDRESS_PLACEHOLDER}
+                    required
+                    maxLength={250}
+                    error={errors.street_address?.message}
+                    {...register("street_address", {
+                      setValueAs: trim,
+                      required: LABELS.checkout.STREET_ADDRESS_REQUIRED,
+                    })}
+                  />
+                </>
+              )}
               <TextFieldCommon label={T.NOTES} maxLength={1000} {...register("notes")} />
             </CardContent>
           </Card>

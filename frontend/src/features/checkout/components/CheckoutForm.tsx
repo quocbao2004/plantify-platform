@@ -1,8 +1,12 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { Controller, useForm } from "react-hook-form";
 import { AddressAutocompleteCommon } from "@/components/common/AddressAutocompleteCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import {
+  DeliveryAddressModeCommon,
+  type DeliveryAddressMode,
+} from "@/components/common/DeliveryAddressModeCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
@@ -40,16 +44,40 @@ export function CheckoutForm({
   onSuccess,
 }: CheckoutFormProps) {
   const inFlight = useRef(false);
+  const profileWard = (user.ward_address ?? "").trim();
+  const profileStreet = (user.street_address ?? "").trim();
+  const matchedProfileWard = useMemo(
+    () => (profileWard ? findHcmcWardByFullAddress(profileWard) : undefined),
+    [profileWard]
+  );
+  const hasProfileAddress = Boolean(matchedProfileWard && profileStreet);
+
+  const [addressMode, setAddressMode] = useState<DeliveryAddressMode>(
+    hasProfileAddress ? "default" : "other"
+  );
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "VNPAY">(
     quote.vnpay_enabled ? "VNPAY" : "CASH"
   );
-  const [selectedOptionId, setSelectedOptionId] = useState<string>("");
-  const [selectedDistrict, setSelectedDistrict] = useState<string>("");
+  const [selectedOptionId, setSelectedOptionId] = useState<string>(
+    hasProfileAddress && matchedProfileWard ? matchedProfileWard.id : ""
+  );
+  const [selectedDistrict, setSelectedDistrict] = useState<string>(
+    hasProfileAddress && matchedProfileWard ? matchedProfileWard.district : ""
+  );
+
+  useEffect(() => {
+    if (hasProfileAddress && matchedProfileWard) {
+      onDistrictChange?.(matchedProfileWard.district);
+    }
+    // Only sync initial default district on mount / when profile address becomes available.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasProfileAddress, matchedProfileWard?.district]);
 
   const {
     control,
     register,
     handleSubmit,
+    setValue,
     setError,
     clearErrors,
     watch,
@@ -58,11 +86,32 @@ export function CheckoutForm({
     defaultValues: {
       recipient_name: user.full_name ?? "",
       recipient_phone: user.phone_number ?? "",
-      street_address: "",
-      shipping_address: "",
+      street_address: hasProfileAddress ? profileStreet : "",
+      shipping_address:
+        hasProfileAddress && matchedProfileWard ? matchedProfileWard.fullAddress : "",
       notes: "",
     },
   });
+
+  const handleAddressModeChange = (nextMode: DeliveryAddressMode) => {
+    setAddressMode(nextMode);
+    if (nextMode === "default" && matchedProfileWard) {
+      setValue("shipping_address", matchedProfileWard.fullAddress, {
+        shouldValidate: true,
+      });
+      setValue("street_address", profileStreet, { shouldValidate: true });
+      setSelectedOptionId(matchedProfileWard.id);
+      setSelectedDistrict(matchedProfileWard.district);
+      onDistrictChange?.(matchedProfileWard.district);
+    } else {
+      setValue("shipping_address", "");
+      setValue("street_address", "");
+      setSelectedOptionId("");
+      setSelectedDistrict("");
+      onDistrictChange?.("");
+    }
+    clearErrors(["shipping_address", "street_address"]);
+  };
 
   const addressQuery = watch("shipping_address");
 
@@ -169,77 +218,89 @@ export function CheckoutForm({
             })}
           />
 
-          <Controller
-            name="shipping_address"
-            control={control}
-            rules={{
-              validate: (value: string) => {
-                const trimmed = value.trim();
-                if (!trimmed) {
-                  return LABELS.checkout.SHIPPING_ADDRESS_REQUIRED;
-                }
-                if (!findHcmcWardByFullAddress(trimmed)) {
-                  return LABELS.checkout.SHIPPING_ADDRESS_INVALID_HCMC;
-                }
-                return true;
-              },
-            }}
-            render={({ field }) => (
-              <AddressAutocompleteCommon
-                label={LABELS.checkout.SHIPPING_ADDRESS_LABEL}
-                value={field.value}
-                options={autocompleteOptions}
-                selectedId={selectedOptionId}
-                placeholder={LABELS.checkout.SHIPPING_ADDRESS_PLACEHOLDER}
-                helperText={LABELS.checkout.SHIPPING_ADDRESS_HELPER}
-                noResultsText={LABELS.checkout.SHIPPING_ADDRESS_NO_RESULTS}
-                clearLabel={LABELS.checkout.SHIPPING_ADDRESS_CLEAR}
-                required
-                maxLength={500}
-                error={errors.shipping_address?.message}
-                onChange={(nextValue) => {
-                  field.onChange(nextValue);
-                  const matched = findHcmcWardByFullAddress(nextValue);
-                  if (matched) {
-                    setSelectedOptionId(matched.id);
-                    setSelectedDistrict(matched.district);
-                    onDistrictChange?.(matched.district);
-                  } else if (selectedOptionId || selectedDistrict) {
-                    setSelectedOptionId("");
-                    setSelectedDistrict("");
-                    onDistrictChange?.("");
-                  }
-                }}
-                onSelectOption={(option) => {
-                  field.onChange(option.label);
-                  const matched = findHcmcWardByFullAddress(option.label);
-                  setSelectedOptionId(option.id);
-                  const nextDistrict = matched?.district ?? "";
-                  setSelectedDistrict(nextDistrict);
-                  onDistrictChange?.(nextDistrict);
-                  clearErrors("shipping_address");
-                }}
-                onClear={() => {
-                  setSelectedOptionId("");
-                  setSelectedDistrict("");
-                  onDistrictChange?.("");
-                }}
-              />
-            )}
-          />
+          {hasProfileAddress && matchedProfileWard && (
+            <DeliveryAddressModeCommon
+              mode={addressMode}
+              defaultAddressText={`${profileStreet}, ${matchedProfileWard.fullAddress}`}
+              onChangeMode={handleAddressModeChange}
+            />
+          )}
 
-          <TextFieldCommon
-            label={LABELS.checkout.STREET_ADDRESS_LABEL}
-            placeholder={LABELS.checkout.STREET_ADDRESS_PLACEHOLDER}
-            autoComplete="shipping street-address"
-            required
-            maxLength={250}
-            error={errors.street_address?.message}
-            {...register("street_address", {
-              setValueAs: (value: string) => value.trim(),
-              required: LABELS.checkout.STREET_ADDRESS_REQUIRED,
-            })}
-          />
+          {(!hasProfileAddress || addressMode === "other") && (
+            <>
+              <Controller
+                name="shipping_address"
+                control={control}
+                rules={{
+                  validate: (value: string) => {
+                    const trimmed = value.trim();
+                    if (!trimmed) {
+                      return LABELS.checkout.SHIPPING_ADDRESS_REQUIRED;
+                    }
+                    if (!findHcmcWardByFullAddress(trimmed)) {
+                      return LABELS.checkout.SHIPPING_ADDRESS_INVALID_HCMC;
+                    }
+                    return true;
+                  },
+                }}
+                render={({ field }) => (
+                  <AddressAutocompleteCommon
+                    label={LABELS.checkout.SHIPPING_ADDRESS_LABEL}
+                    value={field.value}
+                    options={autocompleteOptions}
+                    selectedId={selectedOptionId}
+                    placeholder={LABELS.checkout.SHIPPING_ADDRESS_PLACEHOLDER}
+                    helperText={LABELS.checkout.SHIPPING_ADDRESS_HELPER}
+                    noResultsText={LABELS.checkout.SHIPPING_ADDRESS_NO_RESULTS}
+                    clearLabel={LABELS.checkout.SHIPPING_ADDRESS_CLEAR}
+                    required
+                    maxLength={500}
+                    error={errors.shipping_address?.message}
+                    onChange={(nextValue) => {
+                      field.onChange(nextValue);
+                      const matched = findHcmcWardByFullAddress(nextValue);
+                      if (matched) {
+                        setSelectedOptionId(matched.id);
+                        setSelectedDistrict(matched.district);
+                        onDistrictChange?.(matched.district);
+                      } else if (selectedOptionId || selectedDistrict) {
+                        setSelectedOptionId("");
+                        setSelectedDistrict("");
+                        onDistrictChange?.("");
+                      }
+                    }}
+                    onSelectOption={(option) => {
+                      field.onChange(option.label);
+                      const matched = findHcmcWardByFullAddress(option.label);
+                      setSelectedOptionId(option.id);
+                      const nextDistrict = matched?.district ?? "";
+                      setSelectedDistrict(nextDistrict);
+                      onDistrictChange?.(nextDistrict);
+                      clearErrors("shipping_address");
+                    }}
+                    onClear={() => {
+                      setSelectedOptionId("");
+                      setSelectedDistrict("");
+                      onDistrictChange?.("");
+                    }}
+                  />
+                )}
+              />
+
+              <TextFieldCommon
+                label={LABELS.checkout.STREET_ADDRESS_LABEL}
+                placeholder={LABELS.checkout.STREET_ADDRESS_PLACEHOLDER}
+                autoComplete="shipping street-address"
+                required
+                maxLength={250}
+                error={errors.street_address?.message}
+                {...register("street_address", {
+                  setValueAs: (value: string) => value.trim(),
+                  required: LABELS.checkout.STREET_ADDRESS_REQUIRED,
+                })}
+              />
+            </>
+          )}
 
           <TextFieldCommon
             label={LABELS.checkout.NOTES_LABEL}
