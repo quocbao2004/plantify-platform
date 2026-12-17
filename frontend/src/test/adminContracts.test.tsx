@@ -145,7 +145,8 @@ describe("AdminContractsPage", () => {
     api.changeStatus.mockResolvedValue({} as RentalContract);
     renderAt("/admin/contracts");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Xác nhận ký" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Thao tác" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Xác nhận ký" }));
     const dialog = screen.getByRole("dialog", { name: "Xác nhận hợp đồng đã ký" });
     fireEvent.change(within(dialog).getByLabelText("Ngày ký"), { target: { value: "2026-12-20" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Xác nhận ký" }));
@@ -162,10 +163,11 @@ describe("AdminContractsPage", () => {
     api.getContracts.mockResolvedValue({ count: 1, results: [{ ...draft, status: "ACTIVE" }] });
     renderAt("/admin/contracts");
 
-    expect(await screen.findByRole("button", { name: "Thanh lý" })).toBeDefined();
-    expect(screen.getByRole("button", { name: "Chấm dứt" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: "Sửa" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Xóa" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Thao tác" }));
+    expect(screen.getByRole("menuitem", { name: "Thanh lý" })).toBeDefined();
+    expect(screen.getByRole("menuitem", { name: "Chấm dứt" })).toBeDefined();
+    expect(screen.queryByRole("menuitem", { name: "Sửa" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Xóa" })).toBeNull();
   });
 });
 

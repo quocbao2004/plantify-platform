@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { RowActionsCommon } from "@/components/common/RowActionsCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
@@ -282,34 +283,19 @@ export const AdminReturnsPage: React.FC = () => {
         header: LABELS.admin.RETURNS_COL_ACTIONS,
         align: "right",
         render: (row) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <ButtonCommon
-              variant="outline"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              title={LABELS.admin.RETURNS_ACTION_VIEW}
-              onClick={() => setSelectedReturnDetail(row)}
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">
-                {LABELS.admin.RETURNS_ACTION_VIEW}
-              </span>
-            </ButtonCommon>
-
-            <ButtonCommon
-              variant="secondary"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              title={LABELS.admin.RETURNS_ACTION_REVIEW}
-              disabled={ADMIN_RETURN_NEXT_STATUSES[row.status].length === 0}
-              onClick={() => setTargetActionReturn(row)}
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">
-                {LABELS.admin.RETURNS_ACTION_REVIEW}
-              </span>
-            </ButtonCommon>
-          </div>
+          <RowActionsCommon
+            label={LABELS.admin.RETURNS_COL_ACTIONS}
+            actions={[
+              { key: "view", label: LABELS.admin.RETURNS_ACTION_VIEW, icon: Eye, onClick: () => setSelectedReturnDetail(row) },
+              {
+                key: "review",
+                label: LABELS.admin.RETURNS_ACTION_REVIEW,
+                icon: Pencil,
+                disabled: ADMIN_RETURN_NEXT_STATUSES[row.status].length === 0,
+                onClick: () => setTargetActionReturn(row),
+              },
+            ]}
+          />
         ),
       },
     ],

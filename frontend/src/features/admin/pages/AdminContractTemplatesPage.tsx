@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, Store } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Store, Trash2 } from "lucide-react";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { RowActionsCommon } from "@/components/common/RowActionsCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { LABELS } from "@/constants/labels";
 import { cn } from "@/utils/cn";
@@ -47,25 +48,13 @@ export function AdminContractTemplatesPage() {
       header: LABELS.contracts.COL_ACTIONS,
       align: "right",
       render: (row) => (
-        <div className="flex justify-end gap-1.5">
-          <ButtonCommon
-            variant="outline"
-            size="sm"
-            onClick={() => navigate(`/admin/contracts/templates/${row.id}`)}
-          >
-            {LABELS.contracts.EDIT}
-          </ButtonCommon>
-          {row.is_default ? null : (
-            <ButtonCommon
-              variant="ghost"
-              size="sm"
-              className="text-red-600"
-              onClick={() => setDeleting(row)}
-            >
-              {LABELS.contracts.DELETE}
-            </ButtonCommon>
-          )}
-        </div>
+        <RowActionsCommon
+          label={LABELS.contracts.COL_ACTIONS}
+          actions={[
+            { key: "edit", label: LABELS.contracts.EDIT, icon: Pencil, onClick: () => navigate(`/admin/contracts/templates/${row.id}`) },
+            { key: "delete", label: LABELS.contracts.DELETE, icon: Trash2, tone: "danger", hidden: row.is_default, onClick: () => setDeleting(row) },
+          ]}
+        />
       ),
     },
   ];
