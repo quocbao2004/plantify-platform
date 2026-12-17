@@ -1,20 +1,30 @@
 from rest_framework import status
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from allauth.socialaccount.providers.oauth2.client import OAuth2Client
 from dj_rest_auth.registration.views import SocialLoginView
 
+from apps.accounts.constants.messages import (
+    PASSWORD_CHANGED_MESSAGE,
+    PASSWORD_RESET_DONE_MESSAGE,
+    PASSWORD_RESET_SENT_MESSAGE,
+)
 from apps.accounts.serializers.auth import (
+    ChangePasswordSerializer,
+    ForgotPasswordSerializer,
     LoginSerializer,
+    ResetPasswordSerializer,
     RegisterSerializer,
     SocialAuthInterfaceSerializer,
 )
 from apps.accounts.serializers.user import UserSerializer
 from apps.accounts.services.authenticate_user import authenticate_user
+from apps.accounts.services.password_reset import change_password, request_password_reset, reset_password
 from apps.accounts.services.register_user import register_user
 
 
@@ -151,3 +161,48 @@ class SocialAuthInterfaceView(APIView):
             },
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class PasswordResetThrottle(AnonRateThrottle):
+    """Giới hạn số lần gửi yêu cầu quên/đặt lại mật khẩu theo IP."""
+
+    scope = "password_reset"
+    rate = "10/hour"
+
+
+class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        request_password_reset(serializer.validated_data["email"])
+        return Response({"success": True, "message": PASSWORD_RESET_SENT_MESSAGE}, status=status.HTTP_200_OK)
+
+
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PasswordResetThrottle]
+
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reset_password(serializer.validated_data["user"], serializer.validated_data["new_password"])
+        return Response({"success": True, "message": PASSWORD_RESET_DONE_MESSAGE}, status=status.HTTP_200_OK)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+        change_password(
+            request.user,
+            serializer.validated_data["current_password"],
+            serializer.validated_data["new_password"],
+        )
+        return Response({"success": True, "message": PASSWORD_CHANGED_MESSAGE}, status=status.HTTP_200_OK)

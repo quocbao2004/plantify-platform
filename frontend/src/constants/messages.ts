@@ -153,5 +153,6 @@ export const VALIDATION_MESSAGES = {
   OTP_VERIFY_REQUIRED: "Vui lòng xác nhận mã OTP qua Gmail trước khi đổi số điện thoại",
   PASSWORD_CONFIRM_REQUIRED: "Vui lòng xác nhận mật khẩu",
   PASSWORD_MISMATCH: "Mật khẩu xác nhận không trùng khớp",
+  CURRENT_PASSWORD_REQUIRED: "Vui lòng nhập mật khẩu hiện tại",
   INVALID_FORMAT: "Thông tin chưa đúng định dạng. Vui lòng kiểm tra lại.",
 } as const;

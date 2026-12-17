@@ -1,7 +1,10 @@
 from django.urls import path
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from apps.accounts.views.auth import (
+    ChangePasswordView,
+    ForgotPasswordView,
     LoginView,
+    ResetPasswordView,
     RegisterView,
     SocialAuthInterfaceView,
     GoogleLoginView,
@@ -34,7 +37,10 @@ urlpatterns = [
     path("auth/social/", SocialAuthInterfaceView.as_view(), name="social-auth-interface"),
     path("auth/social/google/", GoogleLoginView.as_view(), name="social-google"),
     # Profile
+    path("auth/password/forgot/", ForgotPasswordView.as_view(), name="password-forgot"),
+    path("auth/password/reset/", ResetPasswordView.as_view(), name="password-reset"),
     path("me/", ProfileView.as_view(), name="profile"),
+    path("me/password/", ChangePasswordView.as_view(), name="password-change"),
     path("me/phone-otp/request/", ProfilePhoneOtpRequestView.as_view(), name="profile-phone-otp-request"),
     path("me/phone-otp/verify/", ProfilePhoneOtpVerifyView.as_view(), name="profile-phone-otp-verify"),
     # Admin User Management

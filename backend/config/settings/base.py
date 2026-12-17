@@ -183,6 +183,10 @@ EMAIL_BACKEND = os.getenv(
     else "django.core.mail.backends.console.EmailBackend",
 ).strip()
 
+# Đường dẫn trang web khách (dùng trong email đặt lại mật khẩu); link hết hạn sau 1 giờ.
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").strip()
+PASSWORD_RESET_TIMEOUT = int(os.getenv("PASSWORD_RESET_TIMEOUT", str(60 * 60)))
+
 # Storefront chat
 CHAT_ENABLED = os.getenv("CHAT_ENABLED", "true").lower() == "true"
 CHAT_REDIS_URL = os.getenv("CHAT_REDIS_URL", "").strip()
