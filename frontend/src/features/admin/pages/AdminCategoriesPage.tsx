@@ -14,6 +14,7 @@ import {
 import { Link } from "react-router-dom";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { RowActionsCommon } from "@/components/common/RowActionsCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon, type SelectOption } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
@@ -207,30 +208,13 @@ export const AdminCategoriesPage: React.FC = () => {
         header: LABELS.admin.CATEGORIES_COL_ACTIONS,
         align: "right",
         render: (row) => (
-          <div className="flex items-center justify-end gap-1">
-            <ButtonCommon
-              variant="outline"
-              size="sm"
-              className="h-7 px-2 text-xs"
-              title={LABELS.admin.CATEGORIES_ACTION_EDIT}
-              onClick={() => handleOpenEditModal(row)}
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">
-                {LABELS.admin.CATEGORIES_ACTION_EDIT}
-              </span>
-            </ButtonCommon>
-
-            <ButtonCommon
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-              title={LABELS.admin.CATEGORIES_ACTION_DELETE}
-              onClick={() => setDeletingCategory(row)}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-            </ButtonCommon>
-          </div>
+          <RowActionsCommon
+            label={LABELS.admin.CATEGORIES_COL_ACTIONS}
+            actions={[
+              { key: "edit", label: LABELS.admin.CATEGORIES_ACTION_EDIT, icon: Pencil, onClick: () => handleOpenEditModal(row) },
+              { key: "delete", label: LABELS.admin.CATEGORIES_ACTION_DELETE, icon: Trash2, tone: "danger", onClick: () => setDeletingCategory(row) },
+            ]}
+          />
         ),
       },
     ],

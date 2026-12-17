@@ -10,6 +10,7 @@ export const LABELS = {
     CLOSE: "Đóng",
     CLOSE_DIALOG: "Đóng cửa sổ",
     PENDING_COUNT: (count: number) => `${count} việc chờ xử lý`,
+    ROW_ACTIONS: "Thao tác",
     CONTACT: "Liên hệ",
     RELOAD: "Tải lại trang",
     ERROR_TITLE: "Đã xảy ra sự cố không mong muốn",

@@ -19,6 +19,7 @@ import {
 import { LABELS } from "@/constants/labels";
 import { ACCOUNT_TABS } from "../constants/navigation";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { RowActionsCommon } from "@/components/common/RowActionsCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon, type SelectOption } from "@/components/common/SelectCommon";
 import { CheckboxCommon } from "@/components/common/CheckboxCommon";
@@ -362,79 +363,33 @@ export const AdminCustomersPage: React.FC = () => {
         key: "actions",
         header: LABELS.admin.CUSTOMERS_COL_ACTIONS,
         align: "right",
-        render: (user) => (
-          <div className="flex items-center justify-end gap-1">
-            {/* View detail button */}
-            <ButtonCommon
-              variant="ghost"
-              size="sm"
-              onClick={() => setSelectedUser(user)}
-              className="w-8 h-8 p-0 rounded-lg text-surface-500 hover:text-brand hover:bg-brand/10 transition-colors"
-              title={LABELS.admin.CUSTOMERS_ACTION_VIEW}
-              aria-label={LABELS.admin.CUSTOMERS_ACTION_VIEW}
-            >
-              <Eye className="w-4 h-4" />
-            </ButtonCommon>
-
-            {/* Staff workload/area config button on STAFF tab */}
-            {activeTab === "STAFF" && (() => {
-              const matchedStaff = staffProfiles.find((s) => s.user.id === user.id);
-              if (!matchedStaff) return null;
-              return (
-                <ButtonCommon
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setConfigStaff(matchedStaff)}
-                  className="w-8 h-8 p-0 rounded-lg text-surface-500 hover:text-brand hover:bg-brand/10 transition-colors"
-                  title={LABELS.admin.STAFF_CONFIG_BTN}
-                  aria-label={LABELS.admin.STAFF_CONFIG_BTN}
-                >
-                  <SlidersHorizontal className="w-4 h-4" />
-                </ButtonCommon>
-              );
-            })()}
-
-            {/* Edit button */}
-            <ButtonCommon
-              variant="ghost"
-              size="sm"
-              onClick={() => handleOpenEdit(user)}
-              className="w-8 h-8 p-0 rounded-lg text-surface-500 hover:text-brand hover:bg-brand/10 transition-colors"
-              title={LABELS.admin.CUSTOMERS_ACTION_EDIT}
-              aria-label={LABELS.admin.CUSTOMERS_ACTION_EDIT}
-            >
-              <Pencil className="w-4 h-4" />
-            </ButtonCommon>
-
-            {/* Toggle lock/unlock account */}
-            <ButtonCommon
-              variant="ghost"
-              size="sm"
-              onClick={() => setTargetToggleUser(user)}
-              className={`w-8 h-8 p-0 rounded-lg transition-colors ${
+        render: (user) => {
+          const matchedStaff =
+            activeTab === "STAFF"
+              ? staffProfiles.find((s) => s.user.id === user.id)
+              : undefined;
+          return (
+            <RowActionsCommon
+              label={LABELS.admin.CUSTOMERS_COL_ACTIONS}
+              actions={[
+                { key: "view", label: LABELS.admin.CUSTOMERS_ACTION_VIEW, icon: Eye, onClick: () => setSelectedUser(user) },
+                {
+                  key: "config",
+                  label: LABELS.admin.STAFF_CONFIG_BTN,
+                  icon: SlidersHorizontal,
+                  hidden: !matchedStaff,
+                  onClick: () => {
+                    if (matchedStaff) setConfigStaff(matchedStaff);
+                  },
+                },
+                { key: "edit", label: LABELS.admin.CUSTOMERS_ACTION_EDIT, icon: Pencil, onClick: () => handleOpenEdit(user) },
                 user.is_active
-                  ? "text-surface-400 hover:text-rose-600 hover:bg-rose-50"
-                  : "text-emerald-600 hover:text-emerald-800 hover:bg-emerald-50"
-              }`}
-              title={
-                user.is_active
-                  ? LABELS.admin.CUSTOMERS_ACTION_LOCK
-                  : LABELS.admin.CUSTOMERS_ACTION_UNLOCK
-              }
-              aria-label={
-                user.is_active
-                  ? LABELS.admin.CUSTOMERS_ACTION_LOCK
-                  : LABELS.admin.CUSTOMERS_ACTION_UNLOCK
-              }
-            >
-              {user.is_active ? (
-                <UserX className="w-4 h-4" />
-              ) : (
-                <UserCheck className="w-4 h-4" />
-              )}
-            </ButtonCommon>
-          </div>
-        ),
+                  ? { key: "lock", label: LABELS.admin.CUSTOMERS_ACTION_LOCK, icon: UserX, tone: "danger", onClick: () => setTargetToggleUser(user) }
+                  : { key: "unlock", label: LABELS.admin.CUSTOMERS_ACTION_UNLOCK, icon: UserCheck, onClick: () => setTargetToggleUser(user) },
+              ]}
+            />
+          );
+        },
       },
     ],
     [activeTab]

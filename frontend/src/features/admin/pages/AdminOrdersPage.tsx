@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { RowActionsCommon } from "@/components/common/RowActionsCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
@@ -390,35 +391,13 @@ export const AdminOrdersPage: React.FC = () => {
         headerClassName: "whitespace-nowrap",
         align: "right",
         render: (row) => (
-          <div className="flex items-center justify-end gap-1.5">
-            <ButtonCommon
-              variant="outline"
-              size="sm"
-              className="h-8 w-8 p-0 rounded-lg"
-              title={LABELS.admin.ORDERS_ACTION_VIEW}
-              aria-label={LABELS.admin.ORDERS_ACTION_VIEW}
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedOrderDetail(row);
-              }}
-            >
-              <Eye className="w-3.5 h-3.5 text-surface-600" />
-            </ButtonCommon>
-
-            <ButtonCommon
-              variant="outline"
-              size="sm"
-              className="h-8 w-8 p-0 rounded-lg"
-              title={LABELS.admin.ORDERS_ACTION_UPDATE_STATUS}
-              aria-label={LABELS.admin.ORDERS_ACTION_UPDATE_STATUS}
-              onClick={(e) => {
-                e.stopPropagation();
-                setTargetStatusOrder(row);
-              }}
-            >
-              <Pencil className="w-3.5 h-3.5 text-surface-600" />
-            </ButtonCommon>
-          </div>
+          <RowActionsCommon
+            label={LABELS.admin.ORDERS_COL_ACTIONS}
+            actions={[
+              { key: "view", label: LABELS.admin.ORDERS_ACTION_VIEW, icon: Eye, onClick: () => setSelectedOrderDetail(row) },
+              { key: "status", label: LABELS.admin.ORDERS_ACTION_UPDATE_STATUS, icon: Pencil, onClick: () => setTargetStatusOrder(row) },
+            ]}
+          />
         ),
       },
     ],

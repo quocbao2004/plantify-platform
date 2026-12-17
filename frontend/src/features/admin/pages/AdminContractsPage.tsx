@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { FileText, Plus } from "lucide-react";
+import { Eye, FileText, Pencil, Plus } from "lucide-react";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
+import { RowActionsCommon } from "@/components/common/RowActionsCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
@@ -167,31 +168,25 @@ export function AdminContractsPage() {
       header: T.COL_ACTIONS,
       align: "right",
       render: (row) => (
-        <div className="flex justify-end gap-1.5">
-          <ButtonCommon variant="outline" size="sm" onClick={() => setViewingId(row.id)}>
-            {T.VIEW}
-          </ButtonCommon>
-          {row.status === "DRAFT" ? (
-            <ButtonCommon
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(`/admin/contracts/${row.id}`)}
-            >
-              {T.EDIT}
-            </ButtonCommon>
-          ) : null}
-          {ACTIONS_BY_STATUS[row.status].map((action) => (
-            <ButtonCommon
-              key={action}
-              variant={ACTIONS[action].danger ? "ghost" : "secondary"}
-              size="sm"
-              className={ACTIONS[action].danger ? "text-red-600" : undefined}
-              onClick={() => askFor(action, row)}
-            >
-              {ACTIONS[action].label}
-            </ButtonCommon>
-          ))}
-        </div>
+        <RowActionsCommon
+          label={T.COL_ACTIONS}
+          actions={[
+            { key: "view", label: T.VIEW, icon: Eye, onClick: () => setViewingId(row.id) },
+            {
+              key: "edit",
+              label: T.EDIT,
+              icon: Pencil,
+              hidden: row.status !== "DRAFT",
+              onClick: () => navigate(`/admin/contracts/${row.id}`),
+            },
+            ...ACTIONS_BY_STATUS[row.status].map((action) => ({
+              key: action,
+              label: ACTIONS[action].label,
+              tone: ACTIONS[action].danger ? ("danger" as const) : ("default" as const),
+              onClick: () => askFor(action, row),
+            })),
+          ]}
+        />
       ),
     },
   ];
