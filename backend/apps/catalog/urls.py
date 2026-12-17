@@ -11,6 +11,7 @@ from apps.catalog.views import (
     PlantAssetListView,
     PlantAssetDetailView,
     PlantAssetBatchGenerateView,
+    PlantAssetSummaryView,
 )
 
 app_name = "catalog"
@@ -22,6 +23,7 @@ urlpatterns = [
     # Plant Assets (Serialized Individual Plants & QR tracking)
     path("plant-assets/", PlantAssetListView.as_view(), name="plant-asset-list"),
     path("plant-assets/batch-generate/", PlantAssetBatchGenerateView.as_view(), name="plant-asset-batch-generate"),
+    path("plant-assets/summary/", PlantAssetSummaryView.as_view(), name="plant-asset-summary"),
     path("plant-assets/<str:pk>/", PlantAssetDetailView.as_view(), name="plant-asset-detail"),
 
     # Categories

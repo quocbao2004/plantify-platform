@@ -3,6 +3,7 @@ export * from "./pages/AdminDashboardPage";
 export * from "./pages/AdminCustomersPage";
 export * from "./pages/AdminOrdersPage";
 export * from "./pages/AdminPlantsPage";
+export * from "./pages/AdminAssetsPage";
 export * from "./pages/AdminCategoriesPage";
 export * from "./components/AdminCategoryFormModal";
 export * from "./components/AdminCategoryDeleteModal";

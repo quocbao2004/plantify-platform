@@ -49,6 +49,8 @@ export const API_ENDPOINTS = {
     UPLOAD_IMAGE: "/catalog/upload-image/",
     PLANT_ASSETS: "/catalog/plant-assets/",
     PLANT_ASSETS_BATCH: "/catalog/plant-assets/batch-generate/",
+    PLANT_ASSETS_SUMMARY: "/catalog/plant-assets/summary/",
+    PLANT_ASSET_HISTORY: (id: string) => `/rentals/plant-assets/${id}/history/`,
   },
   INVENTORY: {
     STOCK: "/inventory/stock/",

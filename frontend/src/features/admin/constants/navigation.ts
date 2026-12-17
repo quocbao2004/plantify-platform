@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Boxes,
   CalendarClock,
   ClipboardList,
   FileSignature,
@@ -40,7 +41,7 @@ export const ADMIN_SIDEBAR_GROUPS = [
     icon: Sprout,
     items: ["rentals", "contracts", "maintenance", "damage", "extensions", "closings"],
   },
-  { key: "catalog", label: LABELS.admin.SIDEBAR_GROUP_CATALOG, icon: Leaf, items: ["plants", "categories"] },
+  { key: "catalog", label: LABELS.admin.SIDEBAR_GROUP_CATALOG, icon: Leaf, items: ["plants", "assets", "categories"] },
   { key: "customers", label: LABELS.admin.SIDEBAR_GROUP_CUSTOMERS, icon: Users, items: ["accounts", "consult"] },
   { key: "staff", label: LABELS.admin.SIDEBAR_GROUP_STAFF, icon: BadgeCheck, items: ["staff"] },
   { key: "system", label: LABELS.admin.SIDEBAR_GROUP_SYSTEM, icon: Wrench, items: ["contractTemplates", "settings"] },
@@ -69,6 +70,7 @@ export const ADMIN_SIDEBAR_ITEMS = {
   extensions: { label: LABELS.admin.SIDEBAR_EXTENSIONS, path: "/admin/extensions", match: "/admin/extensions", icon: Hourglass },
   closings: { label: LABELS.admin.SIDEBAR_CLOSINGS, path: "/admin/closings", match: "/admin/closings", icon: PackageCheck },
   plants: { label: LABELS.admin.SIDEBAR_PLANTS, path: "/admin/plants", match: "/admin/plants", icon: Leaf },
+  assets: { label: LABELS.admin.SIDEBAR_ASSETS, path: "/admin/assets", match: "/admin/assets", icon: Boxes },
   categories: { label: LABELS.admin.SIDEBAR_CATEGORIES, path: "/admin/categories", match: "/admin/categories", icon: FolderTree },
   accounts: {
     label: LABELS.admin.SIDEBAR_CUSTOMERS,
