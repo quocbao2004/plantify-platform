@@ -17,6 +17,12 @@ from apps.rentals.constants.damage import USE_REPLACEMENT_ERROR
 from apps.rentals.services.damage import is_rental_replacement
 from apps.rentals.services.handover import is_rental_delivery
 from apps.rentals.constants.returns import USE_RECALL_ERROR
+from apps.orders.constants.shipping import (
+    SHIPMENT_NOT_ACCEPTABLE_ERROR,
+    SHIPMENT_NOT_ACCEPTED_ERROR,
+    SHIPMENT_NOT_YOURS_ERROR,
+    SHIPMENT_TOO_EARLY_ERROR,
+)
 from apps.rentals.services.returns import is_rental_return
 from config.exceptions import ConflictError
 
@@ -286,6 +292,33 @@ class ShipmentAutoAssignView(APIView):
         )
 
 
+def _conflict(message):
+    return Response({"error": {"message": message}}, status=status.HTTP_409_CONFLICT)
+
+
+class ShipmentAcceptView(APIView):
+    """The assigned staff member takes the shipment ("Nhận đơn") before starting it."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        shipment = generics.get_object_or_404(
+            ShipPlants.objects.select_for_update(of=("self",)).select_related("staff__user"), pk=pk
+        )
+        # Chỉ chính người được phân công mới nhận đơn, quản lý không nhận thay.
+        if not shipment.staff_id or shipment.staff.user_id != request.user.id:
+            return Response(
+                {"error": {"message": SHIPMENT_NOT_YOURS_ERROR}}, status=status.HTTP_403_FORBIDDEN
+            )
+        if shipment.status != ShipPlants.ShipStatus.ASSIGNED:
+            return _conflict(SHIPMENT_NOT_ACCEPTABLE_ERROR)
+        if not shipment.is_accepted:
+            shipment.accepted_by = shipment.staff
+            shipment.accepted_at = timezone.now()
+            shipment.save(update_fields=["accepted_by", "accepted_at", "updated_at"])
+        return Response({"success": True, "data": ShipPlantsSerializer(shipment).data})
+
+
 class ShipmentStartDeliveryView(APIView):
     """Assigned delivery staff marks shipment as SHIPPING."""
     permission_classes = [permissions.IsAuthenticated, IsAssignedStaffOrAdmin]
@@ -299,10 +332,13 @@ class ShipmentStartDeliveryView(APIView):
         self.check_object_permissions(request, shipment)
 
         if shipment.status not in (ShipPlants.ShipStatus.PENDING, ShipPlants.ShipStatus.ASSIGNED):
-            return Response(
-                {"error": {"message": "Vận đơn không ở trạng thái có thể bắt đầu giao."}},
-                status=status.HTTP_409_CONFLICT,
-            )
+            return _conflict("Vận đơn không ở trạng thái có thể bắt đầu giao.")
+        if shipment.staff_id and not shipment.is_accepted:
+            return _conflict(SHIPMENT_NOT_ACCEPTED_ERROR)
+        if shipment.scheduled_date:
+            scheduled_day = timezone.localdate(shipment.scheduled_date)
+            if scheduled_day > timezone.localdate():
+                return _conflict(SHIPMENT_TOO_EARLY_ERROR.format(date=scheduled_day.strftime("%d/%m/%Y")))
 
         shipment.status = ShipPlants.ShipStatus.SHIPPING
         shipment.save(update_fields=["status", "updated_at"])

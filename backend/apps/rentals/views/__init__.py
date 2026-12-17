@@ -43,6 +43,7 @@ from .rentals import (
     RentalOrderListCreateView,
     ShipPlantsDetailView,
     ShipPlantsListCreateView,
+    StaffMyReportView,
     StaffMyTasksView,
 )
 from .requests import (
@@ -127,6 +128,7 @@ __all__ = [
     "RentalOrderListCreateView",
     "ShipPlantsDetailView",
     "ShipPlantsListCreateView",
+    "StaffMyReportView",
     "StaffMyTasksView",
     "AdminClosingListView",
     "AdminReturnResolveView",

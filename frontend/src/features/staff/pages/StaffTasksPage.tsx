@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { CalendarCheck, RefreshCw, Truck } from "lucide-react";
+import { CalendarCheck, ClipboardList, RefreshCw, Truck } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
@@ -10,6 +10,7 @@ import { MAINTENANCE_STATUS_CONFIG } from "@/features/admin/constants/maintenanc
 import { AdminMaintenanceTask, AdminShipment } from "@/features/admin/types";
 import { formatCurrencyVND } from "@/utils";
 import {
+  useAcceptShipment,
   useCompleteMaintenance,
   useStaffMyTasks,
   useStartDelivery,
@@ -22,9 +23,28 @@ import { StaffFailedDeliveryModal } from "../components/StaffFailedDeliveryModal
 import { StaffCompleteCareModal } from "../components/StaffCompleteCareModal";
 import { StaffReplacementModal } from "../components/StaffReplacementModal";
 import { StaffRecallModal } from "../components/StaffRecallModal";
+import { StaffWorkReport } from "../components/StaffWorkReport";
+
+const T = LABELS.staff;
+const formatDay = (value: Date) => new Intl.DateTimeFormat("vi-VN").format(value);
+
+/** Ngày hẹn còn ở tương lai (so theo ngày, không theo giờ). */
+function notYetDay(value?: string | null): Date | null {
+  if (!value) return null;
+  const day = new Date(value);
+  const today = new Date();
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return startOf(day) > startOf(today) ? day : null;
+}
+
+function startLabel(shipment: AdminShipment) {
+  if (shipment.ship_type === "RETURN" || shipment.return_assets?.length) return T.ACTION_START_RECALL;
+  if (shipment.ship_type === "REPLACEMENT" || shipment.replacement) return T.ACTION_START_REPLACEMENT;
+  return T.ACTION_START_DELIVERY;
+}
 
 export const StaffTasksPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"SHIPMENTS" | "MAINTENANCE">("SHIPMENTS");
+  const [activeTab, setActiveTab] = useState<"SHIPMENTS" | "MAINTENANCE" | "REPORT">("SHIPMENTS");
   const [statusFilter, setStatusFilter] = useState<"OPEN" | "ALL">("OPEN");
   const [podTarget, setPodTarget] = useState<AdminShipment | null>(null);
   const [careTarget, setCareTarget] = useState<AdminMaintenanceTask | null>(null);
@@ -34,6 +54,7 @@ export const StaffTasksPage: React.FC = () => {
   const [recallTarget, setRecallTarget] = useState<AdminShipment | null>(null);
 
   const { data, isLoading, isFetching, refetch } = useStaffMyTasks(statusFilter);
+  const { mutate: acceptShipment, isPending: isAccepting } = useAcceptShipment();
   const { mutate: startDelivery, isPending: isStartingDelivery } = useStartDelivery();
   const { mutate: submitPOD, isPending: isSubmittingPOD } = useSubmitShipmentPOD();
   const { mutate: startMaintenance, isPending: isStartingCare } = useStartMaintenance();
@@ -45,7 +66,18 @@ export const StaffTasksPage: React.FC = () => {
 
   const shipments = data?.shipments ?? [];
   const maintenanceTasks = data?.maintenance_tasks ?? [];
-  const summary = data?.summary ?? { open_shipments: 0, pending_confirm_shipments: 0, open_maintenance: 0 };
+  const summary = data?.summary ?? {
+    open_shipments: 0,
+    pending_confirm_shipments: 0,
+    waiting_customer_shipments: 0,
+    open_maintenance: 0,
+  };
+  const summaryCards: [string, number][] = [
+    [T.SUMMARY_OPEN_SHIPMENTS, summary.open_shipments],
+    [T.SUMMARY_PENDING_CONFIRM, summary.pending_confirm_shipments],
+    [T.SUMMARY_WAITING_CUSTOMER, summary.waiting_customer_shipments ?? 0],
+    [T.SUMMARY_OPEN_MAINTENANCE, summary.open_maintenance],
+  ];
 
   return (
     <div className="space-y-6">
@@ -75,19 +107,13 @@ export const StaffTasksPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-lg border border-surface-200 bg-white">
-          <p className="text-xs text-surface-500 font-medium">{LABELS.staff.SUMMARY_OPEN_SHIPMENTS}</p>
-          <p className="text-2xl font-bold font-mono text-surface-900 mt-1">{summary.open_shipments}</p>
-        </div>
-        <div className="p-4 rounded-lg border border-surface-200 bg-white">
-          <p className="text-xs text-surface-500 font-medium">{LABELS.staff.SUMMARY_PENDING_CONFIRM}</p>
-          <p className="text-2xl font-bold font-mono text-surface-900 mt-1">{summary.pending_confirm_shipments}</p>
-        </div>
-        <div className="p-4 rounded-lg border border-surface-200 bg-white">
-          <p className="text-xs text-surface-500 font-medium">{LABELS.staff.SUMMARY_OPEN_MAINTENANCE}</p>
-          <p className="text-2xl font-bold font-mono text-surface-900 mt-1">{summary.open_maintenance}</p>
-        </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {summaryCards.map(([label, value]) => (
+          <div key={label} className="p-4 rounded-lg border border-surface-200 bg-white">
+            <p className="text-xs text-surface-500 font-medium">{label}</p>
+            <p className="text-2xl font-bold font-mono text-surface-900 mt-1">{value}</p>
+          </div>
+        ))}
       </div>
 
       <div className="flex items-center gap-2 border-b border-surface-200 pb-3">
@@ -107,9 +133,19 @@ export const StaffTasksPage: React.FC = () => {
           <CalendarCheck className="w-4 h-4" />
           <span>{LABELS.staff.TAB_MAINTENANCE} ({maintenanceTasks.length})</span>
         </ButtonCommon>
+        <ButtonCommon
+          variant={activeTab === "REPORT" ? "primary" : "ghost"}
+          size="sm"
+          onClick={() => setActiveTab("REPORT")}
+        >
+          <ClipboardList className="w-4 h-4" />
+          <span>{T.TAB_REPORT}</span>
+        </ButtonCommon>
       </div>
 
-      {activeTab === "SHIPMENTS" ? (
+      {activeTab === "REPORT" ? (
+        <StaffWorkReport />
+      ) : activeTab === "SHIPMENTS" ? (
         shipments.length === 0 ? (
           <EmptyState title={LABELS.staff.EMPTY_SHIPMENTS} />
         ) : (
@@ -124,11 +160,22 @@ export const StaffTasksPage: React.FC = () => {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="font-mono text-xs font-bold text-surface-900">{s.ship_code} · {s.order_code}</p>
+                      {s.ship_type && T.SHIP_TYPES[s.ship_type] ? (
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-brand mt-0.5">
+                          {T.SHIP_TYPES[s.ship_type]}
+                        </p>
+                      ) : null}
                       <p className="text-sm font-semibold text-surface-900 mt-0.5">{s.recipient_name} · {s.recipient_phone}</p>
                     </div>
                     <BadgeCommon variant={cfg.variant} size="sm" dot dotColor={cfg.dotColor}>{cfg.label}</BadgeCommon>
                   </div>
                   <p className="text-xs text-surface-600">{s.delivery_address || s.shipping_address}</p>
+                  {s.scheduled_date ? (
+                    <p className="text-xs text-surface-500">{T.SCHEDULED_FOR(formatDay(new Date(s.scheduled_date)))}</p>
+                  ) : null}
+                  {s.status === "ASSIGNED" && !s.is_accepted ? (
+                    <p className="text-xs text-amber-800">{T.NOT_ACCEPTED_HINT}</p>
+                  ) : null}
                   {s.replacement ? (
                     <p className="text-xs font-medium text-amber-800">
                       {LABELS.staff.SWAP_LINE(s.replacement.old_asset_code, s.replacement.new_asset_code, s.replacement.plant_name)}
@@ -137,32 +184,47 @@ export const StaffTasksPage: React.FC = () => {
                   <div className="flex items-center justify-between text-xs text-surface-500 pt-2 border-t border-surface-100">
                     <span>COD: <strong className="text-brand">{formatCurrencyVND(Number(s.cod_amount) || 0)}</strong></span>
                     <div className="flex items-center gap-2">
-                      {s.status === "ASSIGNED" && (
-                        <ButtonCommon size="sm" variant="secondary" disabled={isStartingDelivery} onClick={() => startDelivery(s.id)}>
-                          {LABELS.staff.ACTION_START_DELIVERY}
+                      {s.status === "ASSIGNED" && !s.is_accepted && (
+                        <ButtonCommon size="sm" variant="primary" disabled={isAccepting} onClick={() => acceptShipment(s.id)}>
+                          {T.ACTION_ACCEPT}
                         </ButtonCommon>
                       )}
-                      {(s.status === "ASSIGNED" || s.status === "SHIPPING") &&
+                      {s.status === "ASSIGNED" && s.is_accepted && (() => {
+                        const early = notYetDay(s.scheduled_date);
+                        return (
+                          <ButtonCommon
+                            size="sm"
+                            variant="secondary"
+                            disabled={isStartingDelivery || Boolean(early)}
+                            title={early ? T.NOT_YET_DAY(formatDay(early)) : undefined}
+                            onClick={() => startDelivery(s.id)}
+                          >
+                            {early ? T.NOT_YET_DAY(formatDay(early)) : startLabel(s)}
+                          </ButtonCommon>
+                        );
+                      })()}
+                      {/* Bàn giao, thu hồi, đổi cây và báo giao không thành chỉ làm khi đã bắt đầu chuyến. */}
+                      {s.status === "SHIPPING" &&
                         (s.replacement ? (
                           <ButtonCommon size="sm" variant="primary" onClick={() => setReplaceTarget(s)}>
-                            {LABELS.staff.ACTION_REPLACE}
+                            {T.ACTION_REPLACE}
                           </ButtonCommon>
                         ) : s.return_assets?.length ? (
                           <ButtonCommon size="sm" variant="primary" onClick={() => setRecallTarget(s)}>
-                            {LABELS.staff.ACTION_RECALL}
+                            {T.ACTION_RECALL}
                           </ButtonCommon>
                         ) : s.handover_assets?.length ? (
                           <>
                             <ButtonCommon size="sm" variant="outline" className="text-red-600" onClick={() => setFailedTarget(s)}>
-                              {LABELS.staff.ACTION_FAILED}
+                              {T.ACTION_FAILED}
                             </ButtonCommon>
                             <ButtonCommon size="sm" variant="primary" onClick={() => setHandoverTarget(s)}>
-                              {LABELS.staff.ACTION_HANDOVER}
+                              {T.ACTION_HANDOVER}
                             </ButtonCommon>
                           </>
                         ) : (
                           <ButtonCommon size="sm" variant="primary" onClick={() => setPodTarget(s)}>
-                            {LABELS.staff.ACTION_SUBMIT_POD}
+                            {T.ACTION_SUBMIT_POD}
                           </ButtonCommon>
                         ))}
                     </div>
@@ -178,6 +240,8 @@ export const StaffTasksPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {maintenanceTasks.map((t) => {
             const cfg = MAINTENANCE_STATUS_CONFIG[t.status];
+            // Lượt kiểm tra sự cố (48h) được đến sớm; các lượt khác phải đợi đến ngày hẹn.
+            const early = t.task_type === "ISSUE_CHECK" ? null : notYetDay(t.scheduled_date);
             return (
               <div key={t.id} className="p-4 rounded-lg border border-surface-200 bg-white space-y-3">
                 <div className="flex items-start justify-between gap-2">
@@ -192,12 +256,15 @@ export const StaffTasksPage: React.FC = () => {
                 <div className="flex items-center justify-between text-xs text-surface-500 pt-2 border-t border-surface-100">
                   <span>{new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" }).format(new Date(t.scheduled_date))}</span>
                   <div className="flex items-center gap-2">
-                    {t.status === "SCHEDULED" && (
+                    {early && t.status === "SCHEDULED" ? (
+                      <span className="text-xs font-medium text-amber-800">{T.NOT_YET_DAY(formatDay(early))}</span>
+                    ) : null}
+                    {t.status === "SCHEDULED" && !early && (
                       <ButtonCommon size="sm" variant="secondary" disabled={isStartingCare} onClick={() => startMaintenance(t.id)}>
                         {LABELS.staff.ACTION_START_CARE}
                       </ButtonCommon>
                     )}
-                    {(t.status === "SCHEDULED" || t.status === "IN_PROGRESS") && (
+                    {(t.status === "SCHEDULED" || t.status === "IN_PROGRESS") && !early && (
                       <ButtonCommon size="sm" variant="primary" onClick={() => setCareTarget(t)}>
                         {LABELS.staff.ACTION_OPEN_CARE}
                       </ButtonCommon>

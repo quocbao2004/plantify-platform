@@ -36,6 +36,8 @@ vi.mock("lucide-react", () => ({
   Loader2: () => null,
   Trash2: () => null,
   ClipboardSignature: () => null,
+  ClipboardList: () => null,
+  PackageOpen: () => null,
 }));
 
 vi.mock("@/features/admin/api/adminMaintenanceApi", () => ({
@@ -57,6 +59,8 @@ vi.mock("@/features/admin/api/adminStaffApi", () => ({
 vi.mock("@/features/staff/api/staffTasksApi", () => ({
   staffTasksApi: {
     getMyTasks: vi.fn(),
+    getMyReport: vi.fn(),
+    acceptShipment: vi.fn(),
     startDelivery: vi.fn(),
     submitPOD: vi.fn(),
     createHandover: vi.fn(),
@@ -201,6 +205,13 @@ describe("StaffTasksPage", () => {
     );
 
     expect(await screen.findByText(/SHIP-001/)).toBeDefined();
+    // Chưa nhận đơn thì chỉ có nút Nhận đơn, chưa được bắt đầu giao hay bàn giao.
+    expect(screen.queryByRole("button", { name: "Bắt đầu giao" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Báo giao xong (POD)" })).toBeNull();
+    vi.mocked(staffTasksApi.acceptShipment).mockResolvedValue({} as never);
+    fireEvent.click(screen.getByRole("button", { name: "Nhận đơn" }));
+    await waitFor(() => expect(staffTasksApi.acceptShipment).toHaveBeenCalledWith("ship-1"));
+
     fireEvent.click(screen.getByText(/Chăm sóc & Bảo trì/));
     expect(await screen.findByText(/MT-999/)).toBeDefined();
   });
@@ -382,5 +393,87 @@ describe("ProofImageUploader", () => {
       expect(staffTasksApi.uploadImage).toHaveBeenCalledWith(file);
       expect(onChange).toHaveBeenCalledWith("http://localhost:8001/media/plants/pod.jpg");
     });
+  });
+});
+
+describe("StaffTasksPage trip actions", () => {
+  const baseShipment = {
+    id: "ship-9",
+    ship_code: "SHIP-009",
+    order_code: "HD-009",
+    recipient_name: "Chị Mai",
+    recipient_phone: "0909000999",
+    delivery_address: "5 Hai Bà Trưng, Quận 1",
+    cod_amount: 0,
+    cod_collected: 0,
+    created_at: "2026-12-07T08:00:00Z",
+    updated_at: "2026-12-07T08:00:00Z",
+  };
+  const renderWith = (shipment: Record<string, unknown>, tasks: Record<string, unknown>[] = []) => {
+    vi.mocked(staffTasksApi.getMyTasks).mockResolvedValue({
+      success: true,
+      staff: { id: "s", staff_code: "NV", is_available: true, max_daily_tasks: 8, service_areas: [] },
+      summary: { open_shipments: 1, pending_confirm_shipments: 0, waiting_customer_shipments: 2, open_maintenance: 0 },
+      shipments: [{ ...baseShipment, ...shipment }],
+      maintenance_tasks: tasks,
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <StaffTasksPage />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+  };
+
+  it("names a recall trip and starts it only after it was taken, on its day", async () => {
+    const today = new Date().toISOString();
+    renderWith({ status: "ASSIGNED", is_accepted: true, ship_type: "RETURN", scheduled_date: today, return_assets: [] });
+    expect(await screen.findByText("Thu hồi cây")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Bắt đầu thu hồi" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Lập biên bản thu hồi" })).toBeNull();
+    expect(screen.getByText("Chờ khách xác nhận").nextElementSibling?.textContent).toBe("2");
+  });
+
+  it("waits for the delivery day before the trip can start", async () => {
+    const later = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString();
+    renderWith({ status: "ASSIGNED", is_accepted: true, ship_type: "DELIVERY", scheduled_date: later, handover_assets: [{ id: "a" }] });
+    const button = (await screen.findByRole("button", { name: /Làm từ ngày/ })) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+  });
+
+  it("holds a periodic care visit until its day", async () => {
+    const later = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString();
+    renderWith({ status: "DELIVERED" }, [
+      {
+        id: "mt-2", rental_contract: "c", contract_code: "HD-2", task_code: "MT-2", task_type: "PERIODIC_CARE",
+        title: "Chăm sóc định kỳ", scheduled_date: later, status: "SCHEDULED", health_status: "GOOD",
+        reschedule_count: 0, plants: [], items: [], plant_names: [], created_at: later, updated_at: later,
+      },
+    ]);
+    fireEvent.click(await screen.findByText(/Chăm sóc & Bảo trì/));
+    expect(await screen.findByText(/Làm từ ngày/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Bắt đầu chăm sóc" })).toBeNull();
+  });
+
+  it("shows the work report for the chosen period", async () => {
+    vi.mocked(staffTasksApi.getMyReport).mockResolvedValue({
+      period: "today", start: "2026-12-17", end: "2026-12-17",
+      summary: {
+        deliveries: 1, recalls: 0, replacements: 0, failed_deliveries: 0, care_visits: 1,
+        plants_checked: 2, plants_good: 2, plants_need_care: 0, plants_damaged: 0,
+      },
+      rows: [
+        { kind: "SHIPMENT", code: "SHIP-009", type: "DELIVERY", type_display: "Giao cây thuê ban đầu",
+          reference: "HD-009", customer: "Chị Mai", done_at: "2026-12-17T03:00:00Z", result: "Giao thành công", failed: false },
+      ],
+    });
+    renderWith({ status: "DELIVERED" });
+    fireEvent.click(await screen.findByText("Báo cáo công việc"));
+    expect(await screen.findByText("Giao cây thuê ban đầu")).toBeDefined();
+    expect(screen.getByText(/2 cây đã kiểm/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "7 ngày qua" }));
+    await waitFor(() => expect(staffTasksApi.getMyReport).toHaveBeenCalledWith("7d"));
   });
 });

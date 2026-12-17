@@ -1,7 +1,15 @@
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
 import { AdminMaintenanceTask, AdminShipment } from "@/features/admin/types";
-import { CheckPlantPayload, CompleteCarePayload, RecallPayload, StaffMyTasksResponse, SubmitPODPayload } from "../types";
+import {
+  CheckPlantPayload,
+  CompleteCarePayload,
+  RecallPayload,
+  StaffMyTasksResponse,
+  StaffReport,
+  StaffReportPeriod,
+  SubmitPODPayload,
+} from "../types";
 
 export const staffTasksApi = {
   getMyTasks: async (status?: "OPEN" | "ALL"): Promise<StaffMyTasksResponse> => {
@@ -10,6 +18,20 @@ export const staffTasksApi = {
       { params: status ? { status } : undefined }
     );
     return data;
+  },
+
+  getMyReport: async (period: StaffReportPeriod): Promise<StaffReport | null> => {
+    const { data } = await httpClient.get<{ data: StaffReport | null }>(API_ENDPOINTS.RENTALS.STAFF_MY_REPORT, {
+      params: { period },
+    });
+    return data.data;
+  },
+
+  acceptShipment: async (shipmentId: string): Promise<AdminShipment> => {
+    const { data } = await httpClient.post<{ data: AdminShipment }>(
+      `${API_ENDPOINTS.ORDERS.SHIPMENTS}${shipmentId}/accept/`
+    );
+    return data.data;
   },
 
   startDelivery: async (shipmentId: string): Promise<AdminShipment> => {

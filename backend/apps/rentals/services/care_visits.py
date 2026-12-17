@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
 from apps.rentals.constants.care import (
+    CARE_TOO_EARLY_ERROR,
     CODE_REQUIRED_ERROR,
     CONTRACT_NOT_ACTIVE_ERROR,
     FOLLOW_UP_AFTER_DAYS,
@@ -41,6 +42,18 @@ def scanned_code(raw: str) -> str:
     return text.split("?", 1)[0].split("#", 1)[0].strip("/ ").strip()
 
 
+# Lượt kiểm tra sự cố phải đến trong 48 giờ nên được làm sớm hơn ngày hẹn; các lượt khác thì không.
+EARLY_ALLOWED = (MaintenanceTask.TaskType.ISSUE_CHECK,)
+
+
+def ensure_care_day(task: MaintenanceTask) -> None:
+    if task.task_type in EARLY_ALLOWED or not task.scheduled_date:
+        return
+    day = timezone.localdate(task.scheduled_date)
+    if day > timezone.localdate():
+        raise ConflictError(CARE_TOO_EARLY_ERROR.format(date=day.strftime("%d/%m/%Y")))
+
+
 def _lock_open_task(task_id) -> MaintenanceTask:
     task = MaintenanceTask.objects.select_for_update(of=("self",)).select_related(
         "rental_contract__rental_order"
@@ -49,6 +62,7 @@ def _lock_open_task(task_id) -> MaintenanceTask:
         raise ConflictError(TASK_NOT_OPEN_ERROR)
     if task.rental_contract.status != RentalContract.ContractStatus.ACTIVE:
         raise ConflictError(CONTRACT_NOT_ACTIVE_ERROR)
+    ensure_care_day(task)
     return task
 
 

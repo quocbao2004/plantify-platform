@@ -74,3 +74,10 @@ def resolve_hcmc_shipping_fee(district: str | None = None) -> Decimal:
         if normalized in HCMC_DISTRICT_SHIPPING_FEES:
             return HCMC_DISTRICT_SHIPPING_FEES[normalized]
     return Decimal(settings.CHECKOUT_SHIPPING_FEE_VND).quantize(Decimal("0.01"))
+
+
+# Nhận đơn và bắt đầu giao.
+SHIPMENT_NOT_YOURS_ERROR = "Chỉ nhân viên được phân công mới nhận được vận đơn này."
+SHIPMENT_NOT_ACCEPTABLE_ERROR = "Vận đơn không còn ở trạng thái chờ nhận."
+SHIPMENT_NOT_ACCEPTED_ERROR = "Nhân viên phải bấm Nhận đơn trước khi bắt đầu giao."
+SHIPMENT_TOO_EARLY_ERROR = "Chưa đến ngày giao: vận đơn hẹn ngày {date}."

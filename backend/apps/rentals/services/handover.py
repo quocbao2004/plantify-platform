@@ -18,7 +18,8 @@ from config.exceptions import BusinessRuleError, ConflictError
 RentalStatus = RentalOrder.RentalStatus
 ShipStatus = ShipPlants.ShipStatus
 
-HANDOVER_SHIPMENT = (ShipStatus.ASSIGNED, ShipStatus.SHIPPING)
+# Nhân viên phải bấm "Bắt đầu giao" trước khi bàn giao hoặc báo giao không thành.
+HANDOVER_SHIPMENT = (ShipStatus.SHIPPING,)
 
 
 def is_rental_delivery(shipment: ShipPlants) -> bool:

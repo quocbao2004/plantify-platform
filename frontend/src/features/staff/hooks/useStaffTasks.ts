@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffTasksApi } from "../api/staffTasksApi";
-import { CheckPlantPayload, CompleteCarePayload, RecallPayload, SubmitPODPayload } from "../types";
+import { CheckPlantPayload, CompleteCarePayload, RecallPayload, StaffReportPeriod, SubmitPODPayload } from "../types";
 import { MESSAGES } from "@/constants/messages";
 
 export const STAFF_TASKS_QUERY_KEY = ["staff-my-tasks"] as const;
@@ -9,6 +9,25 @@ export const useStaffMyTasks = (statusFilter: "OPEN" | "ALL" = "OPEN") => {
   return useQuery({
     queryKey: [...STAFF_TASKS_QUERY_KEY, statusFilter],
     queryFn: () => staffTasksApi.getMyTasks(statusFilter),
+  });
+};
+
+export const useStaffMyReport = (period: StaffReportPeriod, enabled = true) => {
+  return useQuery({
+    queryKey: ["staff-my-report", period],
+    queryFn: () => staffTasksApi.getMyReport(period),
+    enabled,
+  });
+};
+
+export const useAcceptShipment = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (shipmentId: string) => staffTasksApi.acceptShipment(shipmentId),
+    meta: { successMessage: MESSAGES.STAFF_SHIPMENT_ACCEPTED },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
+    },
   });
 };
 

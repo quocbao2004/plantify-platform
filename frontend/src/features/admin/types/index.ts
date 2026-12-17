@@ -453,6 +453,8 @@ export interface AdminShipment {
     size: string;
   } | null;
   assigned_at?: string | null;
+  accepted_at?: string | null;
+  is_accepted?: boolean;
   scheduled_date?: string | null;
   delivered_at?: string | null;
   delivered_date?: string | null;

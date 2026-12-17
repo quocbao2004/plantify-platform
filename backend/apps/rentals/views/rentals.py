@@ -52,9 +52,10 @@ from apps.rentals.services.care_reports import (
     dispute_care_report,
     report_weak_plant,
 )
-from apps.rentals.services.care_visits import complete_care_visit, record_plant_check
+from apps.rentals.services.care_visits import complete_care_visit, ensure_care_day, record_plant_check
 from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES, delete_draft_contract
 from apps.rentals.services.rental_requests import submit_request
+from apps.rentals.services.staff_report import PERIOD_TODAY, PERIODS as REPORT_PERIODS, staff_work_report
 from apps.rentals.views.signing import ExpireOverdueOrdersMixin
 
 
@@ -495,6 +496,7 @@ class MaintenanceTaskStartView(APIView):
                 {"error": {"message": "Nhiệm vụ không ở trạng thái Đã lên lịch."}},
                 status=status.HTTP_409_CONFLICT,
             )
+        ensure_care_day(task)
 
         task.status = MaintenanceTask.TaskStatus.IN_PROGRESS
         task.save(update_fields=["status", "updated_at"])
@@ -612,6 +614,7 @@ class StaffMyTasksView(APIView):
                     "summary": {
                         "open_shipments": 0,
                         "pending_confirm_shipments": 0,
+                        "waiting_customer_shipments": 0,
                         "open_maintenance": 0,
                     },
                     "shipments": [],
@@ -672,8 +675,16 @@ class StaffMyTasksView(APIView):
                     "open_shipments": sum(
                         1 for s in shipments if s.status in (ShipPlants.ShipStatus.ASSIGNED, ShipPlants.ShipStatus.SHIPPING)
                     ),
+                    # Cây thuê đã bàn giao thì chờ khách xác nhận trên web, không chờ Admin duyệt POD.
                     "pending_confirm_shipments": sum(
-                        1 for s in shipments if s.status == ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM
+                        1
+                        for s in shipments
+                        if s.status == ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM and not s.rental_contract_id
+                    ),
+                    "waiting_customer_shipments": sum(
+                        1
+                        for s in shipments
+                        if s.status == ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM and s.rental_contract_id
                     ),
                     "open_maintenance": sum(
                         1
@@ -685,6 +696,24 @@ class StaffMyTasksView(APIView):
                 "maintenance_tasks": MaintenanceTaskSerializer(maintenance_tasks, many=True).data,
             }
         )
+
+
+class StaffMyReportView(APIView):
+    """Work report of the signed-in staff member: finished trips and care visits in a period."""
+    permission_classes = [IsStaffMember]
+
+    def get(self, request):
+        try:
+            staff = request.user.staff_profile
+        except Staff.DoesNotExist:
+            staff = sync_staff_profile_for_user(request.user)
+        period = request.query_params.get("period", PERIOD_TODAY).strip().lower()
+        if period not in REPORT_PERIODS:
+            period = PERIOD_TODAY
+        if staff is None:
+            return Response({"success": True, "data": None})
+        report = staff_work_report(staff, period)
+        return Response({"success": True, "data": report})
 
 
 class AdminRunRentalSchedulerView(APIView):

@@ -5,7 +5,7 @@ import { useAuthStore } from "@/stores/authStore";
 import { LoginPayload, RegisterPayload, SocialLoginPayload } from "../types";
 import { MESSAGES } from "@/constants/messages";
 import { notify } from "@/services/notifications";
-import { useAuthDestination } from "../utils/checkoutRedirect";
+import { destinationForRole, useAuthDestination } from "../utils/checkoutRedirect";
 
 export const useLogin = () => {
   const navigate = useNavigate();
@@ -24,7 +24,7 @@ export const useLogin = () => {
       if (user && tokens) {
         setAuth(user, tokens);
       }
-      navigate(destination, { replace: true });
+      navigate(destinationForRole(destination, user?.role), { replace: true });
     },
   });
 };
@@ -64,7 +64,7 @@ export const useSocialLogin = () => {
       if (user && tokens) {
         setAuth(user, tokens);
       }
-      navigate(destination, { replace: true });
+      navigate(destinationForRole(destination, user?.role), { replace: true });
     },
   });
 };
