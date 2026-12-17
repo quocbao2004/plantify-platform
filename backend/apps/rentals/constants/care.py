@@ -1,6 +1,7 @@
 FOLLOW_UP_AFTER_DAYS = 3
 
 TASK_NOT_OPEN_ERROR = "Lượt chăm sóc đã kết thúc hoặc đã bị hủy."
+CARE_TOO_EARLY_ERROR = "Chưa đến ngày chăm sóc: lượt này hẹn ngày {date}."
 CONTRACT_NOT_ACTIVE_ERROR = "Hợp đồng không còn hiệu lực nên không ghi nhận chăm sóc."
 NO_PLANTS_ERROR = "Hợp đồng chưa có cây được gán nên chưa chăm sóc được."
 CODE_REQUIRED_ERROR = "Vui lòng quét hoặc nhập mã cây."

@@ -189,6 +189,12 @@ describe("rental request", () => {
     });
   });
 
+  it("shows the first-period rent when paying monthly, so the rows add up to the first payment", async () => {
+    renderAt("/rentals/new?plant=kim-tien&variant=v1");
+    await screen.findByText(/476\.250/);
+    expect(screen.getByText("Tiền thuê kỳ 1 (trả lần đầu)").nextElementSibling).toHaveTextContent(/146\.250/);
+  });
+
   it("quotes the chosen end date, at least seven days after the start", async () => {
     renderAt("/rentals/new?plant=kim-tien&variant=v1");
     await screen.findByText(/476\.250/);

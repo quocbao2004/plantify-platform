@@ -34,7 +34,8 @@ class CareVisitTestCase(DeliveryTestCase):
         self.client.post(self.url("rental-order-handover-confirm", self.order.pk))
         self.contract = RentalContract.objects.get(rental_order=self.order)
         self.task = self.contract.maintenance_tasks.order_by("scheduled_date").first()
-        MaintenanceTask.objects.filter(pk=self.task.pk).update(staff=self.carer)
+        # Lượt định kỳ chỉ làm được từ ngày hẹn, nên đưa lượt đầu về hôm nay.
+        MaintenanceTask.objects.filter(pk=self.task.pk).update(staff=self.carer, scheduled_date=timezone.now())
         self.carer_client = APIClient()
         self.carer_client.force_authenticate(self.carer.user)
 

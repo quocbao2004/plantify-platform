@@ -262,6 +262,11 @@ class SchedulingAndAssignmentTests(TestCase):
         self.assertEqual(my_tasks_resp.status_code, 200)
         self.assertEqual(len(my_tasks_resp.data["maintenance_tasks"]), 1)
 
+        # Periodic care cannot start before its day
+        too_early = self.client.post(reverse("api_v1:rentals:maintenance-task-start", args=[task.id]))
+        self.assertEqual(too_early.status_code, 409)
+        MaintenanceTask.objects.filter(pk=task.pk).update(scheduled_date=timezone.now())
+
         start_resp = self.client.post(reverse("api_v1:rentals:maintenance-task-start", args=[task.id]))
         self.assertEqual(start_resp.status_code, 200)
         self.assertEqual(start_resp.data["data"]["status"], MaintenanceTask.TaskStatus.IN_PROGRESS)

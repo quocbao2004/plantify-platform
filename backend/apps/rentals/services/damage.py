@@ -37,7 +37,7 @@ from config.exceptions import BusinessRuleError, ConflictError
 Status = PlantDamageReport.Status
 Compensation = PlantDamageReport.CompensationStatus
 HEALTHY = (PlantAsset.HealthCondition.EXCELLENT, PlantAsset.HealthCondition.FAIR)
-REPLACEMENT_READY = (ShipPlants.ShipStatus.ASSIGNED, ShipPlants.ShipStatus.SHIPPING)
+REPLACEMENT_READY = (ShipPlants.ShipStatus.SHIPPING,)
 
 
 def add_workdays(start: date, days: int) -> date:

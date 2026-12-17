@@ -18,6 +18,10 @@ export function RentalQuoteSummary({ quote, isUpdating }: RentalQuoteSummaryProp
     [T.DEPOSIT, money(quote.deposit_amount)],
     [T.DELIVERY_FEE, Number(quote.delivery_fee) ? money(quote.delivery_fee) : T.FREE],
   ];
+  // Trả theo tháng thì lần đầu chỉ trả kỳ 1 (BR-09): hiện riêng để các dòng cộng lại khớp tổng.
+  if (Number(quote.first_period_amount) !== Number(quote.total_rental_amount)) {
+    rows.splice(2, 0, [T.FIRST_PERIOD, money(quote.first_period_amount)]);
+  }
   if (Number(quote.discount_amount) > 0) {
     rows.splice(1, 0, [T.DISCOUNT(quote.discount_percent), `-${money(quote.discount_amount)}`]);
   }

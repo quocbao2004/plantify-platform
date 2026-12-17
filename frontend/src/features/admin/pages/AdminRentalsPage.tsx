@@ -16,6 +16,13 @@ import type { AdminRentalOrder } from "../types";
 const T = LABELS.adminRentals;
 const PAGE_SIZE = 20;
 
+/** Đã qua ngày kết thúc mà cây chưa được thu hồi. */
+export function isOverdueRental(row: Pick<AdminRentalOrder, "status" | "end_date">, today = new Date()) {
+  if (row.status !== "ACTIVE" || !row.end_date) return false;
+  const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
+  return row.end_date.slice(0, 10) < todayKey;
+}
+
 const STATUS_OPTIONS = [
   { value: "", label: LABELS.contracts.FILTER_ALL },
   ...Object.entries(RENTAL_STATUS_CONFIG).map(([value, { label }]) => ({ value, label })),
@@ -106,6 +113,9 @@ export function AdminRentalsPage() {
             </BadgeCommon>
             {row.status === "PENDING" && row.needs_survey ? (
               <span className="text-xs text-amber-700">{T.NEEDS_SURVEY}</span>
+            ) : null}
+            {isOverdueRental(row) ? (
+              <span className="text-xs font-medium text-red-600">{T.OVERDUE_RECALL}</span>
             ) : null}
           </div>
         );

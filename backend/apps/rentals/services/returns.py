@@ -65,7 +65,7 @@ ReportStatus = PlantDamageReport.Status
 Compensation = PlantDamageReport.CompensationStatus
 AssetCondition = PlantAsset.HealthCondition
 
-RECALL_SHIPMENT = (ShipPlants.ShipStatus.ASSIGNED, ShipPlants.ShipStatus.SHIPPING)
+RECALL_SHIPMENT = (ShipPlants.ShipStatus.SHIPPING,)
 SETTLED_RETURN = (ReturnStatus.CONFIRMED, ReturnStatus.RESOLVED)
 # Cây hư hoặc mất lúc thu hồi cần quản lý đánh giá bồi thường.
 REPORTED_CONDITIONS = (Condition.DAMAGED, Condition.MISSING)

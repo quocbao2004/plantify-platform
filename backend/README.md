@@ -72,9 +72,9 @@ Initial migrations cover all 13 business apps. The final `common` migration enab
 
 The configured Supabase project has 32 applied Django migrations and 54 Django tables, all with RLS enabled. The security advisor's informational `RLS Enabled No Policy` findings are intentional: these tables are accessed through Django, and neither Supabase API role has direct table privileges.
 
-The seed creates 41 demo records: 4 categories, 4 plants, 4 variants, 4 product images, 4 monthly rental rates, 4 stock balances, 4 opening stock movements, 8 rental plant assets, 4 membership tiers and 1 homepage banner. Re-running it preserves existing records, prices, inventory and asset status. It creates no customer orders or user accounts. Create an administrator explicitly with `manage.py createsuperuser` when needed.
+The seed creates 24 demo records: 4 categories, 4 plants (for sale and for rent), 4 sizes, 4 primary photos and 8 rentable plant assets (2 per size, available and healthy). Re-running it preserves existing records, prices, stock and asset status. It creates no customer orders or user accounts. Create an administrator explicitly with `manage.py createsuperuser` when needed.
 
-Images are copied from `frontend/public/images/home` into the configured Django media storage under `demo/home/`. Local media is ignored by Git and served by Django in development. With a different checkout layout, use `seed_demo_data --assets-dir PATH`. Production needs persistent media storage; image paths are stored in PostgreSQL, while image files use Django's configured storage.
+Photos are not copied: the seed stores paths such as `/images/home/product-monstera.webp`, which the frontend serves from `frontend/public/images/home`.
 
 The legacy `scripts/seed_dev_data.py` delegates to the same seed command and no longer creates an administrator with a hardcoded password.
 

@@ -52,6 +52,7 @@ from apps.rentals.views import (
     RentalRequestPreviewView,
     ShipPlantsDetailView,
     ShipPlantsListCreateView,
+    StaffMyReportView,
     StaffMyTasksView,
     AdminClosingListView,
     AdminReturnResolveView,
@@ -134,5 +135,6 @@ urlpatterns = [
     path("ship-plants/", ShipPlantsListCreateView.as_view(), name="ship-plants-list"),
     path("ship-plants/<uuid:pk>/", ShipPlantsDetailView.as_view(), name="ship-plants-detail"),
     path("staff/my-tasks/", StaffMyTasksView.as_view(), name="staff-my-tasks"),
+    path("staff/my-report/", StaffMyReportView.as_view(), name="staff-my-report"),
     path("admin/run-scheduler/", AdminRunRentalSchedulerView.as_view(), name="admin-run-scheduler"),
 ]

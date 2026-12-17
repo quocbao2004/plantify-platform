@@ -161,6 +161,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
     handover_assets = serializers.SerializerMethodField()
     replacement = serializers.SerializerMethodField()
     return_assets = serializers.SerializerMethodField()
+    is_accepted = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = ShipPlants
@@ -182,6 +183,8 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "status_display",
             "scheduled_date",
             "assigned_at",
+            "accepted_at",
+            "is_accepted",
             "delivered_date",
             "confirmed_date",
             "reschedule_count",
@@ -202,7 +205,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "ship_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
+        read_only_fields = ["id", "ship_code", "assigned_at", "accepted_at", "reschedule_count", "created_at", "updated_at"]
 
     def get_replacement(self, obj) -> dict | None:
         """For a plant swap: which damaged plant goes back and which one takes its place."""

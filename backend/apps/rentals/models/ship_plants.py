@@ -77,6 +77,21 @@ class ShipPlants(UUIDTimeStampedModel):
         blank=True,
         verbose_name="Thời điểm phân công",
     )
+    # Nhân viên bấm "Nhận đơn" trước khi được bắt đầu giao. Lưu người nhận để khi
+    # quản lý giao lại cho người khác thì đơn tự trở về trạng thái chưa nhận.
+    accepted_by = models.ForeignKey(
+        Staff,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="Nhân viên đã nhận đơn",
+    )
+    accepted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Thời điểm nhận đơn",
+    )
     delivered_date = models.DateTimeField(
         null=True,
         blank=True,
@@ -140,6 +155,10 @@ class ShipPlants(UUIDTimeStampedModel):
         verbose_name = "Vận chuyển cây"
         verbose_name_plural = "Vận chuyển cây"
         ordering = ["-created_at"]
+
+    @property
+    def is_accepted(self) -> bool:
+        return self.staff_id is not None and self.accepted_by_id == self.staff_id
 
     def save(self, *args, **kwargs):
         if not self.ship_code:

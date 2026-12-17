@@ -59,6 +59,7 @@ export const MESSAGES = {
     `Đã chạy lịch tự động: ${returnsCreated} thu hồi, ${tasksGenerated} lịch chăm sóc, phân công ${assignedTotal} việc.`,
   STAFF_CONFIG_UPDATED: "Đã cập nhật cấu hình phân công nhân viên.",
   STAFF_TASK_STARTED: "Đã bắt đầu thực hiện công việc.",
+  STAFF_SHIPMENT_ACCEPTED: "Đã nhận đơn.",
   STAFF_TASK_COMPLETED: "Đã hoàn thành và gửi báo cáo công việc.",
   CATEGORY_CREATED: "Thêm danh mục cây thành công.",
   CATEGORY_CREATE_ERROR: "Không thể thêm danh mục cây. Vui lòng thử lại.",

@@ -49,7 +49,7 @@ class RecallTestCase(CareVisitTestCase):
         RentalOrder.objects.filter(pk=self.order.pk).update(end_date=yesterday)
         self.contract.refresh_from_db()
         self.recall_shipment = ensure_return_shipment_for_expired_contract(self.contract)
-        ShipPlants.objects.filter(pk=self.recall_shipment.pk).update(staff=self.shipper, status=ShipStatus.ASSIGNED)
+        ShipPlants.objects.filter(pk=self.recall_shipment.pk).update(staff=self.shipper, status=ShipStatus.SHIPPING)
         self.deposit_payment = Transaction.objects.create(
             user=self.order.user,
             rental_contract=self.contract,
@@ -166,7 +166,7 @@ class RecallTests(RecallTestCase):
     def test_a_booked_swap_is_called_off(self):
         spare = PlantAsset.objects.create(plant_detail=self.zz, asset_code="KT-9", status=PlantAsset.AssetStatus.RESERVED)
         swap = ShipPlants.objects.create(
-            rental_contract=self.contract, ship_type=ShipPlants.ShipType.REPLACEMENT, status=ShipStatus.ASSIGNED
+            rental_contract=self.contract, ship_type=ShipPlants.ShipType.REPLACEMENT, status=ShipStatus.SHIPPING
         )
         report = PlantDamageReport.objects.create(
             contract=self.contract, asset=self.plants[0], status=PlantDamageReport.Status.REPLACING,

@@ -1,9 +1,11 @@
+from datetime import timedelta
 from decimal import Decimal
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.constants.choices import UserRole
@@ -135,8 +137,24 @@ class ShipmentAutoAssignTests(TestCase):
             403,
         )
 
-        # Assigned shipper starts and submits POD
+        # Assigned shipper must take the shipment before starting it
         self.client.force_authenticate(self.shipper_q1_user)
+        not_taken = self.client.post(reverse("api_v1:orders:shipment-start", args=[pending_ship.id]))
+        self.assertEqual(not_taken.status_code, 409)
+        self.client.force_authenticate(self.shipper_q7_user)
+        self.assertEqual(
+            self.client.post(reverse("api_v1:orders:shipment-accept", args=[pending_ship.id])).status_code, 403
+        )
+        self.client.force_authenticate(self.shipper_q1_user)
+        accept_resp = self.client.post(reverse("api_v1:orders:shipment-accept", args=[pending_ship.id]))
+        self.assertEqual(accept_resp.status_code, 200, accept_resp.data)
+        self.assertTrue(accept_resp.data["data"]["is_accepted"])
+        ShipPlants.objects.filter(pk=pending_ship.pk).update(scheduled_date=timezone.now() + timedelta(days=2))
+        too_early = self.client.post(reverse("api_v1:orders:shipment-start", args=[pending_ship.id]))
+        self.assertEqual(too_early.status_code, 409)
+        ShipPlants.objects.filter(pk=pending_ship.pk).update(scheduled_date=timezone.now())
+
+        # Assigned shipper starts and submits POD
         start_resp = self.client.post(reverse("api_v1:orders:shipment-start", args=[pending_ship.id]))
         self.assertEqual(start_resp.status_code, 200)
         self.assertEqual(start_resp.data["data"]["status"], ShipPlants.ShipStatus.SHIPPING)
