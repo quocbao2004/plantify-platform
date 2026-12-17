@@ -1,4 +1,4 @@
-"""VNPay payments for the first payment of a rental."""
+"""VNPay payments of a rental: the first payment, and the rent of an approved extension."""
 import secrets
 
 from django.db import transaction
@@ -7,14 +7,17 @@ from django.utils import timezone
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.payments.services.vnpay import payment_url
+from apps.rentals.constants.extensions import NOT_PAYABLE_ERROR
 from apps.rentals.constants.payments import (
     PAYMENT_DONE_ERROR,
     PAYMENT_EXPIRED_ERROR,
     PAYMENT_NOT_DUE_ERROR,
     VNPAY_UNAVAILABLE_ERROR,
 )
-from apps.rentals.models import RentalOrder
+from apps.rentals.models import RentalContract, RentalOrder
+from apps.rentals.services.extensions import payable_extension
 from apps.rentals.services.first_payment import first_payment_for
+from apps.rentals.services.returns import payable_settlement
 from config.exceptions import BusinessRuleError, ConflictError
 
 RENTAL_PAYMENT_PREFIX = "RT"
@@ -46,6 +49,47 @@ def start_rental_payment(order: RentalOrder, ip_address: str) -> str:
             transaction_code=_payment_code(),
             amount=first_payment_for(order).total,
             transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+    return payment_url(payment, ip_address)
+
+
+def start_extension_payment(contract: RentalContract, ip_address: str) -> str:
+    """VNPay link for the rent of an approved extension, payable until the last day of the current term."""
+    if not vnpay_enabled():
+        raise BusinessRuleError(VNPAY_UNAVAILABLE_ERROR)
+    with transaction.atomic():
+        # Cùng thứ tự khóa với lúc ghi nhận kết quả: đơn thuê trước, hợp đồng sau.
+        order = RentalOrder.objects.select_for_update().get(pk=contract.rental_order_id)
+        contract = RentalContract.objects.select_for_update().get(pk=contract.pk)
+        extension = payable_extension(contract) if contract.status == RentalContract.ContractStatus.ACTIVE else None
+        if extension is None:
+            raise ConflictError(NOT_PAYABLE_ERROR)
+        payment = Transaction.objects.create(
+            user=order.user,
+            rental_contract=contract,
+            transaction_code=_payment_code(),
+            amount=extension.amount,
+            transaction_type=Transaction.TransactionType.RENTAL_RECURRING,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+    return payment_url(payment, ip_address)
+
+
+def start_settlement_payment(contract: RentalContract, ip_address: str) -> str:
+    """VNPay link for what the deposit did not cover at the settlement."""
+    if not vnpay_enabled():
+        raise BusinessRuleError(VNPAY_UNAVAILABLE_ERROR)
+    with transaction.atomic():
+        order = RentalOrder.objects.select_for_update().get(pk=contract.rental_order_id)
+        contract = RentalContract.objects.select_for_update().get(pk=contract.pk)
+        settlement = payable_settlement(contract)
+        payment = Transaction.objects.create(
+            user=order.user,
+            rental_contract=contract,
+            transaction_code=_payment_code(),
+            amount=settlement.amount_due,
+            transaction_type=Transaction.TransactionType.RENTAL_SETTLEMENT,
             payment_method=Transaction.PaymentMethod.VNPAY,
         )
     return payment_url(payment, ip_address)

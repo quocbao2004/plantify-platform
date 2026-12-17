@@ -1,3 +1,19 @@
+from .extensions import (
+    AdminExtensionApproveView,
+    AdminExtensionListView,
+    AdminExtensionRejectView,
+    ContractExtensionPayView,
+    ContractExtensionsView,
+)
+from .damage import (
+    AdminDamageReportListView,
+    ContractDamageReportsView,
+    DamageReportAssessView,
+    DamageReportCandidatesView,
+    DamageReportComplainView,
+    DamageReportResolveComplaintView,
+    ShipmentReplacementDoneView,
+)
 from .contracts import (
     ContractFieldListView,
     ContractPreviewView,
@@ -9,6 +25,10 @@ from .contracts import (
 from .rentals import (
     AdminRunRentalSchedulerView,
     MaintenanceTaskAutoAssignView,
+    MaintenanceTaskCheckPlantView,
+    MaintenanceTaskConfirmView,
+    MaintenanceTaskDisputeView,
+    RentalContractCareView,
     MaintenanceTaskCompleteView,
     MaintenanceTaskDetailView,
     MaintenanceTaskListCreateView,
@@ -40,7 +60,32 @@ from .requests import (
 )
 from .signing import ContractSigningCodeView, ContractSignView
 
+from apps.rentals.views.returns import (
+    AdminClosingListView,
+    AdminReturnResolveView,
+    AdminSettlementCreateView,
+    AdminSettlementManualRefundView,
+    AdminSettlementVNPayRefundView,
+    ContractClosingView,
+    ContractReturnConfirmView,
+    ContractReturnDisputeView,
+    ContractSettlementPayView,
+    ShipmentRecallView,
+)
+
 __all__ = [
+    "AdminExtensionApproveView",
+    "AdminExtensionListView",
+    "AdminExtensionRejectView",
+    "ContractExtensionPayView",
+    "ContractExtensionsView",
+    "AdminDamageReportListView",
+    "ContractDamageReportsView",
+    "DamageReportAssessView",
+    "DamageReportCandidatesView",
+    "DamageReportComplainView",
+    "DamageReportResolveComplaintView",
+    "ShipmentReplacementDoneView",
     "ContractSignView",
     "ContractSigningCodeView",
     "ContractFieldListView",
@@ -63,6 +108,10 @@ __all__ = [
     "RentalRequestPreviewView",
     "AdminRunRentalSchedulerView",
     "MaintenanceTaskAutoAssignView",
+    "MaintenanceTaskCheckPlantView",
+    "MaintenanceTaskConfirmView",
+    "MaintenanceTaskDisputeView",
+    "RentalContractCareView",
     "MaintenanceTaskCompleteView",
     "MaintenanceTaskDetailView",
     "MaintenanceTaskListCreateView",
@@ -77,4 +126,14 @@ __all__ = [
     "ShipPlantsDetailView",
     "ShipPlantsListCreateView",
     "StaffMyTasksView",
+    "AdminClosingListView",
+    "AdminReturnResolveView",
+    "AdminSettlementCreateView",
+    "AdminSettlementManualRefundView",
+    "AdminSettlementVNPayRefundView",
+    "ContractClosingView",
+    "ContractReturnConfirmView",
+    "ContractReturnDisputeView",
+    "ContractSettlementPayView",
+    "ShipmentRecallView",
 ]

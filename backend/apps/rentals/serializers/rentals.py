@@ -2,9 +2,21 @@ from rest_framework import serializers
 from apps.rentals.models import (
     RentalContract,
     MaintenanceTask,
+    MaintenanceTaskItem,
     ShipPlants,
 )
 from apps.accounts.serializers import StaffSerializer
+from apps.rentals.services.care_reports import confirm_deadline
+
+
+class MaintenanceTaskItemSerializer(serializers.ModelSerializer):
+    asset_code = serializers.CharField(source="asset.asset_code", read_only=True)
+    health_status_display = serializers.CharField(source="get_health_status_display", read_only=True)
+
+    class Meta:
+        model = MaintenanceTaskItem
+        fields = ["id", "asset", "asset_code", "health_status", "health_status_display", "photo", "notes", "updated_at"]
+        read_only_fields = fields
 
 
 class MaintenanceTaskSerializer(serializers.ModelSerializer):
@@ -19,6 +31,10 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     health_status_display = serializers.CharField(source="get_health_status_display", read_only=True)
     plant_names = serializers.SerializerMethodField()
+    plants = serializers.SerializerMethodField()
+    items = MaintenanceTaskItemSerializer(many=True, read_only=True)
+    customer_status_display = serializers.CharField(source="get_customer_status_display", read_only=True)
+    confirm_deadline = serializers.SerializerMethodField()
 
     class Meta:
         model = MaintenanceTask
@@ -30,6 +46,8 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             "recipient_name",
             "recipient_phone",
             "plant_names",
+            "plants",
+            "items",
             "staff",
             "staff_info",
             "staff_name",
@@ -48,10 +66,29 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             "proof_image",
             "reschedule_count",
             "notes",
+            "customer_status",
+            "customer_status_display",
+            "customer_feedback",
+            "customer_responded_at",
+            "confirm_deadline",
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "task_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
+        read_only_fields = [
+            "id",
+            "task_code",
+            "assigned_at",
+            "reschedule_count",
+            "customer_status",
+            "customer_feedback",
+            "customer_responded_at",
+            "created_at",
+            "updated_at",
+        ]
+
+    def get_confirm_deadline(self, obj):
+        deadline = confirm_deadline(obj)
+        return deadline.isoformat() if deadline else None
 
     def get_plant_names(self, obj):
         order = getattr(obj.rental_contract, "rental_order", None)
@@ -63,10 +100,34 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             if d.plant_detail and d.plant_detail.plant
         ]
 
+    def get_plants(self, obj):
+        """The plants at the customer's place that this visit has to look after."""
+        order = getattr(obj.rental_contract, "rental_order", None)
+        if not order:
+            return []
+        return [
+            {
+                "asset": str(link.asset_id),
+                "asset_code": link.asset.asset_code,
+                "plant_name": link.detail.plant_detail.plant.name,
+                "size": link.detail.plant_detail.size,
+            }
+            for link in order.assets.all()
+        ]
+
+
+class CheckPlantInputSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=255)
+    health_status = serializers.ChoiceField(choices=MaintenanceTask.HealthStatus.choices)
+    photo = serializers.CharField(allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
+
+class DisputeCareReportInputSerializer(serializers.Serializer):
+    feedback = serializers.CharField(max_length=1000)
+
 
 class CompleteMaintenanceTaskInputSerializer(serializers.Serializer):
-    health_status = serializers.ChoiceField(choices=MaintenanceTask.HealthStatus.choices)
-    proof_image = serializers.CharField(required=False, allow_blank=True, default="")
     notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 
@@ -98,6 +159,8 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
     plant_names = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     handover_assets = serializers.SerializerMethodField()
+    replacement = serializers.SerializerMethodField()
+    return_assets = serializers.SerializerMethodField()
 
     class Meta:
         model = ShipPlants
@@ -134,10 +197,41 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "items_count",
             "plant_names",
             "handover_assets",
+            "replacement",
+            "return_assets",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "ship_code", "assigned_at", "reschedule_count", "created_at", "updated_at"]
+
+    def get_replacement(self, obj) -> dict | None:
+        """For a plant swap: which damaged plant goes back and which one takes its place."""
+        if obj.ship_type != ShipPlants.ShipType.REPLACEMENT:
+            return None
+        report = getattr(obj, "damage_report", None)
+        if report is None:
+            return None
+        return {
+            "report": str(report.pk),
+            "old_asset_code": report.asset.asset_code,
+            "new_asset_code": report.replacement_asset.asset_code if report.replacement_asset_id else "",
+            "plant_name": report.asset.plant_detail.plant.name,
+            "size": report.asset.plant_detail.size,
+        }
+
+    def get_return_assets(self, obj) -> list[dict]:
+        """Plants the delivery staff takes back at the end of the rental."""
+        if obj.ship_type != ShipPlants.ShipType.RETURN or not obj.rental_contract_id:
+            return []
+        return [
+            {
+                "id": str(link.asset_id),
+                "asset_code": link.asset.asset_code,
+                "plant_name": link.detail.plant_detail.plant.name,
+                "size": link.detail.plant_detail.size,
+            }
+            for link in obj.rental_contract.rental_order.assets.all()
+        ]
 
     def get_handover_assets(self, obj) -> list[dict]:
         """Plants the delivery staff photographs at the customer's place, for rental deliveries."""

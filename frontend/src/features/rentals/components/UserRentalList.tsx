@@ -21,6 +21,9 @@ import { signingTimeLeft } from "../utils/signingDeadline";
 import { ContractFrame } from "./ContractFrame";
 import { ContractSigningPanel } from "./ContractSigningPanel";
 import { FirstPaymentPanel } from "./FirstPaymentPanel";
+import { CarePanel } from "./CarePanel";
+import { ExtensionPanel } from "./ExtensionPanel";
+import { ClosingPanel } from "./ClosingPanel";
 import { HandoverPanel } from "./HandoverPanel";
 
 const T = LABELS.rentals;
@@ -168,7 +171,18 @@ export function UserRentalList() {
 
               {order.handover && <HandoverPanel order={order} handover={order.handover} />}
 
-              {order.status === "HANDOVER" || order.status === "ACTIVE" ? null : order.delivery ? (
+              {order.status === "ACTIVE" && order.contract?.status === "ACTIVE" ? (
+                <>
+                  <ExtensionPanel contractId={order.contract.id} />
+                  <CarePanel contractId={order.contract.id} />
+                </>
+              ) : null}
+
+              {order.contract && ["SETTLING", "COMPLETED"].includes(order.contract.status) ? (
+                <ClosingPanel contractId={order.contract.id} />
+              ) : null}
+
+              {["HANDOVER", "ACTIVE", "COMPLETED"].includes(order.status) ? null : order.delivery ? (
                 <section className="space-y-1 rounded-xl border border-indigo-200 bg-indigo-50/60 p-4 text-sm text-indigo-900">
                   <p className="flex items-center gap-2 font-medium">
                     <Truck className="h-4 w-4" aria-hidden="true" />
@@ -219,7 +233,17 @@ export function UserRentalList() {
               <dl className="grid gap-x-6 gap-y-1.5 border-t border-surface-100 pt-3 text-xs text-surface-600 sm:grid-cols-2">
                 {[
                   [T.PERIOD, `${formatDateOnly(order.start_date)} - ${formatDateOnly(order.end_date)}`],
-                  [T.TOTAL, formatCurrencyVND(Number(order.total_rental_amount))],
+                  // Đã gia hạn thì ghi rõ tiền thuê từng kỳ thay cho một dòng tổng.
+                  ...(order.terms?.length
+                    ? order.terms.map((term) => [
+                        term.months ? T.TERM_EXTENSION(term.months) : T.TERM_FIRST,
+                        T.TERM_VALUE(
+                          formatCurrencyVND(Number(term.amount)),
+                          formatDateOnly(term.start_date),
+                          formatDateOnly(term.end_date),
+                        ),
+                      ])
+                    : [[T.TOTAL, formatCurrencyVND(Number(order.total_rental_amount))]]),
                   [T.PAYMENT_PLAN, order.payment_plan_display],
                   [T.DEPOSIT, formatCurrencyVND(Number(order.deposit_amount))],
                   [T.DELIVERY_ADDRESS, order.delivery_address],

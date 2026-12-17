@@ -65,6 +65,7 @@ const order: CustomerRentalOrder = {
   first_payment: null,
   delivery: null,
   handover: null,
+  terms: [],
   failed_deliveries: 0,
   last_failure_reason: "",
   refund: null,
@@ -283,6 +284,27 @@ describe("customer rentals", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Xem hợp đồng" }));
     expect(await screen.findByTitle("Bản in hợp đồng")).toBeInTheDocument();
     expect(api.getDocument).toHaveBeenCalledWith("c1");
+  });
+
+  it("lists each term's rent once the contract has been extended", async () => {
+    api.list.mockResolvedValue({
+      data: [
+        {
+          ...order,
+          end_date: "2027-06-30",
+          terms: [
+            { months: null, start_date: "2027-01-01", end_date: "2027-03-31", amount: "438750" },
+            { months: 3, start_date: "2027-04-01", end_date: "2027-06-30", amount: "427500" },
+          ],
+        },
+      ],
+      pagination: { next: null, previous: null },
+    });
+    renderAt("/orders");
+    expect(await screen.findByText(/438\.750.*01\/01\/2027 - 31\/03\/2027/)).toBeInTheDocument();
+    expect(screen.getByText("Tiền thuê gia hạn 3 tháng:")).toBeInTheDocument();
+    expect(screen.getByText(/427\.500.*01\/04\/2027 - 30\/06\/2027/)).toBeInTheDocument();
+    expect(screen.queryByText("Tổng tiền thuê:")).not.toBeInTheDocument();
   });
 
   it("cancels after confirmation, and only before the contract is signed", async () => {

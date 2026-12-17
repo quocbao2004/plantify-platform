@@ -13,7 +13,11 @@ from apps.rentals.models.ship_plants import ShipPlants
 from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.constants.handover import USE_HANDOVER_ERROR
 from apps.rentals.serializers.rentals import ShipPlantsSerializer
+from apps.rentals.constants.damage import USE_REPLACEMENT_ERROR
+from apps.rentals.services.damage import is_rental_replacement
 from apps.rentals.services.handover import is_rental_delivery
+from apps.rentals.constants.returns import USE_RECALL_ERROR
+from apps.rentals.services.returns import is_rental_return
 from config.exceptions import ConflictError
 
 
@@ -132,6 +136,10 @@ class ShipmentDetailView(generics.RetrieveUpdateDestroyAPIView):
         delivered = (ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM, ShipPlants.ShipStatus.DELIVERED)
         if is_rental_delivery(instance) and new_status != old_status and new_status in delivered:
             raise ConflictError(USE_HANDOVER_ERROR)
+        if is_rental_replacement(instance) and new_status != old_status and new_status in delivered:
+            raise ConflictError(USE_REPLACEMENT_ERROR)
+        if is_rental_return(instance) and new_status != old_status and new_status in delivered:
+            raise ConflictError(USE_RECALL_ERROR)
 
         # Auto timestamps
         if new_staff and new_staff != old_staff:
@@ -319,6 +327,10 @@ class ShipmentSubmitPODView(APIView):
 
         if is_rental_delivery(shipment):
             return Response({"error": {"message": USE_HANDOVER_ERROR}}, status=status.HTTP_409_CONFLICT)
+        if is_rental_replacement(shipment):
+            return Response({"error": {"message": USE_REPLACEMENT_ERROR}}, status=status.HTTP_409_CONFLICT)
+        if is_rental_return(shipment):
+            return Response({"error": {"message": USE_RECALL_ERROR}}, status=status.HTTP_409_CONFLICT)
         if shipment.status not in (ShipPlants.ShipStatus.ASSIGNED, ShipPlants.ShipStatus.SHIPPING):
             return Response(
                 {"error": {"message": "Vận đơn không ở trạng thái có thể nộp bằng chứng giao hàng."}},

@@ -14,7 +14,9 @@ from .requests import (
 )
 from .rentals import (
     AutoAssignTasksInputSerializer,
+    CheckPlantInputSerializer,
     CompleteMaintenanceTaskInputSerializer,
+    DisputeCareReportInputSerializer,
     MaintenanceTaskSerializer,
     RentalContractSerializer,
     ReportPlantIssueInputSerializer,
@@ -34,7 +36,9 @@ __all__ = [
     "CustomerRentalOrderSerializer",
     "RentalRequestSerializer",
     "AutoAssignTasksInputSerializer",
+    "CheckPlantInputSerializer",
     "CompleteMaintenanceTaskInputSerializer",
+    "DisputeCareReportInputSerializer",
     "MaintenanceTaskSerializer",
     "RentalContractSerializer",
     "ReportPlantIssueInputSerializer",

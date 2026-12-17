@@ -12,6 +12,12 @@ from apps.payments.providers.vnpay import PAYMENT_WINDOW, VNPayProvider, vnpay_a
 
 logger = logging.getLogger("plantify")
 
+# Lần đầu (cọc + kỳ đầu), tiền thuê kỳ gia hạn và phần thiếu khi quyết toán cọc.
+RENTAL_TYPES = (
+    Transaction.TransactionType.RENTAL_DEPOSIT,
+    Transaction.TransactionType.RENTAL_RECURRING,
+    Transaction.TransactionType.RENTAL_SETTLEMENT,
+)
 GATEWAY_FIELDS = ("vnp_ResponseCode", "vnp_TransactionStatus", "vnp_TransactionNo", "vnp_PayDate")
 
 
@@ -49,7 +55,7 @@ def valid_callback(payload):
 def record_vnpay_result(reference, amount, outcome, gateway_data):
     payment = Transaction.objects.filter(
         Q(transaction_type=Transaction.TransactionType.PURCHASE, purchase_order__checkout_key__isnull=False)
-        | Q(transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT, rental_contract__isnull=False),
+        | Q(transaction_type__in=RENTAL_TYPES, rental_contract__isnull=False),
         transaction_code=reference,
         payment_method=Transaction.PaymentMethod.VNPAY,
     ).first()
@@ -57,7 +63,7 @@ def record_vnpay_result(reference, amount, outcome, gateway_data):
         return "01"
     if amount is not None and str(vnpay_amount(payment.amount)) != amount:
         return "04"
-    if payment.transaction_type == Transaction.TransactionType.RENTAL_DEPOSIT:
+    if payment.transaction_type in RENTAL_TYPES:
         return _record_rental_result(payment, outcome, gateway_data)
 
     # Fulfillment and payment both lock the order before changing related state.
@@ -87,7 +93,9 @@ def _save_outcome(payment, outcome, gateway_data):
 
 def _record_rental_result(payment, outcome, gateway_data):
     from apps.rentals.models import RentalOrder
+    from apps.rentals.services.extensions import mark_extension_paid
     from apps.rentals.services.first_payment import mark_order_paid
+    from apps.rentals.services.returns import mark_settlement_paid
 
     # Cùng thứ tự khóa với lúc tạo phiên thanh toán: đơn thuê trước, giao dịch sau.
     order = RentalOrder.objects.select_for_update().get(contract__pk=payment.rental_contract_id)
@@ -98,7 +106,12 @@ def _record_rental_result(payment, outcome, gateway_data):
         return "99"
     _save_outcome(payment, outcome, gateway_data)
     if outcome == Transaction.TransactionStatus.SUCCESS:
-        mark_order_paid(order)
+        if payment.transaction_type == Transaction.TransactionType.RENTAL_RECURRING:
+            mark_extension_paid(order)
+        elif payment.transaction_type == Transaction.TransactionType.RENTAL_SETTLEMENT:
+            mark_settlement_paid(order)
+        else:
+            mark_order_paid(order)
     return "00"
 
 

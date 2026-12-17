@@ -24,7 +24,7 @@ from apps.rentals.constants.orders import (
     CustomerType,
     PaymentPlan,
 )
-from apps.rentals.models import RentalContract, RentalOrder, RentalOrderDetail
+from apps.rentals.models import RentalContract, RentalExtension, RentalOrder, RentalOrderDetail
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.rentals.services.availability import available_quantity, load_variants
@@ -202,6 +202,7 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
     delivery = serializers.SerializerMethodField()
     handover = serializers.SerializerMethodField()
     refund = serializers.SerializerMethodField()
+    terms = serializers.SerializerMethodField()
 
     class Meta:
         model = RentalOrder
@@ -229,9 +230,38 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "first_payment",
             "delivery",
             "handover",
+            "terms",
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_terms(self, order) -> list[dict]:
+        """Từng kỳ thuê khi hợp đồng đã gia hạn: kỳ đầu rồi mỗi lần gia hạn đã thanh toán; chưa gia hạn thì rỗng."""
+        contract = getattr(order, "contract", None)
+        if contract is None:
+            return []
+        extensions = [e for e in contract.extensions.all() if e.status == RentalExtension.Status.PAID]
+        if not extensions:
+            return []
+        extensions.sort(key=lambda e: e.previous_end_date)
+        terms = [
+            {
+                "months": None,
+                "start_date": order.start_date,
+                "end_date": extensions[0].previous_end_date,
+                "amount": order.total_rental_amount,
+            }
+        ]
+        terms += [
+            {
+                "months": e.months,
+                "start_date": e.previous_end_date + timedelta(days=1),
+                "end_date": e.new_end_date,
+                "amount": e.amount,
+            }
+            for e in extensions
+        ]
+        return terms
 
     def get_handover(self, order) -> dict | None:
         """The latest handover record, shown while waiting and kept for the record afterwards."""

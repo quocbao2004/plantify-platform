@@ -12,11 +12,12 @@ from rest_framework.test import APIClient
 from apps.accounts.constants.choices import UserRole
 from apps.accounts.models import Staff
 from apps.catalog.constants.choices import CareLevel
-from apps.catalog.models import Category, Plants, PlantsDetail
+from apps.catalog.models import Category, PlantAsset, Plants, PlantsDetail
 from apps.rentals.models import (
     MaintenanceTask,
     RentalContract,
     RentalOrder,
+    RentalOrderAsset,
     RentalOrderDetail,
     ShipPlants,
 )
@@ -265,13 +266,24 @@ class SchedulingAndAssignmentTests(TestCase):
         self.assertEqual(start_resp.status_code, 200)
         self.assertEqual(start_resp.data["data"]["status"], MaintenanceTask.TaskStatus.IN_PROGRESS)
 
+        order = contract.rental_order
+        for detail in order.details.all():
+            asset = PlantAsset.objects.create(plant_detail=detail.plant_detail, asset_code=f"PERM-{detail.pk}")
+            RentalOrderAsset.objects.create(rental_order=order, detail=detail, asset=asset)
+            check_resp = self.client.post(
+                reverse("api_v1:rentals:maintenance-task-check-plant", args=[task.id]),
+                {
+                    "code": asset.asset_code,
+                    "health_status": MaintenanceTask.HealthStatus.GOOD,
+                    "photo": "https://example.com/care-ok.jpg",
+                },
+                format="json",
+            )
+            self.assertEqual(check_resp.status_code, 200, check_resp.data)
+
         complete_resp = self.client.post(
             reverse("api_v1:rentals:maintenance-task-complete", args=[task.id]),
-            {
-                "health_status": MaintenanceTask.HealthStatus.GOOD,
-                "proof_image": "https://example.com/care-ok.jpg",
-                "notes": "Đã tưới và lau lá",
-            },
+            {"notes": "Đã tưới và lau lá"},
             format="json",
         )
         self.assertEqual(complete_resp.status_code, 200)

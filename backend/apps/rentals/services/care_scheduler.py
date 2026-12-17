@@ -118,6 +118,7 @@ def generate_maintenance_schedule(
 
 
 @transaction.atomic
+@transaction.atomic
 def create_issue_maintenance_task(
     contract: RentalContract,
     *,
@@ -134,6 +135,19 @@ def create_issue_maintenance_task(
             datetime.combine(target_date, time(hour=DEFAULT_CARE_HOUR)),
             timezone.get_current_timezone(),
         )
+
+    # Một hợp đồng chỉ cần một lượt kiểm tra sự cố đang chờ: báo thêm thì ghi vào lượt đó.
+    open_check = (
+        contract.maintenance_tasks.select_for_update()
+        .filter(task_type=MaintenanceTask.TaskType.ISSUE_CHECK, status=MaintenanceTask.TaskStatus.SCHEDULED)
+        .order_by("scheduled_date")
+        .first()
+    )
+    if open_check:
+        open_check.notes = f"{open_check.notes}\n{description.strip()}".strip()
+        open_check.scheduled_date = min(open_check.scheduled_date, scheduled_date)
+        open_check.save(update_fields=["notes", "scheduled_date", "updated_at"])
+        return open_check
 
     task = MaintenanceTask.objects.create(
         rental_contract=contract,
@@ -198,7 +212,14 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
     1. Ensure return shipments for active contracts past end_date.
     2. Ensure upcoming maintenance tasks are generated & assigned within horizon.
     """
+    from apps.rentals.services.care_reports import auto_confirm_care_reports
+    from apps.rentals.services.damage import settle_unchallenged_compensations
+    from apps.rentals.services.extensions import expire_extensions, send_expiry_reminders
+    from apps.rentals.services.returns import auto_confirm_returns
     from apps.rentals.services.task_assignment import auto_assign_pending_workloads
+
+    # Gia hạn chưa duyệt / chưa trả tới ngày cuối thì hết hiệu lực, trước khi tạo vận đơn thu hồi.
+    extensions_expired = expire_extensions()
 
     today = timezone.localdate()
     expiring_contracts = RentalContract.objects.select_related("rental_order").filter(
@@ -225,6 +246,11 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
 
     assignment_stats = auto_assign_pending_workloads(maintenance_horizon_days=assign_horizon_days)
     return {
+        "reports_auto_confirmed": auto_confirm_care_reports(),
+        "compensations_settled": settle_unchallenged_compensations(),
+        "returns_auto_confirmed": auto_confirm_returns(),
+        "extensions_expired": extensions_expired,
+        "expiry_reminders_sent": send_expiry_reminders(),
         "returns_created": returns_created,
         "tasks_generated": tasks_generated,
         **assignment_stats,

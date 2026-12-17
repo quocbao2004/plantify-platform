@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from "@/constants";
 import { httpClient } from "@/services/api";
+import type { AdminMaintenanceTask, ContractClosing, ContractExtensions, PlantDamageReport } from "@/features/admin/types";
 import type {
   CustomerRentalOrder,
   RentalQuote,
@@ -51,6 +52,37 @@ export const rentalsApi = {
   },
   pay: async (orderId: string) =>
     (await httpClient.post<{ payment_url: string }>(`${URLS.ORDERS}${orderId}/pay/`)).data.payment_url,
+  care: async (contractId: string) =>
+    (await httpClient.get<{ data: AdminMaintenanceTask[] }>(`${URLS.CONTRACTS}${contractId}/care/`)).data.data,
+  damageReports: async (contractId: string) =>
+    (await httpClient.get<{ data: PlantDamageReport[] }>(`${URLS.CONTRACTS}${contractId}/damage-reports/`)).data.data,
+  complainDamage: async ({ id, text }: { id: string; text: string }): Promise<void> => {
+    await httpClient.post(`${URLS.DAMAGE_REPORTS}${id}/complain/`, { text });
+  },
+  extensions: async (contractId: string) =>
+    (await httpClient.get<ContractExtensions>(`${URLS.CONTRACTS}${contractId}/extensions/`)).data,
+  requestExtension: async ({ contractId, months, note }: { contractId: string; months: number; note: string }) => {
+    await httpClient.post(`${URLS.CONTRACTS}${contractId}/extensions/`, { months, note });
+  },
+  payExtension: async (contractId: string) =>
+    (await httpClient.post<{ payment_url: string }>(`${URLS.CONTRACTS}${contractId}/extensions/pay/`)).data.payment_url,
+  closing: async (contractId: string) =>
+    (await httpClient.get<ContractClosing>(`${URLS.CONTRACTS}${contractId}/closing/`)).data,
+  confirmReturn: async (contractId: string) =>
+    (await httpClient.post<ContractClosing>(`${URLS.CONTRACTS}${contractId}/return/confirm/`)).data,
+  disputeReturn: async ({ contractId, reason }: { contractId: string; reason: string }) =>
+    (await httpClient.post<ContractClosing>(`${URLS.CONTRACTS}${contractId}/return/dispute/`, { reason })).data,
+  paySettlement: async (contractId: string) =>
+    (await httpClient.post<{ payment_url: string }>(`${URLS.CONTRACTS}${contractId}/settlement/pay/`)).data.payment_url,
+  confirmCare: async (taskId: string): Promise<void> => {
+    await httpClient.post(`${URLS.MAINTENANCE_TASKS}${taskId}/confirm/`);
+  },
+  disputeCare: async ({ id, feedback }: { id: string; feedback: string }): Promise<void> => {
+    await httpClient.post(`${URLS.MAINTENANCE_TASKS}${id}/dispute/`, { feedback });
+  },
+  reportIssue: async ({ contractId, description }: { contractId: string; description: string }): Promise<void> => {
+    await httpClient.post(`${URLS.CONTRACTS}${contractId}/report-issue/`, { description });
+  },
   sign: async (contractId: string, code: string): Promise<void> => {
     await httpClient.post(`${URLS.CONTRACTS}${contractId}/sign/`, { code });
   },

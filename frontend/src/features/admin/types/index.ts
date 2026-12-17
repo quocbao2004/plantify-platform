@@ -410,6 +410,16 @@ export interface AdminShipment {
   plant_names?: string[];
   /** Cây cần chụp ảnh khi bàn giao, chỉ có ở vận đơn giao cây thuê. */
   handover_assets?: { id: string; asset_code: string; plant_name: string; size: string }[];
+  /** Cây cần thu hồi, với vận đơn thu hồi cây thuê. */
+  return_assets?: { id: string; asset_code: string; plant_name: string; size: string }[];
+  /** Vận đơn đổi cây: cây hư mang về và cây mới đặt vào. */
+  replacement?: {
+    report: string;
+    old_asset_code: string;
+    new_asset_code: string;
+    plant_name: string;
+    size: string;
+  } | null;
   assigned_at?: string | null;
   scheduled_date?: string | null;
   delivered_at?: string | null;
@@ -485,7 +495,27 @@ export interface UpdateAdminStaffPayload {
 // ─── Admin Maintenance Tasks Types ────────────────────────────────────────
 
 export type MaintenanceTaskStatus = "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
-export type MaintenanceTaskType = "PERIODIC_CARE" | "ISSUE_CHECK";
+export type MaintenanceTaskType = "PERIODIC_CARE" | "ISSUE_CHECK" | "FOLLOW_UP_CARE";
+
+/** Cây đang đặt tại nhà khách mà lượt chăm sóc phải kiểm. */
+export interface CarePlant {
+  asset: string;
+  asset_code: string;
+  plant_name: string;
+  size: string;
+}
+
+/** Kết quả nhân viên ghi cho một cây trong lượt chăm sóc. */
+export interface CarePlantCheck {
+  id: string;
+  asset: string;
+  asset_code: string;
+  health_status: MaintenanceHealthStatus;
+  health_status_display?: string;
+  photo: string;
+  notes: string;
+  updated_at: string;
+}
 export type MaintenanceHealthStatus = "GOOD" | "NEEDS_CARE" | "DAMAGED";
 
 export interface AdminMaintenanceTask {
@@ -496,6 +526,8 @@ export interface AdminMaintenanceTask {
   recipient_name: string;
   recipient_phone: string;
   plant_names: string[];
+  plants: CarePlant[];
+  items: CarePlantCheck[];
   staff?: string | null;
   staff_name?: string;
   staff_phone?: string;
@@ -513,9 +545,18 @@ export interface AdminMaintenanceTask {
   proof_image?: string;
   reschedule_count: number;
   notes?: string;
+  /** Khách xác nhận phiếu sau khi lượt hoàn thành; trống khi chưa xong. */
+  customer_status?: CareCustomerStatus | "";
+  customer_status_display?: string;
+  customer_feedback?: string;
+  customer_responded_at?: string | null;
+  /** Quá thời điểm này mà khách chưa phản hồi thì phiếu tự xác nhận. */
+  confirm_deadline?: string | null;
   created_at: string;
   updated_at: string;
 }
+
+export type CareCustomerStatus = "PENDING" | "CONFIRMED" | "AUTO_CONFIRMED" | "DISPUTED";
 
 export interface AdminMaintenanceQueryParams {
   search?: string;
@@ -536,4 +577,7 @@ export interface UpdateAdminMaintenancePayload {
   notes?: string;
 }
 export * from "./contracts";
+export * from "./damage";
+export * from "./extension";
+export * from "./closing";
 export * from "./rentals";

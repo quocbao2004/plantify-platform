@@ -57,6 +57,7 @@ const ACTIONS: Record<
 const ACTIONS_BY_STATUS: Record<ContractStatus, readonly ContractAction[]> = {
   DRAFT: ["sign", "delete"],
   ACTIVE: ["complete", "terminate"],
+  SETTLING: [],
   COMPLETED: [],
   TERMINATED: [],
 };

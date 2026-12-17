@@ -80,7 +80,7 @@ export interface SubmitRentalRequestPayload extends RentalRequestPayload {
 export interface CustomerRentalContract {
   id: string;
   contract_code: string;
-  status: "DRAFT" | "ACTIVE" | "COMPLETED" | "TERMINATED";
+  status: "DRAFT" | "ACTIVE" | "SETTLING" | "COMPLETED" | "TERMINATED";
   /** Hạn khách ký, trống với hợp đồng cũ. */
   sign_deadline: string | null;
   signed_date: string | null;
@@ -136,6 +136,13 @@ export interface RentalHandover {
   reject_reason: string;
 }
 
+export interface RentalTerm {
+  months: number | null;
+  start_date: string;
+  end_date: string;
+  amount: string;
+}
+
 export interface CustomerRentalOrder {
   id: string;
   order_code: string;
@@ -166,6 +173,8 @@ export interface CustomerRentalOrder {
   first_payment: FirstPayment | null;
   delivery: RentalDelivery | null;
   handover: RentalHandover | null;
+  /** Từng kỳ thuê khi đã gia hạn (kỳ đầu có months = null); chưa gia hạn thì rỗng. */
+  terms: RentalTerm[];
   failed_deliveries: number;
   last_failure_reason: string;
   refund: RentalRefund | null;

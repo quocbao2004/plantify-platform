@@ -14,6 +14,10 @@ class Refund(UUIDTimeStampedModel):
         REJECTED = "REJECTED", "Từ chối hoàn tiền"
         COMPLETED = "COMPLETED", "Đã hoàn tất thanh toán tiền"
 
+    class RefundMethod(models.TextChoices):
+        VNPAY = "VNPAY", "Hoàn qua VNPay"
+        BANK_TRANSFER = "BANK_TRANSFER", "Chuyển khoản"
+
     transaction = models.ForeignKey(
         Transaction,
         on_delete=models.CASCADE,
@@ -48,6 +52,11 @@ class Refund(UUIDTimeStampedModel):
         verbose_name="Người xét duyệt / xử lý",
     )
     processed_at = models.DateTimeField(null=True, blank=True, verbose_name="Thời điểm xử lý")
+    method = models.CharField(
+        max_length=20, choices=RefundMethod.choices, blank=True, verbose_name="Cách hoàn tiền"
+    )
+    receipt_image = models.TextField(blank=True, verbose_name="Ảnh biên lai chuyển khoản")
+    gateway_response = models.JSONField(default=dict, blank=True, verbose_name="Phản hồi của cổng thanh toán")
     notes = models.TextField(blank=True, verbose_name="Ghi chú xử lý")
 
     class Meta:

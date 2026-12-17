@@ -1,7 +1,7 @@
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
 import { AdminMaintenanceTask, AdminShipment } from "@/features/admin/types";
-import { CompleteCarePayload, StaffMyTasksResponse, SubmitPODPayload } from "../types";
+import { CheckPlantPayload, CompleteCarePayload, RecallPayload, StaffMyTasksResponse, SubmitPODPayload } from "../types";
 
 export const staffTasksApi = {
   getMyTasks: async (status?: "OPEN" | "ALL"): Promise<StaffMyTasksResponse> => {
@@ -34,6 +34,10 @@ export const staffTasksApi = {
     await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/handover/`, payload);
   },
 
+  recall: async (shipmentId: string, payload: RecallPayload): Promise<void> => {
+    await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/recall/`, payload);
+  },
+
   failDelivery: async (shipmentId: string, payload: { reason: string; note: string }): Promise<void> => {
     await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/failed/`, payload);
   },
@@ -41,6 +45,18 @@ export const staffTasksApi = {
   startMaintenance: async (taskId: string): Promise<AdminMaintenanceTask> => {
     const { data } = await httpClient.post<{ data: AdminMaintenanceTask }>(
       `${API_ENDPOINTS.RENTALS.MAINTENANCE_TASKS}${taskId}/start/`
+    );
+    return data.data;
+  },
+
+  completeReplacement: async ({ shipmentId, photo, notes }: { shipmentId: string; photo: string; notes: string }) => {
+    await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/replace/`, { photo, notes });
+  },
+
+  checkPlant: async (taskId: string, payload: CheckPlantPayload): Promise<AdminMaintenanceTask> => {
+    const { data } = await httpClient.post<{ data: AdminMaintenanceTask }>(
+      `${API_ENDPOINTS.RENTALS.MAINTENANCE_TASKS}${taskId}/plants/`,
+      payload
     );
     return data.data;
   },

@@ -15,6 +15,7 @@ export const CONTRACT_STATUS_CONFIG: Record<
 > = {
   DRAFT: { label: "Dự thảo", variant: "warning" },
   ACTIVE: { label: "Đang hiệu lực", variant: "success" },
+  SETTLING: { label: "Đã thu hồi, đang quyết toán", variant: "info" },
   COMPLETED: { label: "Đã thanh lý", variant: "neutral" },
   TERMINATED: { label: "Chấm dứt trước hạn", variant: "error" },
 };

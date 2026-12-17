@@ -20,6 +20,8 @@ import { StaffSubmitPODModal } from "../components/StaffSubmitPODModal";
 import { StaffHandoverModal } from "../components/StaffHandoverModal";
 import { StaffFailedDeliveryModal } from "../components/StaffFailedDeliveryModal";
 import { StaffCompleteCareModal } from "../components/StaffCompleteCareModal";
+import { StaffReplacementModal } from "../components/StaffReplacementModal";
+import { StaffRecallModal } from "../components/StaffRecallModal";
 
 export const StaffTasksPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"SHIPMENTS" | "MAINTENANCE">("SHIPMENTS");
@@ -28,6 +30,8 @@ export const StaffTasksPage: React.FC = () => {
   const [careTarget, setCareTarget] = useState<AdminMaintenanceTask | null>(null);
   const [handoverTarget, setHandoverTarget] = useState<AdminShipment | null>(null);
   const [failedTarget, setFailedTarget] = useState<AdminShipment | null>(null);
+  const [replaceTarget, setReplaceTarget] = useState<AdminShipment | null>(null);
+  const [recallTarget, setRecallTarget] = useState<AdminShipment | null>(null);
 
   const { data, isLoading, isFetching, refetch } = useStaffMyTasks(statusFilter);
   const { mutate: startDelivery, isPending: isStartingDelivery } = useStartDelivery();
@@ -125,6 +129,11 @@ export const StaffTasksPage: React.FC = () => {
                     <BadgeCommon variant={cfg.variant} size="sm" dot dotColor={cfg.dotColor}>{cfg.label}</BadgeCommon>
                   </div>
                   <p className="text-xs text-surface-600">{s.delivery_address || s.shipping_address}</p>
+                  {s.replacement ? (
+                    <p className="text-xs font-medium text-amber-800">
+                      {LABELS.staff.SWAP_LINE(s.replacement.old_asset_code, s.replacement.new_asset_code, s.replacement.plant_name)}
+                    </p>
+                  ) : null}
                   <div className="flex items-center justify-between text-xs text-surface-500 pt-2 border-t border-surface-100">
                     <span>COD: <strong className="text-brand">{formatCurrencyVND(Number(s.cod_amount) || 0)}</strong></span>
                     <div className="flex items-center gap-2">
@@ -134,7 +143,15 @@ export const StaffTasksPage: React.FC = () => {
                         </ButtonCommon>
                       )}
                       {(s.status === "ASSIGNED" || s.status === "SHIPPING") &&
-                        (s.handover_assets?.length ? (
+                        (s.replacement ? (
+                          <ButtonCommon size="sm" variant="primary" onClick={() => setReplaceTarget(s)}>
+                            {LABELS.staff.ACTION_REPLACE}
+                          </ButtonCommon>
+                        ) : s.return_assets?.length ? (
+                          <ButtonCommon size="sm" variant="primary" onClick={() => setRecallTarget(s)}>
+                            {LABELS.staff.ACTION_RECALL}
+                          </ButtonCommon>
+                        ) : s.handover_assets?.length ? (
                           <>
                             <ButtonCommon size="sm" variant="outline" className="text-red-600" onClick={() => setFailedTarget(s)}>
                               {LABELS.staff.ACTION_FAILED}
@@ -182,7 +199,7 @@ export const StaffTasksPage: React.FC = () => {
                     )}
                     {(t.status === "SCHEDULED" || t.status === "IN_PROGRESS") && (
                       <ButtonCommon size="sm" variant="primary" onClick={() => setCareTarget(t)}>
-                        {LABELS.staff.ACTION_COMPLETE_CARE}
+                        {LABELS.staff.ACTION_OPEN_CARE}
                       </ButtonCommon>
                     )}
                   </div>
@@ -195,6 +212,8 @@ export const StaffTasksPage: React.FC = () => {
 
       <StaffHandoverModal shipment={handoverTarget} onClose={() => setHandoverTarget(null)} />
       <StaffFailedDeliveryModal shipment={failedTarget} onClose={() => setFailedTarget(null)} />
+      <StaffReplacementModal shipment={replaceTarget} onClose={() => setReplaceTarget(null)} />
+      <StaffRecallModal shipment={recallTarget} onClose={() => setRecallTarget(null)} />
 
       <StaffSubmitPODModal
         shipment={podTarget}
