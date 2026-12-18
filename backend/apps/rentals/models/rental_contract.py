@@ -95,6 +95,13 @@ class RentalContract(UUIDTimeStampedModel):
         help_text="14, 7 hoặc 3 ngày trước khi hết hạn (BR-20); trống khi chưa nhắc hoặc vừa gia hạn.",
     )
 
+    care_suspended_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Tạm ngừng chăm sóc từ (khách nợ quá 7 ngày)"
+    )
+    terminated_for_debt_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Chấm dứt do nợ tiền thuê quá 15 ngày"
+    )
+
     class Meta:
         db_table = "rental_contracts"
         verbose_name = "Hợp đồng thuê"

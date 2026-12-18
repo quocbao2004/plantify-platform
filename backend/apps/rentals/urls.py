@@ -1,5 +1,8 @@
 from django.urls import path
 from apps.rentals.views import (
+    AdminInvoiceListView,
+    AdminInvoiceRecordPaymentView,
+    RentalInvoicePayView,
     AdminRunRentalSchedulerView,
     PlantAssetHistoryView,
     ContractFieldListView,
@@ -113,6 +116,9 @@ urlpatterns = [
     path("contracts/<uuid:pk>/settlement/", AdminSettlementCreateView.as_view(), name="rental-contract-settlement"),
     path("contracts/<uuid:pk>/settlement/pay/", ContractSettlementPayView.as_view(), name="rental-contract-settlement-pay"),
     path("closings/", AdminClosingListView.as_view(), name="closing-list"),
+    path("invoices/", AdminInvoiceListView.as_view(), name="invoice-list"),
+    path("invoices/<uuid:pk>/pay/", RentalInvoicePayView.as_view(), name="invoice-pay"),
+    path("invoices/<uuid:pk>/record-payment/", AdminInvoiceRecordPaymentView.as_view(), name="invoice-record-payment"),
     path("returns/<uuid:pk>/resolve/", AdminReturnResolveView.as_view(), name="return-resolve"),
     path("settlements/<uuid:pk>/refund/vnpay/", AdminSettlementVNPayRefundView.as_view(), name="settlement-refund-vnpay"),
     path("settlements/<uuid:pk>/refund/manual/", AdminSettlementManualRefundView.as_view(), name="settlement-refund-manual"),

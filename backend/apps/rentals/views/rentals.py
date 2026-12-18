@@ -54,6 +54,7 @@ from apps.rentals.services.care_reports import (
 )
 from apps.rentals.services.care_visits import complete_care_visit, ensure_care_day, record_plant_check
 from apps.rentals.services.contracts import CONTRACTABLE_ORDER_STATUSES, delete_draft_contract
+from apps.rentals.services.invoices import ensure_care_allowed
 from apps.rentals.services.rental_requests import submit_request
 from apps.rentals.services.staff_report import PERIOD_TODAY, PERIODS as REPORT_PERIODS, staff_work_report
 from apps.rentals.views.signing import ExpireOverdueOrdersMixin
@@ -79,6 +80,7 @@ def _rental_orders():
         "contract__transactions",
         "handovers__created_by",
         "contract__extensions",
+        "contract__invoices",
     )
 
 
@@ -497,6 +499,7 @@ class MaintenanceTaskStartView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         ensure_care_day(task)
+        ensure_care_allowed(task)
 
         task.status = MaintenanceTask.TaskStatus.IN_PROGRESS
         task.save(update_fields=["status", "updated_at"])

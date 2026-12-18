@@ -96,6 +96,7 @@ export const MESSAGES = {
   RENTAL_CARE_DISPUTED: "Đã gửi phản hồi. Nhân viên sẽ quay lại kiểm tra trong 48 giờ.",
   RENTAL_DAMAGE_COMPLAINED: "Đã gửi khiếu nại. Cửa hàng phản hồi trong 2 ngày làm việc.",
   DAMAGE_ASSESSED: "Đã lưu đánh giá hư hỏng.",
+  INVOICE_PAYMENT_RECORDED: "Đã ghi nhận khoản thu. Hóa đơn chuyển sang Đã thanh toán.",
   RENTAL_EXTENSION_SENT: "Đã gửi yêu cầu gia hạn. Cửa hàng duyệt trong 24 giờ.",
   EXTENSION_APPROVED: "Đã duyệt gia hạn. Khách sẽ thanh toán qua VNPay.",
   EXTENSION_REJECTED: "Đã từ chối gia hạn.",

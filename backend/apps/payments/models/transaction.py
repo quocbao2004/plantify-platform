@@ -14,6 +14,7 @@ class Transaction(UUIDTimeStampedModel):
         PURCHASE = "PURCHASE", "Thanh toán mua cây"
         RENTAL_DEPOSIT = "RENTAL_DEPOSIT", "Đặt cọc thuê cây"
         RENTAL_RECURRING = "RENTAL_RECURRING", "Thanh toán kỳ thuê cây"
+        RENTAL_INVOICE = "RENTAL_INVOICE", "Thanh toán hóa đơn tháng thuê cây"
         RENTAL_SETTLEMENT = "RENTAL_SETTLEMENT", "Trả phần thiếu khi quyết toán cọc"
         REFUND = "REFUND", "Hoàn tiền"
 
@@ -50,6 +51,14 @@ class Transaction(UUIDTimeStampedModel):
         blank=True,
         related_name="transactions",
         verbose_name="Hợp đồng thuê liên kết",
+    )
+    rental_invoice = models.ForeignKey(
+        "rentals.RentalInvoice",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="payments",
+        verbose_name="Hóa đơn kỳ thuê",
     )
     transaction_code = models.CharField(
         max_length=50,

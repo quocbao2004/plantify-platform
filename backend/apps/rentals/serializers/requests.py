@@ -189,9 +189,26 @@ class CustomerRentalLineSerializer(serializers.ModelSerializer):
 
 
 class CustomerRentalContractSerializer(serializers.ModelSerializer):
+    invoices = serializers.SerializerMethodField()
+
     class Meta:
         model = RentalContract
-        fields = ["id", "contract_code", "status", "sign_deadline", "signed_date"]
+        fields = [
+            "id",
+            "contract_code",
+            "status",
+            "sign_deadline",
+            "signed_date",
+            "care_suspended_at",
+            "terminated_for_debt_at",
+            "invoices",
+        ]
+
+    def get_invoices(self, contract) -> list[dict]:
+        """Hóa đơn tháng (BR-12), kể cả kỳ chưa phát hành để khách biết lịch trả."""
+        from apps.rentals.serializers.invoices import RentalInvoiceSerializer
+
+        return RentalInvoiceSerializer(contract.invoices.all(), many=True).data
 
 
 class CustomerRentalOrderSerializer(serializers.ModelSerializer):

@@ -24,6 +24,10 @@ class Command(BaseCommand):
                 f"phân công {result['maintenance_assigned']}/{result['maintenance_processed']} lịch chăm sóc, "
                 f"tự xác nhận {result['reports_auto_confirmed']} phiếu chăm sóc, "
                 f"tự chốt {result['returns_auto_confirmed']} biên bản thu hồi, "
-                f"gửi {result['expiry_reminders_sent']} email nhắc hết hạn."
+                f"gửi {result['expiry_reminders_sent']} email nhắc hết hạn, "
+                f"phát hành {result['invoices_issued']} hóa đơn tháng, "
+                f"nhắc {result['invoice_reminders_sent']} hóa đơn quá hạn, "
+                f"tạm ngừng chăm sóc {result['contracts_care_suspended']} và "
+                f"chấm dứt {result['contracts_terminated_for_debt']} hợp đồng do nợ."
             )
         )

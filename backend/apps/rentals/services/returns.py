@@ -11,6 +11,7 @@ from apps.catalog.models import PlantAsset
 from apps.payments.models import Refund, Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.payments.services.vnpay_refund import VNPayRefundUnavailable, request_vnpay_refund
+from apps.rentals.services.invoices import rent_owed as invoice_rent_owed
 from apps.rentals.constants.payments import VNPAY_UNAVAILABLE_ERROR
 from apps.rentals.constants.returns import (
     BLOCK_COMPENSATION_OPEN,
@@ -310,8 +311,8 @@ def create_settlement(contract: RentalContract, *, user, notes: str = "") -> Dep
         raise ConflictError(SETTLEMENT_NOT_READY_ERROR.format(reasons="; ".join(blockers)))
 
     deposit = order.deposit_amount
-    # Chưa có hóa đơn hằng tháng (BR-12) nên chưa có tiền thuê nợ để trừ.
-    rent_owed = Decimal("0")
+    # Hóa đơn tháng đã phát hành mà khách chưa trả (BR-12, BR-13).
+    rent_owed = invoice_rent_owed(contract)
     fee = Decimal("0")
     compensation = owed_compensation(contract)
     lines = [

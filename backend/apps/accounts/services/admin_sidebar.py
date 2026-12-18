@@ -1,6 +1,7 @@
 """Số việc đang chờ quản lý xử lý, hiện cạnh từng mục trên sidebar admin."""
 
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.orders.models import PurchaseOrder, ReturnRequest
 from apps.rentals.models import (
@@ -9,6 +10,7 @@ from apps.rentals.models import (
     PlantDamageReport,
     RentalContract,
     RentalExtension,
+    RentalInvoice,
     RentalOrder,
     RentalReturn,
     ShipPlants,
@@ -48,4 +50,7 @@ def get_admin_sidebar_counts() -> dict[str, int]:
         "damage": damage.count(),
         "extensions": RentalExtension.objects.filter(status=RentalExtension.Status.PENDING).count(),
         "closings": _closings_needing_admin(),
+        "invoices": RentalInvoice.objects.filter(
+            status=RentalInvoice.Status.ISSUED, due_date__lt=timezone.localdate()
+        ).count(),
     }

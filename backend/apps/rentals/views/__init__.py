@@ -1,3 +1,4 @@
+from .invoices import AdminInvoiceListView, AdminInvoiceRecordPaymentView, RentalInvoicePayView
 from .asset_history import PlantAssetHistoryView
 from .extensions import (
     AdminExtensionApproveView,
@@ -76,6 +77,9 @@ from apps.rentals.views.returns import (
 )
 
 __all__ = [
+    "AdminInvoiceListView",
+    "AdminInvoiceRecordPaymentView",
+    "RentalInvoicePayView",
     "PlantAssetHistoryView",
     "AdminExtensionApproveView",
     "AdminExtensionListView",

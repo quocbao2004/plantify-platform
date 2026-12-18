@@ -23,6 +23,7 @@ import { ContractSigningPanel } from "./ContractSigningPanel";
 import { FirstPaymentPanel } from "./FirstPaymentPanel";
 import { CarePanel } from "./CarePanel";
 import { ExtensionPanel } from "./ExtensionPanel";
+import { InvoicePanel } from "./InvoicePanel";
 import { ClosingPanel } from "./ClosingPanel";
 import { HandoverPanel } from "./HandoverPanel";
 
@@ -170,6 +171,8 @@ export function UserRentalList() {
               )}
 
               {order.handover && <HandoverPanel order={order} handover={order.handover} />}
+
+              {order.contract?.invoices?.length ? <InvoicePanel contract={order.contract} /> : null}
 
               {order.status === "ACTIVE" && order.contract?.status === "ACTIVE" ? (
                 <>

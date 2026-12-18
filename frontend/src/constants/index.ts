@@ -84,6 +84,7 @@ export const API_ENDPOINTS = {
     STAFF_MY_REPORT: "/rentals/staff/my-report/",
     EXTENSIONS: "/rentals/extensions/",
     CLOSINGS: "/rentals/closings/",
+    INVOICES: "/rentals/invoices/",
     RETURNS: "/rentals/returns/",
     SETTLEMENTS: "/rentals/settlements/",
     INSPECTIONS: "/rentals/inspections/",

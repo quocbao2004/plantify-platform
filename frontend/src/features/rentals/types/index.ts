@@ -1,3 +1,4 @@
+import type { RentalInvoice } from "@/features/admin/types/invoice";
 export type RentalOrderStatus =
   | "PENDING"
   | "APPROVED"
@@ -84,6 +85,12 @@ export interface CustomerRentalContract {
   /** Hạn khách ký, trống với hợp đồng cũ. */
   sign_deadline: string | null;
   signed_date: string | null;
+  /** BR-13: khách nợ tiền thuê quá 7 ngày thì tạm ngừng chăm sóc. */
+  care_suspended_at?: string | null;
+  /** BR-13: nợ quá 15 ngày, hợp đồng chấm dứt và cây được thu hồi. */
+  terminated_for_debt_at?: string | null;
+  /** Hóa đơn kỳ 2 trở đi khi trả theo tháng; rỗng khi trả trước. */
+  invoices?: RentalInvoice[];
 }
 
 /** Lần thanh toán đầu sau khi ký: cọc, tiền thuê kỳ đầu (hoặc cả kỳ) và phí giao. */

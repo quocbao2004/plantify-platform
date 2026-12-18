@@ -64,6 +64,8 @@ export const rentalsApi = {
   requestExtension: async ({ contractId, months, note }: { contractId: string; months: number; note: string }) => {
     await httpClient.post(`${URLS.CONTRACTS}${contractId}/extensions/`, { months, note });
   },
+  payInvoice: async (invoiceId: string) =>
+    (await httpClient.post<{ payment_url: string }>(`${API_ENDPOINTS.RENTALS.INVOICES}${invoiceId}/pay/`)).data.payment_url,
   payExtension: async (contractId: string) =>
     (await httpClient.post<{ payment_url: string }>(`${URLS.CONTRACTS}${contractId}/extensions/pay/`)).data.payment_url,
   closing: async (contractId: string) =>
