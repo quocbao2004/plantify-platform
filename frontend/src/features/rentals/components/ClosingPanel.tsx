@@ -34,8 +34,22 @@ export function ClosingPanel({ contractId }: { contractId: string }) {
   });
 
   const record = closing.data?.return_record;
-  if (!record) return null;
   const settlement = closing.data?.settlement;
+  if (!record) {
+    // Khách mua lại hết cây (BR-22): không có biên bản thu hồi, chỉ còn quyết toán cọc.
+    if (!closing.data) return null;
+    return (
+      <section aria-label={T.CLOSING_TITLE} className="space-y-3 rounded-xl border border-surface-200 bg-white p-4 text-sm">
+        <h3 className="font-semibold text-surface-900">{T.CLOSING_TITLE}</h3>
+        <p className="text-emerald-700">{T.BUYOUT_ALL_DONE}</p>
+        {settlement ? (
+          <SettlementSummary contractId={contractId} settlement={settlement} />
+        ) : (
+          <p className="text-surface-500">{T.SETTLE_WAITING}</p>
+        )}
+      </section>
+    );
+  }
   const error = confirm.error ?? dispute.error;
 
   return (
@@ -149,6 +163,9 @@ function SettlementSummary({ contractId, settlement }: { contractId: string; set
       <dl className="space-y-1">
         <Row label={T.SETTLE_DEPOSIT} value={money(settlement.deposit_amount)} />
         {Number(settlement.rent_owed) > 0 ? <Row label={T.SETTLE_RENT} value={`−${money(settlement.rent_owed)}`} /> : null}
+        {Number(settlement.buyout_amount ?? 0) > 0 ? (
+          <Row label={T.SETTLE_BUYOUT} value={`−${money(settlement.buyout_amount ?? "0")}`} />
+        ) : null}
         {settlement.compensation_lines.map((line) => (
           <Row
             key={line.asset_code}

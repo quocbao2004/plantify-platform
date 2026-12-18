@@ -3,13 +3,14 @@ Background tasks for rental lifecycle scheduling and auto-assignment.
 Compatible with Celery Beat when installed, and runnable directly via Django management command.
 """
 from config.celery import app as celery_app
-from apps.rentals.services.care_scheduler import run_daily_rental_schedule_cycle
+from apps.rentals.services.scheduler_runs import run_scheduled_once_today
 from apps.rentals.services.task_assignment import auto_assign_pending_workloads
 
 
 def check_rental_expirations():
-    """Run daily rental scheduling: return shipments, upcoming maintenance, and auto-assignment."""
-    return run_daily_rental_schedule_cycle()
+    """Run the daily rental cycle once per day (a second beat on the same day is skipped)."""
+    run = run_scheduled_once_today()
+    return run.result if run else {}
 
 
 def assign_pending_rental_tasks():

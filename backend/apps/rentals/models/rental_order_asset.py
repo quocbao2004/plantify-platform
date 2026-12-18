@@ -19,6 +19,15 @@ class RentalOrderAsset(UUIDTimeStampedModel):
     asset = models.ForeignKey(
         PlantAsset, on_delete=models.PROTECT, related_name="rental_assignments", verbose_name="Cây được gán"
     )
+    buyout = models.ForeignKey(
+        "rentals.RentalBuyout",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="links",
+        verbose_name="Khách đã mua lại cây (BR-22)",
+    )
+    bought_out_at = models.DateTimeField(null=True, blank=True, verbose_name="Thời điểm khách mua lại")
 
     class Meta:
         db_table = "rental_order_assets"

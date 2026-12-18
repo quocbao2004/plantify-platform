@@ -53,6 +53,8 @@ LOCAL_APPS = [
     "apps.rentals",
     "apps.payments",
     "apps.chat",
+    "apps.notifications",
+    "apps.reviews",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -249,6 +251,8 @@ SIMPLE_JWT = {
 
 # CORS
 CORS_ALLOW_CREDENTIALS = True
+# Để trình duyệt đọc được tên file khi tải báo cáo Excel.
+CORS_EXPOSE_HEADERS = ["Content-Disposition"]
 cors_origins = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173")
 CORS_ALLOWED_ORIGINS = [origin.strip() for origin in cors_origins.split(",") if origin.strip()]
 

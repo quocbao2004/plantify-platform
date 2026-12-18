@@ -289,6 +289,8 @@ def auto_assign_pending_workloads(*, maintenance_horizon_days: int = 7) -> dict:
             status=MaintenanceTask.TaskStatus.SCHEDULED,
             staff__isnull=True,
             scheduled_date__lte=horizon_end,
+            # BR-13: hợp đồng đang tạm ngừng chăm sóc vì nợ tiền thuê.
+            rental_contract__care_suspended_at__isnull=True,
         )
         .order_by("scheduled_date")
         .values_list("id", flat=True)

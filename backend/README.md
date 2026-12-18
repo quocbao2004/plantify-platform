@@ -173,6 +173,19 @@ schtasks /Create /SC DAILY /ST 02:00 /TN "Plantify chat index" /TR "D:\LVTN\plan
 
 Trên Linux dùng cron: `0 2 * * * cd /path/to/backend && .venv/bin/python manage.py index_chat_knowledge`. Khi dự án cài Celery, có thể chuyển hàm `schedule` trong `sync.py` thành task Celery và lịch đêm thành Celery beat.
 
+### Lịch hằng ngày của mảng cho thuê
+
+Lệnh `run_rental_scheduler` lo các việc theo ngày: phát hành hóa đơn tháng và nhắc nợ (BR-12, BR-13), tạo vận đơn thu hồi khi hết hạn, sinh lịch chăm sóc, phân công nhân viên, tự xác nhận phiếu chăm sóc/biên bản thu hồi và nhắc hết hạn hợp đồng. Mỗi lượt được ghi vào bảng `rental_scheduler_runs`; trang Chăm sóc & Bảo trì của admin hiện lượt gần nhất.
+
+- `npm run dev` ở thư mục gốc đã chạy kèm `run_rental_scheduler --loop`: chạy bù ngay lượt hôm nay nếu chưa chạy, sau đó mỗi ngày lúc 00:05 (đổi bằng `--at HH:MM`). Khởi động lại trong ngày không chạy lại.
+- Trên máy chủ, thay vì để tiến trình chạy nền, có thể gọi mỗi giờ với `--once-a-day` (đã chạy trong ngày thì bỏ qua):
+
+```powershell
+schtasks /Create /SC HOURLY /TN "Plantify rental scheduler" /TR "D:\LVTN\plantify-platform\backend\.venv\Scripts\python.exe D:\LVTN\plantify-platform\backend\manage.py run_rental_scheduler --once-a-day"
+```
+
+Trên Linux: `0 * * * * cd /path/to/backend && .venv/bin/python manage.py run_rental_scheduler --once-a-day`. Chạy lệnh không kèm tham số (hoặc nút "Chạy lịch tự động" trên trang admin) luôn chạy thêm một lượt thủ công.
+
 Bảng `plantify_rag.documents` lưu vector 768 chiều của tài liệu công khai trong schema riêng. Django dùng vector truy vấn trong bộ nhớ. Hạn mức Gemini tính cả lượt tạo embedding truy vấn và lượt soạn câu trả lời. SQLite dùng truy xuất theo từ khóa và catalog.
 
 Khi đưa vào production, chọn dự án có Cloud Billing và kiểm tra điều khoản xử lý dữ liệu cho môi trường triển khai. [Điều khoản Gemini API](https://ai.google.dev/gemini-api/terms)

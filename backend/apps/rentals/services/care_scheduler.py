@@ -218,8 +218,18 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
     from apps.rentals.services.returns import auto_confirm_returns
     from apps.rentals.services.task_assignment import auto_assign_pending_workloads
 
+    from apps.rentals.services.invoices import (
+        ensure_schedules_for_active_contracts,
+        issue_due_invoices,
+        process_overdue_invoices,
+    )
+
     # Gia hạn chưa duyệt / chưa trả tới ngày cuối thì hết hiệu lực, trước khi tạo vận đơn thu hồi.
     extensions_expired = expire_extensions()
+    # Hóa đơn tháng (BR-12) và nợ quá hạn (BR-13) chạy trước: chấm dứt do nợ thì thu hồi ngay trong lượt này.
+    ensure_schedules_for_active_contracts()
+    invoices_issued = issue_due_invoices()
+    overdue = process_overdue_invoices()
 
     today = timezone.localdate()
     expiring_contracts = RentalContract.objects.select_related("rental_order").filter(
@@ -250,6 +260,10 @@ def run_daily_rental_schedule_cycle(*, assign_horizon_days: int = 7) -> dict:
         "compensations_settled": settle_unchallenged_compensations(),
         "returns_auto_confirmed": auto_confirm_returns(),
         "extensions_expired": extensions_expired,
+        "invoices_issued": invoices_issued,
+        "invoice_reminders_sent": overdue["reminders_sent"],
+        "contracts_care_suspended": overdue["care_suspended"],
+        "contracts_terminated_for_debt": overdue["terminated"],
         "expiry_reminders_sent": send_expiry_reminders(),
         "returns_created": returns_created,
         "tasks_generated": tasks_generated,

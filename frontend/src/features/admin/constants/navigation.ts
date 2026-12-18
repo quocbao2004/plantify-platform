@@ -12,6 +12,9 @@ import {
   Leaf,
   MessageCircle,
   PackageCheck,
+  BarChart3,
+  Star,
+  ReceiptText,
   RotateCcw,
   Settings,
   ShoppingBag,
@@ -30,7 +33,7 @@ export type AccountTabParam = (typeof ACCOUNT_TABS)[keyof typeof ACCOUNT_TABS];
 
 /**
  * Nhóm có `items` một phần tử và `flat: true` hiện như mục thường (không gập).
- * Thứ tự trong nhóm Cho thuê theo vòng đời một hợp đồng: duyệt → ký → chăm sóc → hư hỏng → gia hạn → thu hồi.
+ * Thứ tự trong nhóm Cho thuê theo vòng đời một hợp đồng: duyệt → ký → chăm sóc → hư hỏng → hóa đơn tháng → gia hạn → thu hồi.
  */
 export const ADMIN_SIDEBAR_GROUPS = [
   { key: "overview", label: LABELS.admin.SIDEBAR_GROUP_OVERVIEW, icon: LayoutDashboard, flat: true, items: ["overview"] },
@@ -39,9 +42,9 @@ export const ADMIN_SIDEBAR_GROUPS = [
     key: "rentals",
     label: LABELS.admin.SIDEBAR_GROUP_RENTALS,
     icon: Sprout,
-    items: ["rentals", "contracts", "maintenance", "damage", "extensions", "closings"],
+    items: ["rentals", "contracts", "maintenance", "damage", "invoices", "extensions", "closings", "rentalReport"],
   },
-  { key: "catalog", label: LABELS.admin.SIDEBAR_GROUP_CATALOG, icon: Leaf, items: ["plants", "assets", "categories"] },
+  { key: "catalog", label: LABELS.admin.SIDEBAR_GROUP_CATALOG, icon: Leaf, items: ["plants", "assets", "categories", "reviews"] },
   { key: "customers", label: LABELS.admin.SIDEBAR_GROUP_CUSTOMERS, icon: Users, items: ["accounts", "consult"] },
   { key: "staff", label: LABELS.admin.SIDEBAR_GROUP_STAFF, icon: BadgeCheck, items: ["staff"] },
   { key: "system", label: LABELS.admin.SIDEBAR_GROUP_SYSTEM, icon: Wrench, items: ["contractTemplates", "settings"] },
@@ -67,10 +70,18 @@ export const ADMIN_SIDEBAR_ITEMS = {
   contracts: { label: LABELS.admin.SIDEBAR_CONTRACTS, path: "/admin/contracts", match: "/admin/contracts", icon: FileSignature },
   maintenance: { label: LABELS.admin.SIDEBAR_MAINTENANCE, path: "/admin/maintenance", match: "/admin/maintenance", icon: CalendarClock },
   damage: { label: LABELS.admin.SIDEBAR_DAMAGE, path: "/admin/damage", match: "/admin/damage", icon: HeartPulse },
+  rentalReport: {
+    label: LABELS.admin.SIDEBAR_RENTAL_REPORT,
+    path: "/admin/rental-report",
+    match: "/admin/rental-report",
+    icon: BarChart3,
+  },
+  invoices: { label: LABELS.admin.SIDEBAR_INVOICES, path: "/admin/invoices", match: "/admin/invoices", icon: ReceiptText },
   extensions: { label: LABELS.admin.SIDEBAR_EXTENSIONS, path: "/admin/extensions", match: "/admin/extensions", icon: Hourglass },
   closings: { label: LABELS.admin.SIDEBAR_CLOSINGS, path: "/admin/closings", match: "/admin/closings", icon: PackageCheck },
   plants: { label: LABELS.admin.SIDEBAR_PLANTS, path: "/admin/plants", match: "/admin/plants", icon: Leaf },
   assets: { label: LABELS.admin.SIDEBAR_ASSETS, path: "/admin/assets", match: "/admin/assets", icon: Boxes },
+  reviews: { label: LABELS.admin.SIDEBAR_REVIEWS, path: "/admin/reviews", match: "/admin/reviews", icon: Star },
   categories: { label: LABELS.admin.SIDEBAR_CATEGORIES, path: "/admin/categories", match: "/admin/categories", icon: FolderTree },
   accounts: {
     label: LABELS.admin.SIDEBAR_CUSTOMERS,

@@ -113,6 +113,10 @@ def confirm_handover(order: RentalOrder, *, ip_address: str | None, user_agent: 
     contract = order.contract
     # Giao trễ hơn ngày bắt đầu thì lịch chăm sóc tính từ hôm nhận cây.
     generate_maintenance_schedule(contract, from_date=max(contract.start_date, timezone.localdate()))
+    # Trả theo tháng: lập lịch hóa đơn kỳ 2 trở đi (BR-12).
+    from apps.rentals.services.invoices import ensure_invoice_schedule
+
+    ensure_invoice_schedule(contract)
     return order
 
 

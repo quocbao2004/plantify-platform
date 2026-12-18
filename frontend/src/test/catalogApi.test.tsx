@@ -12,6 +12,9 @@ import { ProductDetailPage } from "@/features/catalog/pages/ProductDetailPage";
 import { LABELS } from "@/constants/labels";
 import type { LightRequirement, ProductQueryParams } from "@/features/catalog/types";
 
+// Đánh giá cây có test riêng; ở đây httpClient.get trả về dữ liệu cây cho mọi URL.
+vi.mock("@/features/reviews/components/PlantReviews", () => ({ PlantReviews: () => null }));
+
 const category = { id: "category-1", name: "Cây để bàn", slug: "cay-de-ban", is_active: true };
 const product = {
   id: "product-1", name: "Cây từ database", slug: "cay-tu-database",

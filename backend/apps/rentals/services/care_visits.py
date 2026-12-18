@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
+from apps.rentals.services.invoices import ensure_care_allowed
 from apps.rentals.constants.care import (
     CARE_TOO_EARLY_ERROR,
     CODE_REQUIRED_ERROR,
@@ -63,6 +64,7 @@ def _lock_open_task(task_id) -> MaintenanceTask:
     if task.rental_contract.status != RentalContract.ContractStatus.ACTIVE:
         raise ConflictError(CONTRACT_NOT_ACTIVE_ERROR)
     ensure_care_day(task)
+    ensure_care_allowed(task)
     return task
 
 
@@ -86,7 +88,7 @@ def record_plant_check(
         raise BusinessRuleError(CODE_REQUIRED_ERROR)
     link = (
         task.rental_contract.rental_order.assets.select_related("asset")
-        .filter(asset__asset_code__iexact=code)
+        .filter(asset__asset_code__iexact=code, bought_out_at__isnull=True)
         .first()
     )
     if link is None:
@@ -148,7 +150,7 @@ def complete_care_visit(task: MaintenanceTask, *, notes: str = "") -> Maintenanc
     task = _lock_open_task(task.pk)
     plants = {
         link.asset_id: link.asset.asset_code
-        for link in task.rental_contract.rental_order.assets.select_related("asset")
+        for link in task.rental_contract.rental_order.assets.select_related("asset").filter(bought_out_at__isnull=True)
     }
     if not plants:
         raise ConflictError(NO_PLANTS_ERROR)

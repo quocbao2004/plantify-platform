@@ -109,7 +109,25 @@ function ClosingCard({
         ) : null}
       </div>
 
-      {record ? <ReturnSection record={record} /> : <p className="text-surface-500">{T.NO_RETURN}</p>}
+      {closing.buyouts?.length ? (
+        <ul className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-800">
+          {closing.buyouts.map((buyout) => (
+            <li key={buyout.id}>
+              {T.BOUGHT(
+                buyout.items.map((item) => item.asset_code).join(", "),
+                money(buyout.amount),
+                buyout.payment_choice_display,
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {record ? (
+        <ReturnSection record={record} />
+      ) : closing.buyouts?.length ? null : (
+        <p className="text-surface-500">{T.NO_RETURN}</p>
+      )}
 
       {settlement ? (
         <SettlementSection settlement={settlement} onManualRefund={() => onManualRefund(settlement)} />
@@ -197,6 +215,9 @@ function SettlementLines({ settlement }: { settlement: DepositSettlement }) {
     <dl className="space-y-1">
       <Line label={T.DEPOSIT} value={money(settlement.deposit_amount)} />
       {Number(settlement.rent_owed) > 0 ? <Line label={T.RENT} value={`−${money(settlement.rent_owed)}`} /> : null}
+      {Number(settlement.buyout_amount ?? 0) > 0 ? (
+        <Line label={T.BUYOUT} value={`−${money(settlement.buyout_amount ?? "0")}`} />
+      ) : null}
       {settlement.compensation_lines.map((line) => (
         <Line
           key={line.asset_code}

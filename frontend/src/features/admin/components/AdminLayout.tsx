@@ -2,7 +2,6 @@ import React from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import {
   Sprout,
-  Bell,
   PanelLeftClose,
   PanelLeftOpen,
   ClipboardCheck,
@@ -11,6 +10,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { APP_ROUTES } from "@/constants";
 import { LinkCommon } from "@/components/common/LinkCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
@@ -18,14 +18,13 @@ import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { GroupedNavCommon, NavItemCommon } from "@/components/common/GroupedNavCommon";
 import { useAuthStore } from "@/stores/authStore";
-import { CONSULT_STATUS, DASHBOARD_NEW_PURCHASE_STATUSES } from "../constants/dashboard";
 import {
   ADMIN_SIDEBAR_GROUPS,
   ADMIN_SIDEBAR_ITEMS,
   findActiveSidebarItem,
   type AdminSidebarItemKey,
 } from "../constants/navigation";
-import { useAdminDashboard, useAdminSidebarCounts } from "../hooks/useAdminDashboard";
+import { useAdminSidebarCounts } from "../hooks/useAdminDashboard";
 import { useLogout } from "@/features/auth/hooks/useAuth";
 import { useState } from "react";
 
@@ -127,13 +126,7 @@ const AdminSidebar: React.FC = () => {
 const AdminHeader: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const logout = useLogout();
-  const [openMenu, setOpenMenu] = useState<"notifications" | "account" | null>(null);
-  const { data } = useAdminDashboard();
-  const pendingPurchases = data?.stats.pending_purchase_orders ?? 0;
-  const pendingRentals = data?.stats.pending_rental_orders ?? 0;
-  const notificationCount = pendingPurchases + pendingRentals;
-  const newPurchaseOrders = (data?.recent_orders ?? []).filter((order) => DASHBOARD_NEW_PURCHASE_STATUSES.includes(order.status.toLowerCase() as (typeof DASHBOARD_NEW_PURCHASE_STATUSES)[number]));
-  const newRentalOrders = (data?.recent_consults ?? []).filter((rental) => rental.status === CONSULT_STATUS.NOT_CALLED);
+  const [openMenu, setOpenMenu] = useState<"account" | null>(null);
 
   const initials = user?.full_name
     ? user.full_name
@@ -165,36 +158,7 @@ const AdminHeader: React.FC = () => {
 
       {/* Right controls */}
       <div className="ml-auto flex items-center gap-3">
-        {/* Notifications Button using ButtonCommon */}
-        <div className="relative">
-        <ButtonCommon
-          variant="ghost"
-          size="unstyled"
-          aria-label={LABELS.admin.HEADER_NOTIFICATION}
-          className="relative w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center transition-colors p-0"
-          aria-expanded={openMenu === "notifications"}
-          onClick={() => setOpenMenu(openMenu === "notifications" ? null : "notifications")}
-        >
-          <Bell className="w-4 h-4 text-surface-600" />
-          <span
-            className={`absolute top-1 right-1 min-w-2 h-2 rounded-full ring-2 ring-white ${notificationCount ? "bg-orange-500" : "bg-surface-300"}`}
-            aria-hidden="true"
-          />
-        </ButtonCommon>
-        {openMenu === "notifications" && <div className="absolute right-0 top-10 z-30 w-72 rounded-xl border border-surface-200 bg-white p-3 shadow-lg">
-          <p className="px-2 pb-2 text-xs font-semibold text-surface-800">{LABELS.admin.HEADER_NOTIFICATIONS_TITLE}</p>
-          {notificationCount ? <div className="space-y-2">
-            {pendingPurchases > 0 && <div><p className="px-2 py-1 text-[11px] font-semibold text-surface-500">{LABELS.admin.HEADER_NOTIFICATION_PURCHASE(pendingPurchases)}</p>
-              {newPurchaseOrders.map((order) => <LinkCommon key={order.id} to="/admin/orders" onClick={() => setOpenMenu(null)} className="block truncate rounded-lg px-2 py-1.5 text-xs text-surface-700 hover:bg-surface-50">{LABELS.admin.HEADER_NOTIFICATION_ORDER_ITEM(order.id, order.customer_name)}</LinkCommon>)}
-              <LinkCommon to="/admin/orders" onClick={() => setOpenMenu(null)} className="block px-2 py-1 text-xs font-semibold text-brand">{LABELS.admin.HEADER_NOTIFICATION_OPEN}</LinkCommon>
-            </div>}
-            {pendingRentals > 0 && <div><p className="px-2 py-1 text-[11px] font-semibold text-surface-500">{LABELS.admin.HEADER_NOTIFICATION_RENTAL(pendingRentals)}</p>
-              {newRentalOrders.map((rental) => <LinkCommon key={rental.id} to="/admin/contracts" onClick={() => setOpenMenu(null)} className="block truncate rounded-lg px-2 py-1.5 text-xs text-surface-700 hover:bg-surface-50">{LABELS.admin.HEADER_NOTIFICATION_ORDER_ITEM(rental.id, rental.customer_name)}</LinkCommon>)}
-              <LinkCommon to="/admin/contracts" onClick={() => setOpenMenu(null)} className="block px-2 py-1 text-xs font-semibold text-brand">{LABELS.admin.HEADER_NOTIFICATION_OPEN}</LinkCommon>
-            </div>}
-          </div> : <p className="px-2 py-3 text-sm text-surface-500">{LABELS.admin.HEADER_NOTIFICATIONS_EMPTY}</p>}
-        </div>}
-        </div>
+        <NotificationBell buttonClassName="w-8 h-8 rounded-lg hover:bg-surface-100 flex items-center justify-center text-surface-600 transition-colors" iconSize={16} />
 
         {/* User badge */}
         <div className="relative">

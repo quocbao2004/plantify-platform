@@ -84,6 +84,9 @@ class DepositSettlement(UUIDTimeStampedModel):
     compensation_amount = models.DecimalField(
         max_digits=14, decimal_places=2, default=0, verbose_name="Bồi thường"
     )
+    buyout_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, default=0, verbose_name="Tiền mua lại cây cấn trừ vào cọc"
+    )
     fee_amount = models.DecimalField(
         max_digits=14, decimal_places=2, default=0, verbose_name="Phí chấm dứt sớm / thu hồi gấp"
     )

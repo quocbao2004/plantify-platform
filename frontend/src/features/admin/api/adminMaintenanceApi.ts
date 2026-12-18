@@ -71,6 +71,9 @@ export const adminMaintenanceApi = {
     return data;
   },
 
+  schedulerRuns: async (): Promise<SchedulerRun[]> =>
+    (await httpClient.get<{ data: SchedulerRun[] }>(API_ENDPOINTS.ADMIN.RENTAL_SCHEDULER_RUN)).data.data,
+
   runScheduler: async (horizonDays = 7): Promise<AutoAssignResponse> => {
     const { data } = await httpClient.post<AutoAssignResponse>(
       API_ENDPOINTS.ADMIN.RENTAL_SCHEDULER_RUN,
@@ -79,3 +82,13 @@ export const adminMaintenanceApi = {
     return data;
   },
 };
+
+/** Một lượt chạy lịch hằng ngày của mảng cho thuê. */
+export interface SchedulerRun {
+  run_date: string;
+  trigger: "SCHEDULE" | "MANUAL";
+  trigger_display: string;
+  started_at: string;
+  finished_at: string | null;
+  error: string;
+}

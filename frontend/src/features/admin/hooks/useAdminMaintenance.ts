@@ -60,6 +60,12 @@ export const useRunRentalScheduler = () => {
       );
       queryClient.invalidateQueries({ queryKey: ADMIN_MAINTENANCE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ADMIN_SHIPPING_QUERY_KEY });
+      queryClient.invalidateQueries({ queryKey: SCHEDULER_RUNS_QUERY_KEY });
     },
   });
 };
+
+export const SCHEDULER_RUNS_QUERY_KEY = ["admin-scheduler-runs"];
+
+export const useSchedulerRuns = () =>
+  useQuery({ queryKey: SCHEDULER_RUNS_QUERY_KEY, queryFn: adminMaintenanceApi.schedulerRuns, meta: { silentError: true } });
