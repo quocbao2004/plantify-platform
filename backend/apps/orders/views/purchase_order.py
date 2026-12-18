@@ -11,6 +11,7 @@ from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.orders.serializers import PurchaseOrderDetailSerializer, PurchaseOrderSerializer
 from apps.orders.services.checkout import update_order_status
 from apps.payments.models import Transaction
+from apps.payments.services.vnpay import expire_unpaid_purchase_orders
 from config.exceptions import ConflictError
 
 
@@ -20,7 +21,16 @@ def order_queryset():
     )
 
 
-class PurchaseOrderListCreateView(generics.ListAPIView):
+class ExpireUnpaidVnpayOrdersMixin:
+    """Show VNPay orders past their payment time as cancelled even when the scheduled command has not run yet."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in permissions.SAFE_METHODS:
+            expire_unpaid_purchase_orders()
+
+
+class PurchaseOrderListCreateView(ExpireUnpaidVnpayOrdersMixin, generics.ListAPIView):
     serializer_class = PurchaseOrderSerializer
     permission_classes = [permissions.IsAuthenticated]
     filterset_fields = ["checkout_key"]
@@ -64,7 +74,7 @@ class PurchaseOrderListCreateView(generics.ListAPIView):
         return queryset
 
 
-class PurchaseOrderDetailView(generics.RetrieveUpdateAPIView):
+class PurchaseOrderDetailView(ExpireUnpaidVnpayOrdersMixin, generics.RetrieveUpdateAPIView):
     serializer_class = PurchaseOrderSerializer
 
     def get_permissions(self):
