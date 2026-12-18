@@ -198,7 +198,7 @@ class VnpayCheckoutTests(TestCase):
         self.assertEqual(self.stock(), 1)
         self.assertEqual(expire_unpaid_purchase_orders(), 0)
 
-    def test_paid_and_cash_orders_are_not_expired(self):
+    def test_paid_order_is_not_expired(self):
         _, payment = self.make_order()
         self.ipn(self.callback(payment))
         self.age_order()
