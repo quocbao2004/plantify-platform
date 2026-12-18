@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from apps.orders.models import PurchaseOrder
 from apps.payments.models import Transaction
-from apps.payments.services.vnpay import RENTAL_TYPES, payment_url, process_ipn, purchase_payment, valid_callback
+from apps.payments.services.vnpay import RENTAL_TYPES, process_ipn, start_purchase_payment, valid_callback
 from config.exceptions import ConflictError
 
 IPN_MESSAGES = {
@@ -52,13 +52,11 @@ class VNPayReturnView(APIView):
         ).first()
         if not valid_callback(payload):
             params = {"payment_error": "invalid"}
-        elif rental:
+        else:
             # Trang trả về mang cùng dữ liệu đã ký như IPN, nên ghi nhận luôn: khi chạy trên máy,
             # VNPay không gọi được IPN vào localhost. Kết quả chỉ được ghi một lần.
             process_ipn(payload)
-            params = {"tab": "RENTALS", "rental_payment": reference}
-        else:
-            params = {"payment_ref": reference}
+            params = {"tab": "RENTALS", "rental_payment": reference} if rental else {"payment_ref": reference}
         separator = "&" if "?" in settings.VNPAY_ORDERS_URL else "?"
         return HttpResponseRedirect(f"{settings.VNPAY_ORDERS_URL}{separator}{urlencode(params)}")
 
@@ -68,7 +66,5 @@ class VNPayResumeView(APIView):
 
     def post(self, request, order_id):
         order = get_object_or_404(PurchaseOrder, pk=order_id, user=request.user, checkout_key__isnull=False)
-        url = payment_url(purchase_payment(order), request.META.get("REMOTE_ADDR", "127.0.0.1"))
-        if not url:
-            raise ConflictError("Phiên thanh toán VNPay đã hết hạn hoặc đã được xử lý.")
+        url = start_purchase_payment(order, request.META.get("REMOTE_ADDR", "127.0.0.1"))
         return Response({"payment_url": url})

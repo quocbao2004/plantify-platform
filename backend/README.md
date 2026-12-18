@@ -101,7 +101,13 @@ VNPAY_ORDERS_URL=http://127.0.0.1:3000/orders
 
 Đăng ký IPN `https://backend.example/api/v1/payments/vnpay/ipn/` với VNPay. Thay tên miền ví dụ bằng backend HTTPS mà cổng thanh toán truy cập được. `VNPAY_ORDERS_URL` trỏ tới trang đơn hàng của frontend. Khởi động lại backend sau khi cập nhật `.env`. Checkout sẽ cho chọn VNPay khi đủ cấu hình. [Tài liệu VNPay PAY 2.1.0](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html)
 
-Đơn VNPay giữ tồn kho khi tạo và chỉ chuyển sang đã thanh toán khi backend nhận kết quả hợp lệ từ VNPay. Nếu hết phiên 15 phút mà đơn vẫn chờ xác nhận, nhân viên có thể đối soát mã giao dịch trên Django Admin bằng lệnh sau. Tồn kho chỉ được trả lại khi có kết quả xác nhận giao dịch thất bại, hoặc kết quả xác thực rằng giao dịch hết hạn chưa tồn tại. [Tài liệu VNPay QueryDR](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html)
+Đơn VNPay giữ tồn kho khi tạo và chỉ chuyển sang đã thanh toán khi backend nhận kết quả hợp lệ từ VNPay, qua IPN hoặc trang trả về (cùng dữ liệu đã ký, ghi nhận một lần). Khách có 15 phút kể từ lúc đặt để thanh toán. Lượt bị hủy hoặc lỗi không hủy đơn; mỗi lần bấm "Thanh toán lại" là một mã giao dịch mới vì VNPay không nhận lại mã đã mở. Hết 15 phút mà chưa có lượt thành công thì đơn bị hủy và trả lại tồn kho, khi có người mở danh sách hoặc chi tiết đơn, hoặc khi chạy lệnh sau theo lịch:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py expire_vnpay_orders
+```
+
+Nếu tiền về sau khi đơn đã hủy, giao dịch vẫn được ghi là thành công và backend ghi cảnh báo để hoàn tiền cho khách. Khi không nhận được IPN, nhân viên có thể đối soát mã giao dịch bằng lệnh sau. [Tài liệu VNPay QueryDR](https://sandbox.vnpayment.vn/apis/docs/truy-van-hoan-tien/querydr%26refund.html)
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py reconcile_vnpay <ma-giao-dich> --server-ip <ip-cua-backend>

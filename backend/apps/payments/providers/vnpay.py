@@ -43,10 +43,13 @@ def encode_payment_params(payload):
 
 
 class VNPayProvider(BasePaymentProvider):
-    def create_payment_url(self, *, order_code, amount_vnd, return_url, ip_address="127.0.0.1", created_at=None):
+    def create_payment_url(
+        self, *, order_code, amount_vnd, return_url, ip_address="127.0.0.1", created_at=None, expires_at=None,
+    ):
         if not vnpay_enabled():
             raise BusinessRuleError("VNPay chưa được cấu hình.")
         created_at = created_at or timezone.now()
+        expires_at = min(expires_at or created_at + PAYMENT_WINDOW, created_at + PAYMENT_WINDOW)
         query = encode_payment_params({
             "vnp_Version": "2.1.0",
             "vnp_Command": "pay",
@@ -60,7 +63,7 @@ class VNPayProvider(BasePaymentProvider):
             "vnp_ReturnUrl": return_url,
             "vnp_TxnRef": order_code,
             "vnp_CreateDate": vnpay_date(created_at),
-            "vnp_ExpireDate": vnpay_date(created_at + PAYMENT_WINDOW),
+            "vnp_ExpireDate": vnpay_date(expires_at),
         })
         return f"{settings.VNPAY_PAYMENT_URL}?{query}&vnp_SecureHash={sign_vnpay(query)}"
 

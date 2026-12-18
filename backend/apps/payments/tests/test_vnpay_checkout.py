@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 from apps.catalog.models import Category, Plants, PlantsDetail
 from apps.orders.models import PurchaseOrder
 from apps.payments.models import Transaction
+from apps.payments.services.vnpay import expire_unpaid_purchase_orders
 from apps.payments.services.vnpay_reconciliation import RESPONSE_FIELDS, reconcile_result
 
 TEST_SECRET = "test-only-vnpay-secret"
@@ -50,6 +51,22 @@ class VnpayCheckoutTests(TestCase):
         self.assertEqual(response.status_code, 201, response.data)
         return response, Transaction.objects.get()
 
+    def age_order(self, minutes=20):
+        PurchaseOrder.objects.update(created_at=timezone.now() - timedelta(minutes=minutes))
+        Transaction.objects.update(transaction_date=timezone.now() - timedelta(minutes=minutes))
+
+    def buyer(self):
+        api_client = APIClient()
+        api_client.force_authenticate(self.user)
+        return api_client
+
+    def resume(self, payment):
+        return self.buyer().post(reverse("api_v1:payments:vnpay-resume", args=[payment.purchase_order_id]))
+
+    def stock(self):
+        self.variant.refresh_from_db()
+        return self.variant.stock_quantity
+
     def callback(self, payment, **updated):
         payload = {
             "vnp_TmnCode": "TESTVN01", "vnp_TxnRef": payment.transaction_code, "vnp_Amount": "32400000",
@@ -81,17 +98,22 @@ class VnpayCheckoutTests(TestCase):
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 0)
 
-    def test_return_only_redirects_ipn_marks_paid_once(self):
+    def test_return_records_the_signed_result_once_like_the_ipn(self):
         _, payment = self.make_order()
         payload = self.callback(payment)
         returned = self.client.get(reverse("api_v1:payments:vnpay-return"), payload)
         self.assertEqual(returned.url, "https://plantify.example/orders?payment_ref=" + payment.transaction_code)
-        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PENDING)
-        self.assertEqual(self.ipn(payload), "00")
-        self.assertEqual(self.ipn(payload), "02")
         self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PAID)
+        self.assertEqual(self.ipn(payload), "02")
         payment.refresh_from_db()
         self.assertEqual(payment.status, Transaction.TransactionStatus.SUCCESS)
+
+    def test_return_with_a_forged_signature_records_nothing(self):
+        _, payment = self.make_order()
+        forged = {**self.callback(payment), "vnp_SecureHash": "bad"}
+        returned = self.client.get(reverse("api_v1:payments:vnpay-return"), forged)
+        self.assertEqual(returned.url, "https://plantify.example/orders?payment_error=invalid")
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PENDING)
 
     def test_rejects_invalid_signature_merchant_and_amount(self):
         _, payment = self.make_order()
@@ -111,25 +133,88 @@ class VnpayCheckoutTests(TestCase):
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 0)
 
-    def test_cancelled_payment_restores_stock_and_duplicate_ipn_does_not_repeat_it(self):
+    def test_cancelled_attempt_keeps_the_order_so_the_customer_can_pay_again(self):
         _, payment = self.make_order()
         payload = self.callback(payment, vnp_ResponseCode="24", vnp_TransactionStatus="02")
         self.assertEqual(self.ipn(payload), "00")
         self.assertEqual(self.ipn(payload), "02")
-        self.variant.refresh_from_db()
-        self.assertEqual(self.variant.stock_quantity, 1)
+        self.assertEqual(self.stock(), 0)
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PENDING)
+        order = self.buyer().get(reverse("api_v1:orders:purchase-order-detail", args=[payment.purchase_order_id]))
+        self.assertTrue(order.data["payment"]["can_resume"])
+        self.assertEqual(self.resume(payment).status_code, 200)
+
+    def test_cancelled_attempt_after_the_deadline_releases_the_stock(self):
+        _, payment = self.make_order()
+        self.age_order()
+        self.assertEqual(self.ipn(self.callback(payment, vnp_ResponseCode="24", vnp_TransactionStatus="02")), "00")
+        self.assertEqual(self.stock(), 1)
         self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.CANCELLED)
 
-    def test_only_owner_can_resume_an_unexpired_transaction(self):
+    def test_only_owner_can_resume_and_each_resume_opens_a_new_reference(self):
         _, payment = self.make_order()
         url = reverse("api_v1:payments:vnpay-resume", args=[payment.purchase_order_id])
         api_client = APIClient()
         api_client.force_authenticate(self.other_user)
         self.assertEqual(api_client.post(url).status_code, 404)
-        api_client.force_authenticate(self.user)
-        self.assertEqual(api_client.post(url).status_code, 200)
-        Transaction.objects.filter(pk=payment.pk).update(transaction_date=timezone.now() - timedelta(minutes=20))
-        self.assertEqual(api_client.post(url).status_code, 409)
+
+        first, second = self.resume(payment), self.resume(payment)
+        self.assertEqual(first.status_code, 200)
+        refs = {
+            parse_qs(urlsplit(response.data["payment_url"]).query)["vnp_TxnRef"][0] for response in (first, second)
+        }
+        self.assertEqual(len(refs), 2)
+        self.assertNotIn(payment.transaction_code, refs)
+        self.assertEqual(Transaction.objects.count(), 3)
+
+        self.age_order()
+        self.assertEqual(self.resume(payment).status_code, 409)
+
+    def test_resumed_attempt_expires_with_the_order_not_later(self):
+        _, payment = self.make_order()
+        self.age_order(minutes=10)
+        query = parse_qs(urlsplit(self.resume(payment).data["payment_url"]).query)
+        order = PurchaseOrder.objects.get()
+        deadline = timezone.localtime(order.created_at + timedelta(minutes=15), timezone.get_fixed_timezone(420))
+        self.assertEqual(query["vnp_ExpireDate"], [deadline.strftime("%Y%m%d%H%M%S")])
+
+    def test_payment_of_an_older_attempt_still_pays_the_order(self):
+        _, first = self.make_order()
+        self.resume(first)
+        self.assertEqual(self.ipn(self.callback(first)), "00")
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PAID)
+        order = self.buyer().get(reverse("api_v1:orders:purchase-order-detail", args=[first.purchase_order_id]))
+        self.assertEqual(order.data["payment"]["status"], Transaction.TransactionStatus.SUCCESS)
+        self.assertFalse(order.data["payment"]["can_resume"])
+        self.assertEqual(self.resume(first).status_code, 409)
+
+    def test_unpaid_order_is_cancelled_after_the_deadline_and_stock_returns(self):
+        _, payment = self.make_order()
+        self.assertEqual(expire_unpaid_purchase_orders(), 0)
+        self.age_order()
+        response = self.buyer().get(reverse("api_v1:orders:purchase-order-list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.CANCELLED)
+        self.assertEqual(self.stock(), 1)
+        self.assertEqual(expire_unpaid_purchase_orders(), 0)
+
+    def test_paid_and_cash_orders_are_not_expired(self):
+        _, payment = self.make_order()
+        self.ipn(self.callback(payment))
+        self.age_order()
+        self.assertEqual(expire_unpaid_purchase_orders(), 0)
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.PAID)
+
+    def test_payment_arriving_after_expiry_is_recorded_and_logged(self):
+        _, payment = self.make_order()
+        self.age_order()
+        expire_unpaid_purchase_orders()
+        with self.assertLogs("plantify", level="WARNING"):
+            self.assertEqual(self.ipn(self.callback(payment)), "00")
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Transaction.TransactionStatus.SUCCESS)
+        self.assertEqual(PurchaseOrder.objects.get().status, PurchaseOrder.OrderStatus.CANCELLED)
+        self.assertEqual(self.stock(), 1)
 
     def test_signed_no_transaction_response_releases_only_expired_stock(self):
         _, payment = self.make_order()
@@ -139,8 +224,8 @@ class VnpayCheckoutTests(TestCase):
         }
         data["vnp_SecureHash"] = checksum("|".join(data.get(field, "") for field in RESPONSE_FIELDS))
         self.assertEqual(reconcile_result(payment, data), "99")
-        payment.transaction_date = timezone.now() - timedelta(minutes=20)
-        payment.save(update_fields=["transaction_date"])
+        self.age_order()
+        payment.refresh_from_db()
         self.assertEqual(reconcile_result(payment, data), "00")
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock_quantity, 1)

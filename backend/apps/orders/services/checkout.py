@@ -152,7 +152,9 @@ def restore_stock(order):
 def update_order_status(order_id, new_status):
     order = PurchaseOrder.objects.select_for_update().get(pk=order_id, checkout_key__isnull=False)
     status = PurchaseOrder.OrderStatus
-    payment = order.transactions.get(transaction_type=Transaction.TransactionType.PURCHASE)
+    from apps.payments.services.vnpay import purchase_payment
+
+    payment = purchase_payment(order)
     is_cod = payment.payment_method == Transaction.PaymentMethod.CASH
     if not is_cod and (payment.status != Transaction.TransactionStatus.SUCCESS or new_status == status.CANCELLED):
         return False

@@ -1,4 +1,5 @@
 import logging
+from uuid import uuid4
 
 from django.conf import settings
 from django.db import transaction
@@ -9,6 +10,7 @@ from apps.orders.models import PurchaseOrder
 from apps.orders.services.checkout import restore_stock
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import PAYMENT_WINDOW, VNPayProvider, vnpay_amount, vnpay_enabled
+from config.exceptions import ConflictError
 
 logger = logging.getLogger("plantify")
 
@@ -21,13 +23,32 @@ RENTAL_TYPES = (
     Transaction.TransactionType.RENTAL_BUYOUT,
 )
 GATEWAY_FIELDS = ("vnp_ResponseCode", "vnp_TransactionStatus", "vnp_TransactionNo", "vnp_PayDate")
+RESUME_UNAVAILABLE_ERROR = "Phiên thanh toán VNPay đã hết hạn hoặc đã được xử lý."
 
 
 def purchase_payment(order):
+    """The payment that speaks for the order: the one that went through, else the latest attempt."""
+    payments = [
+        payment for payment in order.transactions.all()
+        if payment.transaction_type == Transaction.TransactionType.PURCHASE
+    ]
+    payments.sort(key=lambda payment: payment.transaction_date, reverse=True)
     return next(
-        (payment for payment in order.transactions.all() if payment.transaction_type == Transaction.TransactionType.PURCHASE),
-        None,
+        (payment for payment in payments if payment.status == Transaction.TransactionStatus.SUCCESS),
+        payments[0] if payments else None,
     )
+
+
+def purchase_deadline(order):
+    """A VNPay order is paid within PAYMENT_WINDOW of being placed, however many attempts it takes."""
+    return order.created_at + PAYMENT_WINDOW
+
+
+def _payment_deadline(payment):
+    deadline = payment.transaction_date + PAYMENT_WINDOW
+    if payment.transaction_type == Transaction.TransactionType.PURCHASE:
+        deadline = min(deadline, purchase_deadline(payment.purchase_order))
+    return deadline
 
 
 def payment_url(payment, ip_address):
@@ -36,13 +57,38 @@ def payment_url(payment, ip_address):
         or not payment
         or payment.payment_method != Transaction.PaymentMethod.VNPAY
         or payment.status != Transaction.TransactionStatus.PENDING
-        or payment.transaction_date + PAYMENT_WINDOW <= timezone.now()
+        or _payment_deadline(payment) <= timezone.now()
     ):
         return None
     return VNPayProvider().create_payment_url(
         order_code=payment.transaction_code, amount_vnd=payment.amount,
         return_url=settings.VNPAY_RETURN_URL, ip_address=ip_address, created_at=payment.transaction_date,
+        expires_at=_payment_deadline(payment),
     )
+
+
+def start_purchase_payment(order, ip_address):
+    """A new VNPay attempt for an unpaid order: VNPay refuses a reference that was already opened.
+
+    Older attempts stay pending, so one finished in another tab still counts.
+    """
+    with transaction.atomic():
+        order = PurchaseOrder.objects.select_for_update().get(pk=order.pk)
+        latest = purchase_payment(order)
+        if (
+            not vnpay_enabled()
+            or latest is None
+            or latest.payment_method != Transaction.PaymentMethod.VNPAY
+            or latest.status == Transaction.TransactionStatus.SUCCESS
+            or order.status != PurchaseOrder.OrderStatus.PENDING
+            or purchase_deadline(order) <= timezone.now()
+        ):
+            raise ConflictError(RESUME_UNAVAILABLE_ERROR)
+        payment = Transaction.objects.create(
+            user=order.user, purchase_order=order, transaction_code=uuid4().hex.upper(),
+            amount=order.total_amount, payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+    return payment_url(payment, ip_address)
 
 
 def valid_callback(payload):
@@ -73,17 +119,20 @@ def record_vnpay_result(reference, amount, outcome, gateway_data):
     payment.refresh_from_db(fields=["status"])
     if payment.status != Transaction.TransactionStatus.PENDING:
         return "02"
-    if order.status != PurchaseOrder.OrderStatus.PENDING or outcome is None:
+    if outcome is None:
         return "99"
 
-    if outcome == Transaction.TransactionStatus.SUCCESS:
-        order.status = PurchaseOrder.OrderStatus.PAID
-    else:
-        restore_stock(order)
-        order.status = PurchaseOrder.OrderStatus.CANCELLED
-
-    order.save(update_fields=["status", "updated_at"])
     _save_outcome(payment, outcome, gateway_data)
+    if outcome == Transaction.TransactionStatus.SUCCESS:
+        if order.status == PurchaseOrder.OrderStatus.PENDING:
+            order.status = PurchaseOrder.OrderStatus.PAID
+            order.save(update_fields=["status", "updated_at"])
+        else:
+            # Tiền về sau khi đơn đã hủy vì quá hạn, hoặc khách trả hai lượt: cần hoàn lại cho khách.
+            logger.warning("Purchase order %s was paid while %s", order.order_code, order.status)
+    elif purchase_deadline(order) <= timezone.now():
+        # Lượt thất bại khi đã hết hạn: không còn lượt nào trả được nữa.
+        _cancel_unpaid_purchase(order)
     return "00"
 
 
@@ -91,6 +140,42 @@ def _save_outcome(payment, outcome, gateway_data):
     payment.status = outcome
     payment.payment_gateway_response = {key: gateway_data[key] for key in GATEWAY_FIELDS if key in gateway_data}
     payment.save(update_fields=["status", "payment_gateway_response", "updated_at"])
+
+
+def _cancel_unpaid_purchase(order):
+    """Called with the order locked: release the plants of a VNPay order nobody paid in time."""
+    if order.status != PurchaseOrder.OrderStatus.PENDING:
+        return False
+    restore_stock(order)
+    order.status = PurchaseOrder.OrderStatus.CANCELLED
+    order.save(update_fields=["status", "updated_at"])
+    return True
+
+
+def expire_unpaid_purchase_orders():
+    """Cancel VNPay orders not paid within PAYMENT_WINDOW of being placed, returning their stock.
+
+    Their pending attempts stay pending: a late confirmation is still recorded, and logged for a refund.
+    """
+    overdue = (
+        PurchaseOrder.objects.filter(
+            status=PurchaseOrder.OrderStatus.PENDING,
+            checkout_key__isnull=False,
+            created_at__lte=timezone.now() - PAYMENT_WINDOW,
+            transactions__transaction_type=Transaction.TransactionType.PURCHASE,
+            transactions__payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+        .exclude(transactions__status=Transaction.TransactionStatus.SUCCESS)
+        .values_list("pk", flat=True)
+        .distinct()
+    )
+    cancelled = 0
+    for order_id in list(overdue):
+        with transaction.atomic():
+            order = PurchaseOrder.objects.select_for_update().get(pk=order_id)
+            if purchase_deadline(order) <= timezone.now() and _cancel_unpaid_purchase(order):
+                cancelled += 1
+    return cancelled
 
 
 def _record_rental_result(payment, outcome, gateway_data):

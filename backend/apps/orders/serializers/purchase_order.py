@@ -3,8 +3,8 @@ from django.utils import timezone
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.catalog.serializers import PlantsDetailSerializer
 from apps.payments.models import Transaction
-from apps.payments.providers.vnpay import PAYMENT_WINDOW, vnpay_enabled
-from apps.payments.services.vnpay import purchase_payment
+from apps.payments.providers.vnpay import vnpay_enabled
+from apps.payments.services.vnpay import purchase_deadline, purchase_payment
 
 
 class PurchaseOrderDetailSerializer(serializers.ModelSerializer):
@@ -61,16 +61,19 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         payment = purchase_payment(order)
         if payment is None:
             return None
-        is_pending_vnpay = (
+        unpaid_vnpay = (
             payment.payment_method == Transaction.PaymentMethod.VNPAY
-            and payment.status == Transaction.TransactionStatus.PENDING
+            and payment.status != Transaction.TransactionStatus.SUCCESS
         )
-        expired = payment.transaction_date + PAYMENT_WINDOW <= timezone.now()
+        expired = purchase_deadline(order) <= timezone.now()
         return {
             "method": payment.payment_method,
             "status": payment.status,
-            "can_resume": is_pending_vnpay and not expired and vnpay_enabled(),
-            "expired": is_pending_vnpay and expired,
+            # Lượt trước bị hủy hoặc lỗi thì khách vẫn trả lại được cho tới hạn của đơn.
+            "can_resume": (
+                unpaid_vnpay and not expired and order.status == PurchaseOrder.OrderStatus.PENDING and vnpay_enabled()
+            ),
+            "expired": unpaid_vnpay and payment.status == Transaction.TransactionStatus.PENDING and expired,
         }
 
     class Meta:
