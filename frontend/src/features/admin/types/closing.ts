@@ -1,3 +1,4 @@
+import type { RentalBuyout } from "./buyout";
 export type ReturnCondition = "GOOD" | "NEEDS_CARE" | "DAMAGED" | "MISSING";
 export type ReturnStatus = "PENDING" | "CONFIRMED" | "DISPUTED" | "RESOLVED";
 export type SettlementStatus = "REFUNDING" | "AWAITING_PAYMENT" | "COMPLETED";
@@ -42,6 +43,8 @@ export interface DepositSettlement {
   id: string;
   deposit_amount: string;
   rent_owed: string;
+  /** Tiền mua lại cây khách chọn cấn trừ vào cọc (BR-22). */
+  buyout_amount?: string;
   compensation_amount: string;
   fee_amount: string;
   refund_amount: string;
@@ -80,4 +83,6 @@ export interface AdminClosing extends ContractClosing {
   status_display: string;
   deposit_amount: string;
   blockers: string[];
+  /** Cây khách đã mua lại: không thu hồi. */
+  buyouts?: RentalBuyout[];
 }

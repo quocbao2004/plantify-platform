@@ -4,9 +4,10 @@
   "private": true,
   "description": "Plantify - Nền tảng thương mại & cho thuê cây cảnh",
   "scripts": {
-    "dev": "concurrently -n \"backend,frontend\" -c \"blue,green\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev": "concurrently -n \"backend,frontend,scheduler\" -c \"blue,green,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\" \"npm run dev:scheduler\"",
     "dev:backend": "cd backend && .\\.venv\\Scripts\\python.exe manage.py runserver 8001",
     "dev:frontend": "cd frontend && npm run dev",
+    "dev:scheduler": "cd backend && .\\.venv\\Scripts\\python.exe manage.py run_rental_scheduler --loop",
     "check:backend": "cd backend && .\\.venv\\Scripts\\python.exe manage.py check",
     "lint:frontend": "cd frontend && npm run lint",
     "test:frontend": "cd frontend && npm test -- --run",

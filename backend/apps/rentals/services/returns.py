@@ -47,12 +47,16 @@ from apps.rentals.constants.returns import (
 from apps.rentals.models import (
     DepositSettlement,
     PlantDamageReport,
+    RentalBuyout,
     RentalContract,
     RentalExtension,
     RentalOrder,
     RentalReturn,
     ShipPlants,
 )
+from apps.notifications.messages import SETTLEMENT_READY as SETTLEMENT_NOTICE
+from apps.notifications.services import notify
+from apps.rentals.services.buyouts import all_bought_out, deposit_buyouts
 from apps.rentals.services.care_scheduler import cancel_future_maintenance_tasks
 from apps.rentals.services.damage import add_workdays, owed_compensation
 from config.exceptions import BusinessRuleError, ConflictError
@@ -153,7 +157,11 @@ def create_return(shipment: ShipPlants, *, user, items: list[dict], notes: str =
     if contract.end_date > timezone.localdate():
         raise ConflictError(RECALL_TOO_EARLY_ERROR)
 
-    links = {str(link.asset_id): link for link in order.assets.select_related("asset", "detail__plant_detail__plant")}
+    # Cây khách đã mua lại (BR-22) ở lại với khách.
+    links = {
+        str(link.asset_id): link
+        for link in order.assets.filter(bought_out_at__isnull=True).select_related("asset", "detail__plant_detail__plant")
+    }
     given = [str(item["asset"]) for item in items]
     if len(given) != len(set(given)) or set(given) != set(links):
         raise BusinessRuleError(RECALL_PLANTS_ERROR)
@@ -268,7 +276,8 @@ def settlement_blockers(contract: RentalContract) -> list[str]:
     blockers = []
     ret = latest_return(contract)
     if ret is None:
-        blockers.append(BLOCK_NO_RETURN)
+        if not all_bought_out(contract):
+            blockers.append(BLOCK_NO_RETURN)
     elif ret.status == ReturnStatus.PENDING:
         blockers.append(BLOCK_RETURN_PENDING)
     elif ret.status == ReturnStatus.DISPUTED:
@@ -315,6 +324,11 @@ def create_settlement(contract: RentalContract, *, user, notes: str = "") -> Dep
     rent_owed = invoice_rent_owed(contract)
     fee = Decimal("0")
     compensation = owed_compensation(contract)
+    # Cây khách mua lại và chọn cấn trừ vào cọc (BR-22); yêu cầu mua lại chưa trả thì hủy.
+    contract.buyouts.filter(status=RentalBuyout.Status.PENDING_PAYMENT).update(
+        status=RentalBuyout.Status.CANCELLED, updated_at=timezone.now()
+    )
+    buyout = deposit_buyouts(contract)
     lines = [
         {
             "asset_code": report.asset.asset_code,
@@ -326,13 +340,14 @@ def create_settlement(contract: RentalContract, *, user, notes: str = "") -> Dep
             compensation_status=Compensation.ACCEPTED
         )
     ]
-    balance = deposit - rent_owed - compensation - fee
+    balance = deposit - rent_owed - compensation - buyout - fee
     ret = latest_return(contract)
     settlement = DepositSettlement(
         contract=contract,
         deposit_amount=deposit,
         rent_owed=rent_owed,
         compensation_amount=compensation,
+        buyout_amount=buyout,
         fee_amount=fee,
         refund_amount=max(balance, Decimal("0")),
         amount_due=max(-balance, Decimal("0")),
@@ -349,11 +364,13 @@ def create_settlement(contract: RentalContract, *, user, notes: str = "") -> Dep
             refund_code=f"{REFUND_CODE_PREFIX}{timezone.localdate():%Y%m%d}{secrets.token_hex(3).upper()}",
             amount=balance,
             reason=REFUND_REASON.format(
-                code=contract.contract_code, deposit=deposit, compensation=compensation, rent=rent_owed
+                code=contract.contract_code, deposit=deposit, compensation=compensation, rent=rent_owed, buyout=buyout
             ),
         )
         settlement.status = SettlementStatus.REFUNDING
-        settlement.refund_due_date = add_workdays(timezone.localdate(ret.created_at), REFUND_WITHIN_WORKDAYS)
+        settlement.refund_due_date = add_workdays(
+            timezone.localdate(ret.created_at) if ret else timezone.localdate(), REFUND_WITHIN_WORKDAYS
+        )
     elif balance < 0:
         settlement.status = SettlementStatus.AWAITING_PAYMENT
         settlement.payment_due_date = timezone.localdate() + timedelta(days=SHORTFALL_PAYMENT_DAYS)
@@ -362,6 +379,12 @@ def create_settlement(contract: RentalContract, *, user, notes: str = "") -> Dep
     settlement.save()
     if settlement.status == SettlementStatus.COMPLETED:
         _close(settlement, order, contract)
+    notify(
+        order.user,
+        kind="SETTLEMENT",
+        title=SETTLEMENT_NOTICE(contract=contract.contract_code),
+        link="/orders?tab=RENTALS",
+    )
     return settlement
 
 

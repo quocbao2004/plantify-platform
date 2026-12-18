@@ -22,6 +22,7 @@ import { CARE_LEVEL_LABELS, LIGHT_REQUIREMENT_LABELS } from "../constants";
 import { MAX_CART_QUANTITY, useCartStore } from "@/features/cart/cartStore";
 import { estimateRentalDeposit, RENTAL_REQUEST_PATH } from "@/features/rentals/constants";
 import { notify } from "@/services/notifications";
+import { PlantReviews } from "@/features/reviews/components/PlantReviews";
 
 export const ProductDetailPage: React.FC = () => {
   const { idOrSlug } = useParams<{ idOrSlug: string }>();
@@ -276,6 +277,8 @@ export const ProductDetailPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <PlantReviews plantId={product.id} />
     </div>
   );
 };

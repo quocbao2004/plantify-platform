@@ -85,29 +85,24 @@ export const API_ENDPOINTS = {
     EXTENSIONS: "/rentals/extensions/",
     CLOSINGS: "/rentals/closings/",
     INVOICES: "/rentals/invoices/",
+    BUYOUTS: "/rentals/buyouts/",
+    REPORTS: "/rentals/reports/",
     RETURNS: "/rentals/returns/",
     SETTLEMENTS: "/rentals/settlements/",
     INSPECTIONS: "/rentals/inspections/",
+  },
+  REVIEWS: {
+    PLANT: "/reviews/plants/",
+    ADMIN: "/reviews/admin/",
+  },
+  NOTIFICATIONS: {
+    LIST: "/notifications/",
+    READ_ALL: "/notifications/read-all/",
   },
   PAYMENTS: {
     VNPAY: "/payments/vnpay/",
     INITIATE: "/payments/initiate/",
     DEPOSITS: "/payments/deposits/",
-  },
-  LOYALTY: {
-    ACCOUNT: "/loyalty/account/",
-    VOUCHERS: "/loyalty/vouchers/",
-    CLAIM_VOUCHER: "/loyalty/vouchers/claim/",
-  },
-  REVIEWS: {
-    LIST: "/reviews/",
-  },
-  CHATBOT: {
-    CONVERSATIONS: "/chatbot/conversations/",
-  },
-  RECOMMENDATIONS: {
-    FEED: "/recommendations/",
-    TRACK_EVENT: "/recommendations/events/",
   },
   ADMIN: {
     DASHBOARD: "/accounts/admin/dashboard/",

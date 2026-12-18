@@ -43,6 +43,7 @@ class DepositSettlementSerializer(serializers.ModelSerializer):
             "id",
             "deposit_amount",
             "rent_owed",
+            "buyout_amount",
             "compensation_amount",
             "fee_amount",
             "refund_amount",
@@ -76,6 +77,7 @@ class AdminClosingSerializer(serializers.ModelSerializer):
     return_record = serializers.SerializerMethodField()
     settlement = serializers.SerializerMethodField()
     blockers = serializers.SerializerMethodField()
+    buyouts = serializers.SerializerMethodField()
     deposit_amount = serializers.DecimalField(
         source="rental_order.deposit_amount", max_digits=14, decimal_places=2, read_only=True
     )
@@ -95,8 +97,17 @@ class AdminClosingSerializer(serializers.ModelSerializer):
             "return_record",
             "settlement",
             "blockers",
+            "buyouts",
         ]
         read_only_fields = fields
+
+    def get_buyouts(self, obj) -> list[dict]:
+        """Cây khách đã mua lại (BR-22): không thu hồi; phần cấn trừ cọc vào phiếu quyết toán."""
+        from apps.rentals.models import RentalBuyout
+        from apps.rentals.serializers.buyouts import RentalBuyoutSerializer
+
+        done = obj.buyouts.filter(status=RentalBuyout.Status.COMPLETED)
+        return RentalBuyoutSerializer(done, many=True).data
 
     def get_return_record(self, obj):
         records = sorted(obj.returns.all(), key=lambda record: record.created_at, reverse=True)

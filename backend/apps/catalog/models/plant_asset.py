@@ -16,6 +16,7 @@ class PlantAsset(UUIDTimeStampedModel):
         MAINTENANCE = "MAINTENANCE", "Đang bảo dưỡng"
         RESERVED = "RESERVED", "Đã đặt trước"
         RETIRED = "RETIRED", "Đã thanh lý"
+        SOLD = "SOLD", "Đã bán cho khách thuê"
 
     class HealthCondition(models.TextChoices):
         EXCELLENT = "EXCELLENT", "Sinh trưởng tốt"

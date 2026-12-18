@@ -24,6 +24,7 @@ import { FirstPaymentPanel } from "./FirstPaymentPanel";
 import { CarePanel } from "./CarePanel";
 import { ExtensionPanel } from "./ExtensionPanel";
 import { InvoicePanel } from "./InvoicePanel";
+import { BuyoutPanel } from "./BuyoutPanel";
 import { ClosingPanel } from "./ClosingPanel";
 import { HandoverPanel } from "./HandoverPanel";
 
@@ -177,6 +178,7 @@ export function UserRentalList() {
               {order.status === "ACTIVE" && order.contract?.status === "ACTIVE" ? (
                 <>
                   <ExtensionPanel contractId={order.contract.id} />
+                  {order.contract.terminated_for_debt_at ? null : <BuyoutPanel contractId={order.contract.id} />}
                   <CarePanel contractId={order.contract.id} />
                 </>
               ) : null}

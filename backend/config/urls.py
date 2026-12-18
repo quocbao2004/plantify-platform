@@ -19,6 +19,8 @@ api_v1_patterns = [
     path("orders/", include("apps.orders.urls", namespace="orders")),
     path("rentals/", include("apps.rentals.urls", namespace="rentals")),
     path("payments/", include("apps.payments.urls", namespace="payments")),
+    path("notifications/", include("apps.notifications.urls", namespace="notifications")),
+    path("reviews/", include("apps.reviews.urls", namespace="reviews")),
 ]
 
 urlpatterns = [

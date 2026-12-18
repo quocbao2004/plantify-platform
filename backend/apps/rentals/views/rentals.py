@@ -44,7 +44,6 @@ from apps.rentals.services import (
     auto_assign_maintenance_task,
     auto_assign_pending_workloads,
     generate_maintenance_schedule,
-    run_daily_rental_schedule_cycle,
 )
 from apps.rentals.services.care_reports import (
     auto_confirm_care_reports,
@@ -723,8 +722,32 @@ class AdminRunRentalSchedulerView(APIView):
     """Admin endpoint to trigger the daily rental scheduling & auto-assignment cycle on demand."""
     permission_classes = [IsAdminOnly]
 
+    def get(self, request):
+        """Các lượt chạy gần nhất, để quản lý biết lịch tự động có đang chạy không."""
+        from apps.rentals.services.scheduler_runs import last_runs
+
+        runs = [
+            {
+                "run_date": run.run_date,
+                "trigger": run.trigger,
+                "trigger_display": run.get_trigger_display(),
+                "started_at": run.started_at,
+                "finished_at": run.finished_at,
+                "error": run.error,
+            }
+            for run in last_runs()
+        ]
+        return Response({"success": True, "data": runs})
+
     def post(self, request):
+        from apps.rentals.services.scheduler_runs import run_manually
+
         horizon_days = int(request.data.get("horizon_days") or 7)
         horizon_days = max(1, min(90, horizon_days))
-        result = run_daily_rental_schedule_cycle(assign_horizon_days=horizon_days)
-        return Response({"success": True, **result}, status=status.HTTP_200_OK)
+        run = run_manually(assign_horizon_days=horizon_days)
+        if run.error:
+            return Response(
+                {"success": False, "error": {"code": "SCHEDULER_FAILED", "message": run.error}},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        return Response({"success": True, **run.result}, status=status.HTTP_200_OK)

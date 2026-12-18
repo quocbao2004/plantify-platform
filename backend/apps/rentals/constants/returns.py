@@ -34,7 +34,10 @@ BLOCK_DAMAGE_REVIEW = "còn biên bản hư hỏng chưa đánh giá"
 BLOCK_COMPENSATION_OPEN = "còn khoản bồi thường đang trong hạn hoặc đang khiếu nại"
 
 RECALL_LOCATION = "Kho trung tâm (thu hồi từ hợp đồng {code})"
-REFUND_REASON = "Hoàn cọc hợp đồng {code}: cọc {deposit:,.0f} − bồi thường {compensation:,.0f} − nợ thuê {rent:,.0f}"
+REFUND_REASON = (
+    "Hoàn cọc hợp đồng {code}: cọc {deposit:,.0f} − bồi thường {compensation:,.0f} − nợ thuê {rent:,.0f}"
+    " − mua lại cây {buyout:,.0f}"
+)
 REPLACEMENT_CANCELLED_NOTE = "Hủy đổi cây vì hợp đồng đã thu hồi."
 
 # Ý nghĩa mã trả về của API hoàn tiền VNPay.

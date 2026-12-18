@@ -147,11 +147,11 @@ flowchart LR
 
 ### GĐ 10 — Quyết toán cọc & đóng HĐ
 ```
-Số tiền hoàn = Tổng cọc − Nợ tiền thuê − Phí bồi thường hư hỏng/mất − Phí chấm dứt sớm (nếu có)
+Số tiền hoàn = Tổng cọc − Nợ tiền thuê − Phí bồi thường hư hỏng/mất − Tiền mua lại cây cấn trừ cọc (BR-22) − Phí chấm dứt sớm (nếu có)
 ```
 - Kết quả > 0 → tạo `Refund(transaction = giao dịch RENTAL_DEPOSIT, status=PENDING)` → quản lý duyệt → `COMPLETED` (BR-08).
 - Kết quả < 0 → tạo giao dịch thu thêm, khách thanh toán.
-- Hoàn tất: `Contract → COMPLETED` (hoặc `TERMINATED` nếu chấm dứt sớm), `Order → COMPLETED`; mời khách đánh giá (`reviews`), cộng điểm (`loyalty`).
+- Hoàn tất: `Contract → COMPLETED` (hoặc `TERMINATED` nếu chấm dứt sớm), `Order → COMPLETED`; thông báo trong web mời khách đánh giá cây (`reviews`).
 
 ---
 

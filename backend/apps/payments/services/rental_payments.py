@@ -14,7 +14,8 @@ from apps.rentals.constants.payments import (
     PAYMENT_NOT_DUE_ERROR,
     VNPAY_UNAVAILABLE_ERROR,
 )
-from apps.rentals.models import RentalContract, RentalInvoice, RentalOrder
+from apps.rentals.models import RentalBuyout, RentalContract, RentalInvoice, RentalOrder
+from apps.rentals.services.buyouts import payable_buyout
 from apps.rentals.services.extensions import payable_extension
 from apps.rentals.services.first_payment import first_payment_for
 from apps.rentals.services.invoices import payable_invoice
@@ -110,6 +111,27 @@ def start_invoice_payment(invoice: RentalInvoice, ip_address: str) -> str:
             transaction_code=_payment_code(),
             amount=invoice.amount,
             transaction_type=Transaction.TransactionType.RENTAL_INVOICE,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+    return payment_url(payment, ip_address)
+
+
+def start_buyout_payment(buyout: RentalBuyout, ip_address: str) -> str:
+    """VNPay link for plants the customer chose to buy and pay for now (BR-22)."""
+    if not vnpay_enabled():
+        raise BusinessRuleError(VNPAY_UNAVAILABLE_ERROR)
+    with transaction.atomic():
+        order = RentalOrder.objects.select_for_update().get(pk=buyout.contract.rental_order_id)
+        buyout = payable_buyout(
+            RentalBuyout.objects.select_for_update(of=("self",)).select_related("contract").get(pk=buyout.pk)
+        )
+        payment = Transaction.objects.create(
+            user=order.user,
+            rental_contract=buyout.contract,
+            rental_buyout=buyout,
+            transaction_code=_payment_code(),
+            amount=buyout.amount,
+            transaction_type=Transaction.TransactionType.RENTAL_BUYOUT,
             payment_method=Transaction.PaymentMethod.VNPAY,
         )
     return payment_url(payment, ip_address)

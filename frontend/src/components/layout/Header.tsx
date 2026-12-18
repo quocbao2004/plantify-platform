@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
+import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useLogout } from "@/features/auth/hooks/useAuth";
 
 export function Header() {
@@ -95,6 +96,8 @@ export function Header() {
             >
               <ShoppingBag size={20} />
             </LinkCommon>
+
+            {isAuthenticated ? <NotificationBell buttonClassName="store-icon-button" /> : null}
 
             {isAuthenticated ? (
               <DropdownCommon

@@ -113,6 +113,7 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
                 "size": link.detail.plant_detail.size,
             }
             for link in order.assets.all()
+            if link.bought_out_at is None
         ]
 
 
@@ -223,7 +224,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
         }
 
     def get_return_assets(self, obj) -> list[dict]:
-        """Plants the delivery staff takes back at the end of the rental."""
+        """Plants the delivery staff takes back at the end of the rental; plants the customer bought stay."""
         if obj.ship_type != ShipPlants.ShipType.RETURN or not obj.rental_contract_id:
             return []
         return [
@@ -234,6 +235,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
                 "size": link.detail.plant_detail.size,
             }
             for link in obj.rental_contract.rental_order.assets.all()
+            if link.bought_out_at is None
         ]
 
     def get_handover_assets(self, obj) -> list[dict]:

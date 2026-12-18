@@ -46,6 +46,8 @@ export * from "./pages/AdminMaintenancePage";
 export * from "./pages/AdminDamageReportsPage";
 export * from "./pages/AdminExtensionsPage";
 export * from "./pages/AdminInvoicesPage";
+export * from "./pages/AdminReviewsPage";
+export * from "./pages/AdminRentalReportPage";
 export * from "./pages/AdminClosingsPage";
 export * from "./components/AdminMaintenanceAssignModal";
 export * from "./components/AdminStaffConfigModal";

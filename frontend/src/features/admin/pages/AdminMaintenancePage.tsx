@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { CalendarClock, CheckCircle2, Play, RefreshCw, Search, Sparkles, UserCheck } from "lucide-react";
 import { LABELS } from "@/constants/labels";
+import { formatDateTime } from "@/utils";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
@@ -10,6 +11,7 @@ import {
   useAdminMaintenanceTasks,
   useAutoAssignMaintenanceTasks,
   useRunRentalScheduler,
+  useSchedulerRuns,
   useUpdateAdminMaintenanceTask,
 } from "../hooks/useAdminMaintenance";
 import { useAdminStaffList } from "../hooks/useAdminStaff";
@@ -43,6 +45,7 @@ export const AdminMaintenancePage: React.FC = () => {
   const { mutate: updateTask, isPending: isUpdating } = useUpdateAdminMaintenanceTask();
   const { mutate: autoAssign, isPending: isAutoAssigning } = useAutoAssignMaintenanceTasks();
   const { mutate: runScheduler, isPending: isRunningScheduler } = useRunRentalScheduler();
+  const lastRun = useSchedulerRuns().data?.[0];
 
   const tasks = useMemo(() => data?.results ?? [], [data?.results]);
   const staffList = useMemo(() => staffData ?? [], [staffData]);
@@ -166,6 +169,15 @@ export const AdminMaintenancePage: React.FC = () => {
           </h1>
           <p className="text-sm text-surface-500 mt-1">
             {LABELS.admin.MAINTENANCE_MGMT_DESCRIPTION}
+          </p>
+          <p className={`text-xs mt-1 ${lastRun?.error ? "text-rose-600" : "text-surface-500"}`}>
+            {lastRun
+              ? LABELS.admin.SCHEDULER_LAST_RUN(
+                  formatDateTime(lastRun.finished_at ?? lastRun.started_at),
+                  lastRun.trigger_display,
+                  Boolean(lastRun.error),
+                )
+              : LABELS.admin.SCHEDULER_NEVER_RAN}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

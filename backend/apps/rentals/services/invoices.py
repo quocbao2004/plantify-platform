@@ -20,7 +20,12 @@ from apps.rentals.constants.orders import PaymentPlan
 from apps.rentals.models import MaintenanceTask, RentalContract, RentalExtension, RentalInvoice, RentalOrder
 from apps.rentals.services.rental_requests import _term_amount, discount_rate_for, to_dong
 from apps.rentals.utils.rental_periods import rental_end_date, split_rental_term
+from apps.notifications import messages as N
+from apps.notifications.services import notify, notify_admins
 from config.exceptions import ConflictError
+
+RENTALS_LINK = "/orders?tab=RENTALS"
+ADMIN_LINK = "/admin/invoices"
 
 logger = logging.getLogger("plantify")
 
@@ -154,6 +159,13 @@ def issue_due_invoices(today: date | None = None) -> int:
         invoice.status = Status.ISSUED
         fields = _fields(invoice, today)
         _notify(invoice.contract, C.ISSUED_SUBJECT.format(**fields), C.ISSUED_BODY.format(**fields))
+        notify(
+            invoice.contract.rental_order.user,
+            kind="INVOICE_ISSUED",
+            title=N.INVOICE_ISSUED(**fields),
+            body=invoice.invoice_code,
+            link=RENTALS_LINK,
+        )
         issued += 1
     return issued
 
@@ -181,6 +193,9 @@ def _terminate_for_debt(invoice: RentalInvoice, today: date) -> None:
         cancel_future_maintenance_tasks(contract)
     fields = _fields(invoice, today) | {"owed": format_vnd(rent_owed(contract))}
     _notify(contract, C.TERMINATED_SUBJECT.format(**fields), C.TERMINATED_BODY.format(**fields))
+    title = N.CONTRACT_TERMINATED(**fields)
+    notify(contract.rental_order.user, kind="CONTRACT_TERMINATED", title=title, link=RENTALS_LINK)
+    notify_admins(kind="CONTRACT_TERMINATED", title=title, link="/admin/closings")
 
 
 def process_overdue_invoices(today: date | None = None) -> dict:
@@ -211,6 +226,8 @@ def process_overdue_invoices(today: date | None = None) -> dict:
             contract.care_suspended_at = timezone.now()
             fields = _fields(invoice, today)
             _notify(contract, C.SUSPENDED_SUBJECT.format(**fields), C.SUSPENDED_BODY.format(**fields))
+            notify(contract.rental_order.user, kind="CARE_SUSPENDED", title=N.CARE_SUSPENDED(**fields), link=RENTALS_LINK)
+            notify_admins(kind="CARE_SUSPENDED", title=N.CARE_SUSPENDED(**fields), link=ADMIN_LINK)
             stats["care_suspended"] += 1
         level = 2 if days >= C.SECOND_REMINDER_DAYS else 1
         if invoice.reminder_level < level:
@@ -219,6 +236,9 @@ def process_overdue_invoices(today: date | None = None) -> dict:
             if _notify(contract, C.REMINDER_SUBJECT.format(**fields), C.REMINDER_BODY.format(**fields)):
                 RentalInvoice.objects.filter(pk=invoice.pk).update(reminder_level=level, updated_at=timezone.now())
                 stats["reminders_sent"] += 1
+                notify(contract.rental_order.user, kind="INVOICE_LATE", title=N.INVOICE_LATE(**fields), link=RENTALS_LINK)
+                if level == 2:
+                    notify_admins(kind="INVOICE_CALL", title=N.INVOICE_CALL(**fields), link=ADMIN_LINK)
     return stats
 
 

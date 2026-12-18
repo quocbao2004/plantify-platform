@@ -18,6 +18,7 @@ RENTAL_TYPES = (
     Transaction.TransactionType.RENTAL_RECURRING,
     Transaction.TransactionType.RENTAL_SETTLEMENT,
     Transaction.TransactionType.RENTAL_INVOICE,
+    Transaction.TransactionType.RENTAL_BUYOUT,
 )
 GATEWAY_FIELDS = ("vnp_ResponseCode", "vnp_TransactionStatus", "vnp_TransactionNo", "vnp_PayDate")
 
@@ -96,6 +97,7 @@ def _record_rental_result(payment, outcome, gateway_data):
     from apps.rentals.models import RentalOrder
     from apps.rentals.services.extensions import mark_extension_paid
     from apps.rentals.services.first_payment import mark_order_paid
+    from apps.rentals.services.buyouts import mark_buyout_paid
     from apps.rentals.services.invoices import mark_invoice_paid
     from apps.rentals.services.returns import mark_settlement_paid
 
@@ -114,6 +116,8 @@ def _record_rental_result(payment, outcome, gateway_data):
             mark_settlement_paid(order)
         elif payment.transaction_type == Transaction.TransactionType.RENTAL_INVOICE:
             mark_invoice_paid(payment)
+        elif payment.transaction_type == Transaction.TransactionType.RENTAL_BUYOUT:
+            mark_buyout_paid(payment)
         else:
             mark_order_paid(order)
     return "00"

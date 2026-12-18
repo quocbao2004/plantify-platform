@@ -1,6 +1,13 @@
 import { API_ENDPOINTS } from "@/constants";
 import { httpClient } from "@/services/api";
-import type { AdminMaintenanceTask, ContractClosing, ContractExtensions, PlantDamageReport } from "@/features/admin/types";
+import type {
+  AdminMaintenanceTask,
+  ContractBuyouts,
+  ContractClosing,
+  ContractExtensions,
+  PlantDamageReport,
+  RentalBuyout,
+} from "@/features/admin/types";
 import type {
   CustomerRentalOrder,
   RentalQuote,
@@ -64,6 +71,25 @@ export const rentalsApi = {
   requestExtension: async ({ contractId, months, note }: { contractId: string; months: number; note: string }) => {
     await httpClient.post(`${URLS.CONTRACTS}${contractId}/extensions/`, { months, note });
   },
+  buyoutQuote: async (contractId: string) =>
+    (await httpClient.get<ContractBuyouts>(`${URLS.CONTRACTS}${contractId}/buyout/`)).data,
+  requestBuyout: async ({
+    contractId,
+    assets,
+    payment_choice,
+  }: {
+    contractId: string;
+    assets: string[];
+    payment_choice: "VNPAY" | "DEPOSIT";
+  }) =>
+    (
+      await httpClient.post<{ buyout: RentalBuyout; payment_url?: string }>(`${URLS.CONTRACTS}${contractId}/buyout/`, {
+        assets,
+        payment_choice,
+      })
+    ).data,
+  payBuyout: async (buyoutId: string) =>
+    (await httpClient.post<{ payment_url: string }>(`${API_ENDPOINTS.RENTALS.BUYOUTS}${buyoutId}/pay/`)).data.payment_url,
   payInvoice: async (invoiceId: string) =>
     (await httpClient.post<{ payment_url: string }>(`${API_ENDPOINTS.RENTALS.INVOICES}${invoiceId}/pay/`)).data.payment_url,
   payExtension: async (contractId: string) =>
