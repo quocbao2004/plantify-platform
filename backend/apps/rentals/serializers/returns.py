@@ -53,6 +53,10 @@ class DepositSettlementSerializer(serializers.ModelSerializer):
             "status_display",
             "refund_due_date",
             "payment_due_date",
+            "refund_bank_name",
+            "refund_account_number",
+            "refund_account_holder",
+            "refund_account_updated_at",
             "notes",
             "refund_code",
             "refund_status",
@@ -145,6 +149,12 @@ class ReturnResolveSerializer(serializers.Serializer):
 
 class SettlementInputSerializer(serializers.Serializer):
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+
+
+class RefundAccountSerializer(serializers.Serializer):
+    bank_name = serializers.CharField(max_length=255)
+    account_number = serializers.CharField(max_length=30)
+    account_holder = serializers.CharField(max_length=255)
 
 
 class ManualRefundSerializer(serializers.Serializer):

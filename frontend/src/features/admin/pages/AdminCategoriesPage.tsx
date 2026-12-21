@@ -138,8 +138,12 @@ export const AdminCategoriesPage: React.FC = () => {
         header: LABELS.admin.CATEGORIES_COL_NAME,
         render: (row) => (
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0 border border-brand/20">
+            <div className="relative w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0 border border-brand/20 overflow-hidden">
               <FolderTree className="w-4 h-4" />
+              {row.image_url && (
+                <img src={row.image_url} alt="" className="absolute inset-0 h-full w-full object-cover"
+                  onError={(event) => { event.currentTarget.style.display = "none"; }} />
+              )}
             </div>
             <div>
               <p className="font-semibold text-surface-900 text-xs">{row.name}</p>

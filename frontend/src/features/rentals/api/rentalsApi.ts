@@ -25,6 +25,13 @@ interface Page<T> {
 
 const URLS = API_ENDPOINTS.RENTALS;
 
+
+export interface RefundAccountInput {
+  bank_name: string;
+  account_number: string;
+  account_holder: string;
+}
+
 export const rentalsApi = {
   quote: async (payload: RentalQuotePayload, signal?: AbortSignal) =>
     (await httpClient.post<RentalQuote>(URLS.QUOTE, payload, { signal })).data,
@@ -32,10 +39,11 @@ export const rentalsApi = {
     (await httpClient.post<RentalRequestPreview>(URLS.ORDER_PREVIEW, payload)).data,
   submit: async (payload: SubmitRentalRequestPayload) =>
     (await httpClient.post<CustomerRentalOrder>(URLS.ORDERS, payload)).data,
-  list: async (page: number, signal?: AbortSignal) =>
+  /** `status` có thể là nhiều trạng thái cách nhau bởi dấu phẩy. */
+  list: async (page: number, signal?: AbortSignal, status?: string) =>
     (
       await httpClient.get<Page<CustomerRentalOrder>>(URLS.ORDERS, {
-        params: { page, mine: true },
+        params: { page, mine: true, status__in: status || undefined },
         signal,
       })
     ).data,
@@ -57,6 +65,9 @@ export const rentalsApi = {
   rejectHandover: async ({ id, reason }: { id: string; reason: string }): Promise<void> => {
     await httpClient.post(`${URLS.ORDERS}${id}/handover/reject/`, { reason });
   },
+  chooseCod: async (orderId: string) => {
+    await httpClient.post(`${URLS.ORDERS}${orderId}/cod/`);
+  },
   pay: async (orderId: string) =>
     (await httpClient.post<{ payment_url: string }>(`${URLS.ORDERS}${orderId}/pay/`)).data.payment_url,
   care: async (contractId: string) =>
@@ -68,8 +79,14 @@ export const rentalsApi = {
   },
   extensions: async (contractId: string) =>
     (await httpClient.get<ContractExtensions>(`${URLS.CONTRACTS}${contractId}/extensions/`)).data,
-  requestExtension: async ({ contractId, months, note }: { contractId: string; months: number; note: string }) => {
-    await httpClient.post(`${URLS.CONTRACTS}${contractId}/extensions/`, { months, note });
+  extensionQuote: async (contractId: string, start_date: string, end_date: string) =>
+    (await httpClient.get<{ months: number; days: number; amount: string }>(
+      `${URLS.CONTRACTS}${contractId}/extensions/`, { params: { start_date, end_date } },
+    )).data,
+  requestExtension: async ({ contractId, start_date, end_date, note }: {
+    contractId: string; start_date: string; end_date: string; note: string;
+  }) => {
+    await httpClient.post(`${URLS.CONTRACTS}${contractId}/extensions/`, { start_date, end_date, note });
   },
   buyoutQuote: async (contractId: string) =>
     (await httpClient.get<ContractBuyouts>(`${URLS.CONTRACTS}${contractId}/buyout/`)).data,
@@ -100,6 +117,8 @@ export const rentalsApi = {
     (await httpClient.post<ContractClosing>(`${URLS.CONTRACTS}${contractId}/return/confirm/`)).data,
   disputeReturn: async ({ contractId, reason }: { contractId: string; reason: string }) =>
     (await httpClient.post<ContractClosing>(`${URLS.CONTRACTS}${contractId}/return/dispute/`, { reason })).data,
+  saveRefundAccount: async ({ contractId, ...account }: RefundAccountInput & { contractId: string }) =>
+    (await httpClient.put<ContractClosing>(`${URLS.CONTRACTS}${contractId}/settlement/refund-account/`, account)).data,
   paySettlement: async (contractId: string) =>
     (await httpClient.post<{ payment_url: string }>(`${URLS.CONTRACTS}${contractId}/settlement/pay/`)).data.payment_url,
   confirmCare: async (taskId: string): Promise<void> => {

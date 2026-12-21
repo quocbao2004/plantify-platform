@@ -2,6 +2,18 @@ import re
 from rest_framework import serializers
 from apps.catalog.models import PlantAsset, PlantsDetail
 
+# Quản lý chỉ tự đổi qua lại giữa các trạng thái này; "Đã đặt trước", "Đang cho
+# thuê", "Đã bán" do luồng đơn thuê cập nhật, sửa tay sẽ lệch với hợp đồng.
+MANUAL_ASSET_STATUSES = {
+    PlantAsset.AssetStatus.AVAILABLE,
+    PlantAsset.AssetStatus.MAINTENANCE,
+    PlantAsset.AssetStatus.RETIRED,
+}
+ASSET_CODE_LOCKED = "Không thể đổi mã cây: mã đã in trên tem QR."
+STATUS_LOCKED = "Trạng thái này do đơn thuê tự cập nhật, không sửa tay được."
+SIZE_OTHER_PLANT = "Chỉ được chuyển sang size khác của cùng loại cây."
+SIZE_LOCKED = "Không thể đổi size khi cây đang được đặt, cho thuê hoặc đã bán."
+
 
 class PlantAssetSerializer(serializers.ModelSerializer):
     plant_name = serializers.CharField(source="plant_detail.plant.name", read_only=True)
@@ -38,6 +50,28 @@ class PlantAssetSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def validate(self, attrs):
+        asset = self.instance
+        if asset is None:
+            return attrs
+        errors = {}
+        if "asset_code" in attrs and attrs["asset_code"] != asset.asset_code:
+            errors["asset_code"] = ASSET_CODE_LOCKED
+        new_status = attrs.get("status", asset.status)
+        if new_status != asset.status and not (
+            asset.status in MANUAL_ASSET_STATUSES and new_status in MANUAL_ASSET_STATUSES
+        ):
+            errors["status"] = STATUS_LOCKED
+        new_detail = attrs.get("plant_detail")
+        if new_detail is not None and new_detail.pk != asset.plant_detail_id:
+            if new_detail.plant_id != asset.plant_detail.plant_id:
+                errors["plant_detail"] = SIZE_OTHER_PLANT
+            elif asset.status not in MANUAL_ASSET_STATUSES:
+                errors["plant_detail"] = SIZE_LOCKED
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
 
     def get_primary_image(self, obj):
         detail = obj.plant_detail

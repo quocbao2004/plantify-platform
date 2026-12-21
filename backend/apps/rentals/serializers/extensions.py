@@ -20,6 +20,7 @@ class RentalExtensionSerializer(serializers.ModelSerializer):
             "customer_phone",
             "months",
             "previous_end_date",
+            "start_date",
             "new_end_date",
             "amount",
             "customer_note",
@@ -34,8 +35,23 @@ class RentalExtensionSerializer(serializers.ModelSerializer):
 
 
 class RequestExtensionInputSerializer(serializers.Serializer):
-    months = serializers.ChoiceField(choices=EXTENSION_MONTHS)
+    months = serializers.ChoiceField(choices=EXTENSION_MONTHS, required=False)
+    start_date = serializers.DateField(required=False)
+    end_date = serializers.DateField(required=False)
     note = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+
+    def validate(self, attrs):
+        dates = "start_date" in attrs or "end_date" in attrs
+        if dates and ("months" in attrs or not {"start_date", "end_date"} <= attrs.keys()):
+            raise serializers.ValidationError("Vui lòng cung cấp đủ hai ngày hoặc số tháng.")
+        if not dates and "months" not in attrs:
+            raise serializers.ValidationError("Vui lòng chọn thời gian gia hạn.")
+        return attrs
+
+
+class ExtensionQuoteInput(serializers.Serializer):
+    start_date = serializers.DateField()
+    end_date = serializers.DateField()
 
 
 class RejectExtensionInputSerializer(serializers.Serializer):

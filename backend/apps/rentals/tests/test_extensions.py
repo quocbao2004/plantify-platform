@@ -11,6 +11,7 @@ from apps.payments.models import Transaction
 from apps.rentals.models import MaintenanceTask, RentalContract, RentalExtension, RentalOrder, ShipPlants
 from apps.rentals.services.care_scheduler import ensure_return_shipment_for_expired_contract, run_daily_rental_schedule_cycle
 from apps.rentals.services.extensions import send_expiry_reminders
+from apps.rentals.utils.rental_periods import rental_end_date
 from apps.rentals.tests.test_care_visits import CareVisitTestCase
 from apps.rentals.tests.test_first_payment import TEST_SECRET, checksum
 
@@ -60,6 +61,43 @@ class ExtensionTestCase(CareVisitTestCase):
 
 
 class RequestTests(ExtensionTestCase):
+    def test_customer_selects_dates_and_receives_prorated_quote(self):
+        start = self.end + timedelta(days=3)
+        end = start + timedelta(days=6)
+        url = self.url("rental-contract-extensions", self.contract.pk)
+        dates = {"start_date": str(start), "end_date": str(end)}
+        quote = self.client.get(url, dates)
+        self.assertEqual(quote.status_code, 200, quote.data)
+        self.assertEqual(quote.data["months"], 0)
+        self.assertEqual(quote.data["days"], 7)
+        self.assertEqual(quote.data["amount"], Decimal("70000"))
+        response = self.client.post(url, dates, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        extension = RentalExtension.objects.get()
+        self.assertEqual(extension.start_date, start)
+        self.assertEqual(extension.new_end_date, end)
+        self.assertEqual(extension.amount, Decimal("70000"))
+
+    def test_date_range_rejects_overlap_and_short_terms(self):
+        url = self.url("rental-contract-extensions", self.contract.pk)
+        for start, end in (
+            (self.end, self.end + timedelta(days=10)),
+            (self.end + timedelta(days=1), self.end + timedelta(days=3)),
+        ):
+            response = self.client.post(url, {"start_date": str(start), "end_date": str(end)}, format="json")
+            self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(RentalExtension.objects.exists())
+
+    def test_date_range_uses_full_month_discount(self):
+        start = self.end + timedelta(days=1)
+        end = rental_end_date(start, 3)
+        quote = self.client.get(self.url("rental-contract-extensions", self.contract.pk), {
+            "start_date": str(start), "end_date": str(end),
+        })
+        self.assertEqual(quote.data["months"], 3)
+        self.assertEqual(quote.data["days"], 0)
+        self.assertEqual(quote.data["amount"], Decimal("855000"))
+
     def test_customer_sees_options_at_the_locked_price(self):
         data = self.client.get(self.url("rental-contract-extensions", self.contract.pk)).data
         options = {o["months"]: Decimal(o["amount"]) for o in data["options"]}

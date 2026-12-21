@@ -91,7 +91,7 @@ class ContractApiTests(TestCase):
             email="staff-contract@plantify.vn",
             password="Password123!",
             full_name="Nhân viên",
-            role=UserRole.STAFF,
+            role=UserRole.DELIVERY,
             is_staff=True,
         )
         cls.customer = User.objects.create_user(

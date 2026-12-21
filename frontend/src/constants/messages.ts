@@ -104,6 +104,7 @@ export const MESSAGES = {
   EXTENSION_REJECTED: "Đã từ chối gia hạn.",
   STAFF_RECALL_SENT: "Đã gửi biên bản thu hồi, chờ khách xác nhận.",
   RETURN_CONFIRMED: "Đã xác nhận biên bản thu hồi.",
+  REFUND_ACCOUNT_SAVED: "Đã lưu tài khoản nhận hoàn cọc.",
   RETURN_DISPUTED: "Đã gửi ý kiến cho cửa hàng.",
   RETURN_RESOLVED: "Đã gửi phản hồi cho khách.",
   SETTLEMENT_CREATED: "Đã lập phiếu quyết toán cọc.",
@@ -143,6 +144,8 @@ export const VALIDATION_MESSAGES = {
   REQUIRED: (label: string) =>
     `Vui lòng nhập ${label.toLocaleLowerCase("vi")}.`,
   REQUIRED_FIELD: "Vui lòng điền thông tin bắt buộc.",
+  INT_RANGE: (min: number, max: number) =>
+    `Vui lòng nhập số nguyên từ ${min} đến ${max}.`,
   EMAIL_REQUIRED: "Vui lòng nhập email",
   EMAIL_INVALID: "Định dạng email không hợp lệ",
   PASSWORD_LOGIN_MIN: "Mật khẩu tối thiểu 6 ký tự",

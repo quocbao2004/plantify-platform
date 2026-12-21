@@ -3,17 +3,14 @@ from django.db import models
 
 class UserRole(models.TextChoices):
     CUSTOMER = "CUSTOMER", "Khách hàng"
-    STAFF = "STAFF", "Nhân viên bình thường"
+    # Chỉ còn một loại nhân viên: giao cây, chăm sóc định kỳ và thu hồi cây đều do nhân viên giao hàng làm.
     DELIVERY = "DELIVERY", "Nhân viên giao hàng"
-    WARRANTY = "WARRANTY", "Nhân viên bảo hành"
     ADMIN = "ADMIN", "Quản trị viên"
 
 
 STAFF_ROLES_GROUP = "STAFF_GROUP"
 STAFF_ROLES = (
-    UserRole.STAFF,
     UserRole.DELIVERY,
-    UserRole.WARRANTY,
     UserRole.ADMIN,
 )
 

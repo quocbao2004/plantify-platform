@@ -49,7 +49,7 @@ class SchedulingAndAssignmentTests(TestCase):
             password="Password123!",
             full_name="NV Chăm Q1",
             phone="0901000011",
-            role=UserRole.STAFF,
+            role=UserRole.DELIVERY,
             is_staff=True,
         )
         cls.care_staff_q1 = Staff.objects.create(
@@ -65,7 +65,7 @@ class SchedulingAndAssignmentTests(TestCase):
             password="Password123!",
             full_name="NV Chăm Q10",
             phone="0901000012",
-            role=UserRole.WARRANTY,
+            role=UserRole.DELIVERY,
             is_staff=True,
         )
         cls.care_staff_q10 = Staff.objects.create(

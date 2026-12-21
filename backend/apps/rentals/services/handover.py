@@ -13,6 +13,7 @@ from apps.rentals.constants.handover import (
 )
 from apps.rentals.models import RentalHandover, RentalOrder, ShipPlants
 from apps.rentals.services.care_scheduler import generate_maintenance_schedule
+from apps.rentals.services.first_payment import collect_cod
 from config.exceptions import BusinessRuleError, ConflictError
 
 RentalStatus = RentalOrder.RentalStatus
@@ -41,16 +42,22 @@ def _lock(shipment_id) -> tuple[ShipPlants, RentalOrder]:
 
 
 @transaction.atomic
-def create_handover(shipment: ShipPlants, *, user, photos: dict[str, str], notes: str = "") -> RentalHandover:
-    """The delivery staff records each plant at its place; the order then waits for the customer."""
+def create_handover(
+    shipment: ShipPlants, *, user, photos: dict[str, str] | None = None, photo: str = "", notes: str = ""
+) -> RentalHandover:
+    """The delivery staff photographs the plants at their place; the order then waits for the customer.
+
+    Một ảnh chung (`photo`) cho mọi cây; ảnh riêng từng cây trong `photos` (nếu có) được ưu tiên.
+    """
+    photos = photos or {}
     shipment, order = _lock(shipment.pk)
     if shipment.status not in HANDOVER_SHIPMENT or order.status != RentalStatus.PREPARED:
         raise ConflictError(HANDOVER_NOT_READY_ERROR)
 
     items = []
     for link in order.assets.select_related("asset", "detail__plant_detail__plant"):
-        photo = (photos.get(str(link.asset_id)) or "").strip()
-        if not photo:
+        picture = (photos.get(str(link.asset_id)) or photo or "").strip()
+        if not picture:
             raise BusinessRuleError(PHOTO_MISSING_ERROR.format(code=link.asset.asset_code))
         variant = link.detail.plant_detail
         items.append({
@@ -59,7 +66,7 @@ def create_handover(shipment: ShipPlants, *, user, photos: dict[str, str], notes
             "plant_name": variant.plant.name,
             "size": variant.size,
             "health": link.asset.get_health_condition_display(),
-            "photo": photo,
+            "photo": picture,
         })
 
     handover = RentalHandover.objects.create(
@@ -76,6 +83,8 @@ def create_handover(shipment: ShipPlants, *, user, photos: dict[str, str], notes
     )
     order.status = RentalStatus.HANDOVER
     order.save(update_fields=["status", "updated_at"])
+    # Khách chọn COD: tiền lần đầu nằm trong khoản thu hộ vừa thu.
+    collect_cod(order.contract)
     return handover
 
 

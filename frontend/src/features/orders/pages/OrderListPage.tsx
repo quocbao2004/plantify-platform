@@ -25,6 +25,9 @@ import { useAuthStore } from "@/stores/authStore";
 import { formatCurrencyVND, formatShortOrderCode } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { UserRentalList } from "@/features/rentals/components/UserRentalList";
+import { rentalsApi } from "@/features/rentals/api/rentalsApi";
+import { DeliveryHistory } from "@/components/common/DeliveryHistory";
+import { DeliveryActions } from "@/components/common/DeliveryActions";
 import { orderApi } from "../api/orderApi";
 import { UserReturnList } from "../components/UserReturnList";
 import { UserReturnRequestModal } from "../components/UserReturnRequestModal";
@@ -37,6 +40,16 @@ import {
   type UserOrderTabKey,
 } from "../constants/orders";
 import type { Order } from "../types";
+
+/** Tab đơn mua nào cũng hiện cả đơn thuê, và lọc đơn thuê theo trạng thái nào (không có = mọi trạng thái). */
+const RENTAL_TABS: Partial<Record<UserOrderTabKey, { status?: string; title: string }>> = {
+  [USER_ORDER_TAB_KEYS.ALL]: { title: LABELS.orders.ALL_RENTALS },
+  [USER_ORDER_TAB_KEYS.PENDING]: { status: "PENDING,APPROVED,CONTRACT_SIGNED", title: LABELS.orders.PENDING_RENTALS },
+  [USER_ORDER_TAB_KEYS.PROCESSING]: { status: "PAID", title: LABELS.orders.PROCESSING_RENTALS },
+  [USER_ORDER_TAB_KEYS.DELIVERING]: { status: "PREPARED,HANDOVER", title: LABELS.orders.DELIVERING_RENTALS },
+  [USER_ORDER_TAB_KEYS.COMPLETED]: { status: "COMPLETED", title: LABELS.orders.COMPLETED_RENTALS },
+  [USER_ORDER_TAB_KEYS.CANCELLED]: { status: "CANCELLED", title: LABELS.orders.CANCELLED_RENTALS },
+};
 
 export function OrderListPage() {
   const queryClient = useQueryClient();
@@ -77,6 +90,18 @@ export function OrderListPage() {
     },
     meta: { silentError: true },
   });
+
+  // "Tất cả", "Hoàn thành", "Đã hủy" gộp cả đơn thuê cùng trạng thái; cùng khóa với UserRentalList nên chỉ gọi API một lần.
+  const rentalTab = RENTAL_TABS[activeTab];
+  const showsRentals = Boolean(rentalTab) && !paymentRef;
+  const tabRentals = useQuery({
+    queryKey: ["user-rentals", userId, 1, rentalTab?.status],
+    queryFn: ({ signal }) => rentalsApi.list(1, signal, rentalTab?.status),
+    enabled: showsRentals,
+    meta: { silentError: true },
+  });
+  const hasTabRentals = showsRentals && Boolean(tabRentals.data?.data.length);
+  const hasOrders = Boolean(orders.data?.data.length);
 
   const resumePayment = useMutation({
     mutationFn: orderApi.resumeVnpay,
@@ -210,7 +235,7 @@ export function OrderListPage() {
             </p>
           )}
 
-          {orders.data?.data.length === 0 && !paymentRef && (
+          {orders.data?.data.length === 0 && !paymentRef && !hasTabRentals && !(showsRentals && tabRentals.isLoading) && (
             <EmptyState
               icon={<ClipboardList className="w-6 h-6 text-surface-400" />}
               title={orderStatusParam ? LABELS.orders.EMPTY_TAB_TITLE : LABELS.orders.EMPTY_TITLE}
@@ -322,6 +347,14 @@ export function OrderListPage() {
                       );
                     })}
                   </ul>
+
+                  <DeliveryHistory history={order.delivery_history} />
+                  {!!order.delivery_history?.length && (
+                    <DeliveryActions orderId={order.id} kind="purchase"
+                      canConfirm={order.status === "DELIVERING" && order.delivery_history.some(
+                        (shipment) => shipment.ship_type === "PURCHASE" && shipment.status === "DELIVERED_PENDING_CONFIRM",
+                      )} />
+                  )}
 
                   {/* Delivery Info & Totals */}
                   <div className="pt-3 border-t border-surface-100 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-surface-600">
@@ -462,6 +495,14 @@ export function OrderListPage() {
               </div>
             )}
         </div>
+      )}
+
+      {showsRentals && rentalTab && (
+        <UserRentalList
+          status={rentalTab.status}
+          hideWhenEmpty
+          title={hasOrders ? rentalTab.title : undefined}
+        />
       )}
 
       {/* Cancel Pending Order Modal */}

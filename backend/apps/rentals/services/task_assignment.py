@@ -212,11 +212,46 @@ def auto_assign_shipment(shipment_id, *, force: bool = False) -> ShipPlants | No
     return shipment
 
 
+def delivery_staff_for_contract(contract_id):
+    """Nhân viên đã giao cây (vận đơn giao gần nhất có người nhận) của hợp đồng."""
+    if not contract_id:
+        return None
+    shipment = (
+        ShipPlants.objects.filter(
+            rental_contract_id=contract_id,
+            ship_type=ShipPlants.ShipType.DELIVERY,
+            staff__isnull=False,
+        )
+        .exclude(status=ShipPlants.ShipStatus.CANCELLED)
+        .order_by("-delivered_date", "-scheduled_date")
+        .only("staff_id")
+        .first()
+    )
+    return shipment.staff_id if shipment else None
+
+
+def care_staff_for_contract(contract_id, *, exclude_task_id=None):
+    """Người phụ trách chăm sóc hợp đồng: người đã giao cây; chưa giao thì người đã chăm các chuyến trước."""
+    if not contract_id:
+        return None
+    delivered_by = delivery_staff_for_contract(contract_id)
+    if delivered_by:
+        return delivered_by
+    previous_task = (
+        MaintenanceTask.objects.filter(rental_contract_id=contract_id, staff__isnull=False)
+        .exclude(pk=exclude_task_id)
+        .order_by("-completed_date", "-scheduled_date")
+        .only("staff_id")
+        .first()
+    )
+    return previous_task.staff_id if previous_task else None
+
+
 @transaction.atomic
 def auto_assign_maintenance_task(task_id, *, force: bool = False) -> MaintenanceTask | None:
     """
-    Automatically assign a care/warranty Staff to a MaintenanceTask.
-    Prefers the most recent active caregiver of the same contract for continuity.
+    Automatically assign a delivery Staff to a MaintenanceTask (they also do the care visits).
+    Prefers the one who delivered the contract's plants, else the staff of its earlier visits.
     """
     task = (
         MaintenanceTask.objects.select_for_update(of=("self",))
@@ -232,20 +267,10 @@ def auto_assign_maintenance_task(task_id, *, force: bool = False) -> Maintenance
     target_date = timezone.localdate(task.scheduled_date) if task.scheduled_date else timezone.localdate(now)
     address = task.rental_contract.rental_order.delivery_address if task.rental_contract_id else ""
 
-    previous_task = (
-        MaintenanceTask.objects.filter(
-            rental_contract_id=task.rental_contract_id,
-            staff__isnull=False,
-        )
-        .exclude(pk=task.pk)
-        .order_by("-completed_date", "-scheduled_date")
-        .only("staff_id")
-        .first()
-    )
-    preferred_staff_id = previous_task.staff_id if previous_task else None
+    preferred_staff_id = care_staff_for_contract(task.rental_contract_id, exclude_task_id=task.pk)
 
     staff = pick_best_staff(
-        eligible_roles=(UserRole.STAFF, UserRole.WARRANTY),
+        eligible_roles=(UserRole.DELIVERY,),
         target_date=target_date,
         address=address,
         preferred_staff_id=preferred_staff_id,

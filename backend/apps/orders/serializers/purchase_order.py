@@ -5,6 +5,7 @@ from apps.catalog.serializers import PlantsDetailSerializer
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.payments.services.vnpay import purchase_deadline, purchase_payment
+from apps.rentals.serializers.shipment_history import shipment_history
 
 
 class PurchaseOrderDetailSerializer(serializers.ModelSerializer):
@@ -56,6 +57,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
     payment = serializers.SerializerMethodField()
     shipper_name = serializers.SerializerMethodField()
     shipper_phone = serializers.SerializerMethodField()
+    delivery_history = serializers.SerializerMethodField()
 
     def get_payment(self, order):
         payment = purchase_payment(order)
@@ -95,6 +97,7 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "recipient_phone",
             "shipper_name",
             "shipper_phone",
+            "delivery_history",
             "notes",
             "items_count",
             "details",
@@ -107,6 +110,9 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
         if hasattr(obj, "details"):
             return obj.details.count()
         return 0
+
+    def get_delivery_history(self, obj):
+        return shipment_history(obj.ship_tasks.all())
 
     def _get_active_shipment(self, obj):
         if not hasattr(obj, "ship_tasks"):

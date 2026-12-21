@@ -4,15 +4,11 @@ from apps.accounts.models import Staff, User
 
 DEFAULT_DEPARTMENT_BY_ROLE = {
     UserRole.DELIVERY: "Giao nhận",
-    UserRole.WARRANTY: "Bảo hành & Chăm sóc",
-    UserRole.STAFF: "Chăm sóc & Vận hành",
     UserRole.ADMIN: "Quản lý",
 }
 
 DEFAULT_POSITION_BY_ROLE = {
     UserRole.DELIVERY: "Nhân viên giao hàng",
-    UserRole.WARRANTY: "Nhân viên bảo hành",
-    UserRole.STAFF: "Nhân viên chăm sóc",
     UserRole.ADMIN: "Quản trị viên",
 }
 

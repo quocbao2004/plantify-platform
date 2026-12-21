@@ -160,6 +160,24 @@ const contract = { id: "c1", contract_code: "HD-001", status: "DRAFT", sign_dead
     signed_date: null } as const;
 
 describe("rental request", () => {
+  it("prefills personal details and delivery address from the profile", async () => {
+    vi.mocked(authApi.getMe).mockResolvedValue({
+      id: "u1",
+      email: "khach@plantify.vn",
+      full_name: "Nguyễn Văn B",
+      phone_number: "0901234567",
+      id_card: "079123456789",
+      ward_address: ward.fullAddress,
+      street_address: "12 Lê Lợi",
+    } as Awaited<ReturnType<typeof authApi.getMe>>);
+    renderAt("/rentals/new?plant=kim-tien&variant=v1");
+    expect(await screen.findByLabelText(/Số CCCD/)).toHaveValue("079123456789");
+    expect(screen.getByLabelText(/Họ và tên/)).toHaveValue("Nguyễn Văn B");
+    expect(screen.getByLabelText(/Email/)).toHaveValue("khach@plantify.vn");
+    expect(screen.getByLabelText(/Số điện thoại liên hệ/)).toHaveValue("0901234567");
+    expect(screen.getByText(new RegExp("12 Lê Lợi"))).toBeInTheDocument();
+  });
+
   it("estimates the deposit as the higher of one month and 30% of the sale price", () => {
     expect(estimateRentalDeposit(150_000, 600_000)).toBe(180_000);
     expect(estimateRentalDeposit(80_000, 250_000)).toBe(80_000);
@@ -307,10 +325,11 @@ describe("customer rentals", () => {
       pagination: { next: null, previous: null },
     });
     renderAt("/orders");
-    expect(await screen.findByText(/438\.750.*01\/01\/2027 - 31\/03\/2027/)).toBeInTheDocument();
-    expect(screen.getByText("Tiền thuê gia hạn 3 tháng:")).toBeInTheDocument();
-    expect(screen.getByText(/427\.500.*01\/04\/2027 - 30\/06\/2027/)).toBeInTheDocument();
-    expect(screen.queryByText("Tổng tiền thuê:")).not.toBeInTheDocument();
+    const first = (await screen.findByText("Tiền thuê kỳ đầu")).parentElement as HTMLElement;
+    expect(first).toHaveTextContent(/438\.750.*01\/01\/2027 - 31\/03\/2027/);
+    const extension = screen.getByText("Tiền thuê gia hạn 3 tháng").parentElement as HTMLElement;
+    expect(extension).toHaveTextContent(/427\.500.*01\/04\/2027 - 30\/06\/2027/);
+    expect(screen.queryByText("Tổng tiền thuê")).not.toBeInTheDocument();
   });
 
   it("cancels after confirmation, and only before the contract is signed", async () => {
@@ -343,6 +362,9 @@ describe("first payment", () => {
     in_progress: false,
     paid_at: null,
     can_pay: true,
+    can_choose_cod: true,
+    method: null,
+    cod: false,
   };
   const signed = (overrides: Partial<CustomerRentalOrder> = {}): CustomerRentalOrder => ({
     ...order,

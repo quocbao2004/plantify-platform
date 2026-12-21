@@ -122,6 +122,18 @@ function ReportSummary({ report }: { report: PlantDamageReport }) {
   );
 }
 
+/** yyyy-mm-dd theo giờ máy; `days` ngày làm việc kể từ hôm nay (bỏ Chủ nhật). */
+function workdayFromToday(days: number): string {
+  const date = new Date();
+  let left = days;
+  while (left > 0) {
+    date.setDate(date.getDate() + 1);
+    if (date.getDay() !== 0) left -= 1;
+  }
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 function DamageReportModal({ report, onClose }: { report: PlantDamageReport | null; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [cause, setCause] = useState<DamageCause>("NATURAL");
@@ -131,8 +143,13 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
   const [deliveryDate, setDeliveryDate] = useState("");
   const [response, setResponse] = useState("");
   const pending = report?.status === "PENDING_REVIEW";
+  // Nhân viên đã đánh giá tại chỗ thì quản lý chỉ xếp cây thay; biên bản cũ hoặc lúc thu hồi thì quản lý chọn.
+  const staffAssessed = Boolean(report?.cause && report?.severity);
+  const finalCause = (staffAssessed ? report?.cause : cause) as DamageCause;
+  const finalSeverity = (staffAssessed ? report?.severity : severity) as DamageSeverity;
   // Cây hư lúc thu hồi: hợp đồng đã kết thúc nên không đổi cây.
-  const needsReplacement = severity !== "MINOR" && !report?.at_return;
+  // Mục 4.6: chỉ hư do tự nhiên (nặng / chết) mới đổi cây miễn phí; hư do khách thì khách bồi thường.
+  const needsReplacement = finalCause === "NATURAL" && finalSeverity !== "MINOR" && !report?.at_return;
   const candidates = useQuery({
     queryKey: ["admin-damage-candidates", report?.id],
     queryFn: () => adminDamageApi.candidates(report?.id ?? ""),
@@ -158,7 +175,8 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
     setSeverity("MAJOR");
     setNotes("");
     setReplacement("");
-    setDeliveryDate("");
+    // Mặc định giao cây thay vào ngày làm việc kế tiếp.
+    setDeliveryDate(workdayFromToday(1));
     setResponse("");
     assess.reset();
     resolve.reset();
@@ -173,8 +191,20 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
   if (!report) return null;
   const error = assess.error ?? resolve.error;
   const compensation =
-    cause === "CUSTOMER" ? (Number(report.reference_price || 0) || 0) * (COMPENSATION_PERCENT[severity] / 100) : 0;
+    finalCause === "CUSTOMER"
+      ? (Number(report.reference_price || 0) || 0) * (COMPENSATION_PERCENT[finalSeverity] / 100)
+      : 0;
   const canSubmit = !needsReplacement || (replacement && deliveryDate);
+  const submit = (approve: boolean) =>
+    assess.mutate({
+      id: report.id,
+      cause: staffAssessed ? "" : cause,
+      severity: staffAssessed ? "" : severity,
+      notes: notes.trim(),
+      approve,
+      replacement_asset: approve && needsReplacement ? replacement : null,
+      delivery_date: approve && needsReplacement ? deliveryDate : null,
+    });
 
   return (
     <ModalCommon open onClose={onClose} title={T.MODAL_TITLE(report.asset_code)} className="w-full max-w-lg">
@@ -188,28 +218,46 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
 
         {pending ? (
           <>
-            <SelectCommon
-              id="damage-cause"
-              label={T.CAUSE}
-              value={cause}
-              onChange={(event) => setCause(event.target.value as DamageCause)}
-              options={T.CAUSE_OPTIONS}
-            />
-            <SelectCommon
-              id="damage-severity"
-              label={T.SEVERITY}
-              value={severity}
-              onChange={(event) => setSeverity(event.target.value as DamageSeverity)}
-              options={T.SEVERITY_OPTIONS}
-            />
-            <TextareaCommon
-              id="damage-notes"
-              label={T.NOTES}
-              rows={2}
-              maxLength={2000}
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-            />
+            {staffAssessed ? (
+              <>
+                <p className="rounded-lg border border-surface-200 bg-surface-50 p-2 text-xs text-surface-600">
+                  {needsReplacement ? T.STAFF_ASSESSED : T.STAFF_ASSESSED_NO_SWAP(finalCause === "CUSTOMER")}
+                </p>
+                <TextareaCommon
+                  id="damage-notes"
+                  label={needsReplacement ? T.ADMIN_NOTES : T.NOTES}
+                  rows={2}
+                  maxLength={2000}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                />
+              </>
+            ) : (
+              <>
+                <SelectCommon
+                  id="damage-cause"
+                  label={T.CAUSE}
+                  value={cause}
+                  onChange={(event) => setCause(event.target.value as DamageCause)}
+                  options={T.CAUSE_OPTIONS}
+                />
+                <SelectCommon
+                  id="damage-severity"
+                  label={T.SEVERITY}
+                  value={severity}
+                  onChange={(event) => setSeverity(event.target.value as DamageSeverity)}
+                  options={T.SEVERITY_OPTIONS}
+                />
+                <TextareaCommon
+                  id="damage-notes"
+                  label={needsReplacement ? T.NOTES_OR_REASON : T.NOTES}
+                  rows={2}
+                  maxLength={2000}
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                />
+              </>
+            )}
             {needsReplacement ? (
               candidates.data?.length === 0 ? (
                 <p className="text-xs text-rose-600">{T.NO_CANDIDATE}</p>
@@ -229,17 +277,21 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
                     id="damage-delivery-date"
                     type="date"
                     label={T.DELIVERY_DATE}
+                    min={workdayFromToday(0)}
+                    max={workdayFromToday(3)}
                     value={deliveryDate}
                     onChange={(event) => setDeliveryDate(event.target.value)}
                   />
                 </>
               )
             ) : (
-              <p className="text-xs text-surface-600">{report.at_return ? T.AT_RETURN_NOTE : T.MINOR_NOTE}</p>
+              <p className="text-xs text-surface-600">
+                {report.at_return ? T.AT_RETURN_NOTE : finalCause === "CUSTOMER" ? T.CUSTOMER_NO_SWAP_NOTE : T.MINOR_NOTE}
+              </p>
             )}
-            {cause === "CUSTOMER" ? (
+            {finalCause === "CUSTOMER" ? (
               <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
-                {T.COMPENSATION_PREVIEW(formatCurrencyVND(compensation), COMPENSATION_PERCENT[severity])}
+                {T.COMPENSATION_PREVIEW(formatCurrencyVND(compensation), COMPENSATION_PERCENT[finalSeverity])}
               </p>
             ) : null}
           </>
@@ -260,26 +312,39 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
           </p>
         ) : null}
 
+        {pending && needsReplacement && (!notes.trim() || !canSubmit) ? (
+          <p className="text-right text-xs text-surface-500">
+            {[!canSubmit ? T.APPROVE_NEEDS : "", !notes.trim() ? T.REJECT_NEEDS_REASON : ""].filter(Boolean).join(" · ")}
+          </p>
+        ) : null}
         <div className="flex flex-wrap justify-end gap-2 border-t border-surface-200 pt-3">
           <ButtonCommon size="sm" variant="outline" onClick={onClose}>
             {LABELS.common.CLOSE}
           </ButtonCommon>
-          {pending ? (
-            <ButtonCommon
-              size="sm"
-              disabled={!canSubmit}
-              isLoading={assess.isPending}
-              onClick={() =>
-                assess.mutate({
-                  id: report.id,
-                  cause,
-                  severity,
-                  notes: notes.trim(),
-                  replacement_asset: needsReplacement ? replacement : null,
-                  delivery_date: needsReplacement ? deliveryDate : null,
-                })
-              }
-            >
+          {pending && needsReplacement ? (
+            <>
+              {/* Không duyệt: không đổi cây, chỉ tính bồi thường nếu do khách. Cần ghi lý do. */}
+              <ButtonCommon
+                size="sm"
+                variant="outline"
+                disabled={!notes.trim()}
+                title={notes.trim() ? undefined : T.REJECT_NEEDS_REASON}
+                isLoading={assess.isPending && assess.variables?.approve === false}
+                onClick={() => submit(false)}
+              >
+                {T.REJECT}
+              </ButtonCommon>
+              <ButtonCommon
+                size="sm"
+                disabled={!canSubmit}
+                isLoading={assess.isPending && assess.variables?.approve !== false}
+                onClick={() => submit(true)}
+              >
+                {T.APPROVE}
+              </ButtonCommon>
+            </>
+          ) : pending ? (
+            <ButtonCommon size="sm" isLoading={assess.isPending} onClick={() => submit(true)}>
               {T.SUBMIT}
             </ButtonCommon>
           ) : null}

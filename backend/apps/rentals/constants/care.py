@@ -19,3 +19,6 @@ REPORT_NOT_WAITING_ERROR = "Phiếu chăm sóc này không còn chờ khách xá
 FEEDBACK_REQUIRED_ERROR = "Vui lòng cho biết vấn đề của lượt chăm sóc."
 ISSUE_FROM_FEEDBACK = "Khách phản hồi phiếu {task}: {feedback}"
 ISSUE_CONTRACT_NOT_ACTIVE_ERROR = "Chỉ báo cây yếu khi hợp đồng đang hiệu lực."
+DAMAGE_CAUSE_REQUIRED_ERROR = "Chọn nguyên nhân cây bị hư hại."
+DAMAGE_SEVERITY_REQUIRED_ERROR = "Chọn mức độ hư hại."
+DAMAGE_NOTES_REQUIRED_ERROR = "Ghi kết luận (kèm căn cứ nếu do khách)."

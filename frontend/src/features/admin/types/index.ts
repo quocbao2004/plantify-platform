@@ -115,6 +115,7 @@ export interface AdminCategory {
   name: string;
   slug: string;
   description?: string;
+  image_url?: string;
   is_active: boolean;
   sort_order?: number;
   plants_count?: number;
@@ -125,6 +126,7 @@ export interface AdminCategory {
 export interface CreateAdminCategoryPayload {
   name: string;
   description?: string;
+  image_url?: string;
   is_active?: boolean;
   sort_order?: number;
 }
@@ -132,6 +134,7 @@ export interface CreateAdminCategoryPayload {
 export interface UpdateAdminCategoryPayload {
   name?: string;
   description?: string;
+  image_url?: string;
   is_active?: boolean;
   sort_order?: number;
 }
@@ -149,6 +152,8 @@ export interface AdminPlantDetailItem {
   sale_price?: number | string | null;
   rental_price?: number | string | null;
   stock_quantity: number;
+  assets_count?: number;
+  available_assets_count?: number;
   status: string;
   description?: string;
   media?: Array<{
@@ -159,6 +164,8 @@ export interface AdminPlantDetailItem {
 }
 
 export type AdminPlantServiceType = "BUY_ONLY" | "RENT_ONLY" | "BOTH";
+export type AdminPlantCareLevel = "" | "EASY" | "MODERATE" | "DIFFICULT";
+export type AdminPlantLightRequirement = "" | "LOW_LIGHT" | "MEDIUM_LIGHT" | "BRIGHT_DIRECT";
 
 export interface AdminPlant {
   id: string;
@@ -168,6 +175,8 @@ export interface AdminPlant {
   slug: string;
   description?: string;
   care_guide?: string;
+  care_level?: AdminPlantCareLevel;
+  light_requirement?: AdminPlantLightRequirement;
   service_type?: AdminPlantServiceType;
   service_type_display?: string;
   can_buy?: boolean;
@@ -199,11 +208,24 @@ export interface AdminPlantQueryParams {
   page_size?: number;
 }
 
+/** Một size gửi lên khi lưu cây: có `id` là sửa, không có là thêm mới. */
+export interface AdminPlantVariantInput {
+  id?: string;
+  size: string;
+  height?: number | null;
+  sale_price: number;
+  rental_price: number;
+  stock_quantity: number;
+}
+
 export interface CreateAdminPlantPayload {
+  variant_items?: AdminPlantVariantInput[];
   name: string;
   category: string;
   description?: string;
   care_guide?: string;
+  care_level?: AdminPlantCareLevel;
+  light_requirement?: AdminPlantLightRequirement;
   service_type?: AdminPlantServiceType;
   is_active?: boolean;
   primary_image?: string;
@@ -213,10 +235,13 @@ export interface CreateAdminPlantPayload {
 }
 
 export interface UpdateAdminPlantPayload {
+  variant_items?: AdminPlantVariantInput[];
   name?: string;
   category?: string;
   description?: string;
   care_guide?: string;
+  care_level?: AdminPlantCareLevel;
+  light_requirement?: AdminPlantLightRequirement;
   service_type?: AdminPlantServiceType;
   is_active?: boolean;
   primary_image?: string;
@@ -299,7 +324,10 @@ export interface UpdateAdminReturnPayload {
 
 // ─── Plant Asset (Mã định danh từng cây cảnh & QR) ─────────────────────────
 
-export type AssetStatus = "AVAILABLE" | "RENTED" | "MAINTENANCE" | "RESERVED" | "RETIRED";
+export type AssetStatus = "AVAILABLE" | "RENTED" | "MAINTENANCE" | "RESERVED" | "RETIRED" | "SOLD";
+
+/** Trạng thái quản lý được đổi tay; các trạng thái khác do luồng đơn thuê cập nhật. */
+export const MANUAL_ASSET_STATUSES: readonly AssetStatus[] = ["AVAILABLE", "MAINTENANCE", "RETIRED"];
 export type AssetHealthCondition = "EXCELLENT" | "FAIR" | "NEEDS_CARE" | "DAMAGED";
 
 export interface AdminPlantAsset {
@@ -376,6 +404,7 @@ export interface BatchGenerateAssetsPayload {
 }
 
 export interface UpdateAdminPlantAssetPayload {
+  plant_detail?: string;
   status?: AssetStatus;
   health_condition?: AssetHealthCondition;
   current_location?: string;
@@ -548,6 +577,9 @@ export interface CarePlantCheck {
   health_status_display?: string;
   photo: string;
   notes: string;
+  /** Cây hư hại: nhân viên đánh giá nguyên nhân và mức độ tại chỗ. */
+  damage_cause?: "NATURAL" | "CUSTOMER" | "";
+  damage_severity?: "MINOR" | "MAJOR" | "LOST" | "";
   updated_at: string;
 }
 export type MaintenanceHealthStatus = "GOOD" | "NEEDS_CARE" | "DAMAGED";
@@ -586,6 +618,8 @@ export interface AdminMaintenanceTask {
   customer_responded_at?: string | null;
   /** Quá thời điểm này mà khách chưa phản hồi thì phiếu tự xác nhận. */
   confirm_deadline?: string | null;
+  /** Người nên phụ trách: nhân viên đã giao cây cho hợp đồng (chưa giao thì người chăm các chuyến trước). */
+  suggested_staff?: string | null;
   created_at: string;
   updated_at: string;
 }

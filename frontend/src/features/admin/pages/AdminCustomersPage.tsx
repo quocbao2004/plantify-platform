@@ -12,7 +12,6 @@ import {
   Calendar,
   RefreshCw,
   Truck,
-  Wrench,
   SlidersHorizontal,
   UserPlus,
 } from "lucide-react";
@@ -116,7 +115,7 @@ export const AdminCustomersPage: React.FC = () => {
     setEditFormData({
       full_name: user.full_name || "",
       phone: user.phone || "",
-      role: user.role || (activeTab === "CUSTOMERS" ? "CUSTOMER" : "STAFF"),
+      role: user.role || (activeTab === "CUSTOMERS" ? "CUSTOMER" : "DELIVERY"),
       is_active: user.is_active,
     });
     setEditErrors({});
@@ -230,18 +229,6 @@ export const AdminCustomersPage: React.FC = () => {
           color: "bg-amber-50 text-amber-700 border-amber-200/70",
           icon: <Truck className="w-3 h-3 text-amber-600" />,
         };
-      case "WARRANTY":
-        return {
-          label: LABELS.admin.CUSTOMERS_ROLE_WARRANTY,
-          color: "bg-teal-50 text-teal-700 border-teal-200/70",
-          icon: <Wrench className="w-3 h-3 text-teal-600" />,
-        };
-      case "STAFF":
-        return {
-          label: LABELS.admin.CUSTOMERS_ROLE_STAFF,
-          color: "bg-blue-50 text-blue-700 border-blue-200/70",
-          icon: <Shield className="w-3 h-3 text-blue-600" />,
-        };
       case "CUSTOMER":
       default:
         return {
@@ -254,17 +241,13 @@ export const AdminCustomersPage: React.FC = () => {
 
   const staffRoleFilterOptions: readonly SelectOption[] = [
     { value: "ALL", label: LABELS.admin.CUSTOMERS_ROLE_ALL },
-    { value: "STAFF", label: LABELS.admin.CUSTOMERS_ROLE_STAFF },
     { value: "DELIVERY", label: LABELS.admin.CUSTOMERS_ROLE_DELIVERY },
-    { value: "WARRANTY", label: LABELS.admin.CUSTOMERS_ROLE_WARRANTY },
     { value: "ADMIN", label: LABELS.admin.CUSTOMERS_ROLE_ADMIN },
   ];
 
   const roleEditOptions: readonly SelectOption[] = [
     { value: "CUSTOMER", label: LABELS.admin.CUSTOMERS_ROLE_CUSTOMER },
-    { value: "STAFF", label: LABELS.admin.CUSTOMERS_ROLE_STAFF },
     { value: "DELIVERY", label: LABELS.admin.CUSTOMERS_ROLE_DELIVERY },
-    { value: "WARRANTY", label: LABELS.admin.CUSTOMERS_ROLE_WARRANTY },
     { value: "ADMIN", label: LABELS.admin.CUSTOMERS_ROLE_ADMIN },
   ];
 
@@ -826,7 +809,7 @@ export const AdminCustomersPage: React.FC = () => {
 
       <AdminCreateUserModal
         open={isCreateModalOpen}
-        defaultRole={activeTab === "STAFF" ? "STAFF" : "CUSTOMER"}
+        defaultRole={activeTab === "STAFF" ? "DELIVERY" : "CUSTOMER"}
         isLoading={isCreatingUser}
         roleOptions={roleEditOptions}
         onClose={() => setIsCreateModalOpen(false)}

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { LABELS } from "@/constants/labels";
-import { VALIDATION_MESSAGES } from "@/constants/messages";
+import { MESSAGES, VALIDATION_MESSAGES } from "@/constants/messages";
 import { ModalCommon } from "@/components/common/ModalCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
@@ -8,6 +8,7 @@ import { TextareaCommon } from "@/components/common/TextareaCommon";
 import { CheckboxCommon } from "@/components/common/CheckboxCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { AdminCategory, CreateAdminCategoryPayload } from "../types";
+import { adminPlantsApi } from "../api/adminPlantsApi";
 
 interface AdminCategoryFormModalProps {
   category: AdminCategory | null; // null means create mode, object means edit mode
@@ -29,6 +30,7 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
   const [formData, setFormData] = useState<CreateAdminCategoryPayload>({
     name: "",
     description: "",
+    image_url: "",
     sort_order: 0,
     is_active: true,
   });
@@ -36,12 +38,17 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
   const [errors, setErrors] = useState<{
     name?: string;
   }>({});
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+  const [failedPreview, setFailedPreview] = useState("");
 
   useEffect(() => {
     if (category) {
       setFormData({
         name: category.name || "",
         description: category.description || "",
+        image_url: category.image_url || "",
         sort_order: category.sort_order ?? 0,
         is_active: category.is_active,
       });
@@ -49,12 +56,39 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
       setFormData({
         name: "",
         description: "",
+        image_url: "",
         sort_order: 0,
         is_active: true,
       });
     }
     setErrors({});
+    setImageError(null);
+    setFailedPreview("");
   }, [category, open]);
+
+  const handleImageUpload = async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      setImageError(MESSAGES.IMAGE_TYPE_INVALID);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setImageError(MESSAGES.IMAGE_SIZE_EXCEEDED);
+      return;
+    }
+    setImageError(null);
+    setIsUploading(true);
+    try {
+      const result = await adminPlantsApi.uploadImage(file);
+      const url = result.url || result.relative_url;
+      if (!url) throw new Error(MESSAGES.IMAGE_UPLOAD_FAILED);
+      setFormData((prev) => ({ ...prev, image_url: url }));
+      setFailedPreview("");
+    } catch {
+      setImageError(MESSAGES.IMAGE_UPLOAD_FAILED);
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +107,7 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
       ...formData,
       name: formData.name.trim(),
       description: formData.description?.trim() || "",
+      image_url: formData.image_url?.trim() || "",
       sort_order: Number(formData.sort_order) || 0,
     });
   };
@@ -131,6 +166,59 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
           className="w-full text-xs"
         />
 
+        {/* Ảnh danh mục */}
+        <div className="space-y-2">
+          <TextFieldCommon
+            label={LABELS.admin.CATEGORIES_FORM_IMAGE}
+            placeholder={LABELS.admin.CATEGORIES_FORM_IMAGE_PLACEHOLDER}
+            value={formData.image_url || ""}
+            maxLength={500}
+            disabled={isLoading || isUploading}
+            onChange={(event) => {
+              setFormData((prev) => ({ ...prev, image_url: event.target.value }));
+              setImageError(null);
+              setFailedPreview("");
+            }}
+            error={imageError || undefined}
+          />
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void handleImageUpload(file);
+              event.target.value = "";
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <ButtonCommon type="button" variant="outline" size="sm" isLoading={isUploading}
+              disabled={isLoading || isUploading} onClick={() => fileInputRef.current?.click()}>
+              {LABELS.admin.CATEGORIES_FORM_IMAGE_UPLOAD}
+            </ButtonCommon>
+            {formData.image_url && (
+              <ButtonCommon type="button" variant="ghost" size="sm" disabled={isLoading || isUploading}
+                onClick={() => {
+                  setFormData((prev) => ({ ...prev, image_url: "" }));
+                  setImageError(null);
+                  setFailedPreview("");
+                }}>
+                {LABELS.admin.CATEGORIES_FORM_IMAGE_REMOVE}
+              </ButtonCommon>
+            )}
+          </div>
+          {formData.image_url?.trim() && failedPreview !== formData.image_url.trim() && (
+            <img src={formData.image_url.trim()} alt={LABELS.admin.CATEGORIES_FORM_IMAGE_PREVIEW}
+              className="h-24 w-24 rounded-lg border border-surface-200 object-cover"
+              onError={() => setFailedPreview(formData.image_url?.trim() || "")}
+            />
+          )}
+          {failedPreview && (
+            <p className="text-xs text-red-600">{MESSAGES.IMAGE_URL_INVALID}</p>
+          )}
+        </div>
+
         {/* Trạng thái hoạt động */}
         <div className="pt-1">
           <CheckboxCommon
@@ -148,7 +236,7 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
             variant="outline"
             type="button"
             onClick={onClose}
-            disabled={isLoading}
+            disabled={isLoading || isUploading}
           >
             {LABELS.admin.CATEGORIES_FORM_CANCEL}
           </ButtonCommon>
@@ -156,7 +244,7 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
             variant="brand"
             type="submit"
             isLoading={isLoading}
-            disabled={isLoading}
+            disabled={isLoading || isUploading}
           >
             {LABELS.admin.CATEGORIES_FORM_SAVE}
           </ButtonCommon>

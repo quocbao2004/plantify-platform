@@ -10,6 +10,7 @@ import { ForgotPasswordPage, LoginPage, ProfilePage, RegisterPage, ResetPassword
 import { CartPage } from "@/features/cart";
 import { CheckoutPage } from "@/features/checkout";
 import { OrderListPage } from "@/features/orders";
+import { PaymentHistoryPage } from "@/features/payments";
 import { RentalListPage, RentalRequestPage } from "@/features/rentals";
 import { StaffTasksPage } from "@/features/staff";
 import {
@@ -26,6 +27,7 @@ import {
   AdminDamageReportsPage,
   AdminExtensionsPage,
   AdminInvoicesPage,
+  AdminBuyoutsPage,
   AdminReviewsPage,
   AdminRentalReportPage,
   AdminClosingsPage,
@@ -73,6 +75,7 @@ export const router = createBrowserRouter([
         children: [
           { path: "checkout", element: <CheckoutPage /> },
           { path: "orders", element: <OrderListPage /> },
+          { path: "payments/history", element: <PaymentHistoryPage /> },
           { path: "rentals/new", element: <RentalRequestPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],
@@ -108,6 +111,7 @@ export const router = createBrowserRouter([
               { path: "damage", element: <AdminDamageReportsPage /> },
               { path: "extensions", element: <AdminExtensionsPage /> },
               { path: "invoices", element: <AdminInvoicesPage /> },
+              { path: "buyouts", element: <AdminBuyoutsPage /> },
               { path: "rental-report", element: <AdminRentalReportPage /> },
               { path: "closings", element: <AdminClosingsPage /> },
               { path: "rentals", element: <AdminRentalsPage /> },

@@ -53,9 +53,9 @@ class Command(BaseCommand):
 
     def _loop(self, horizon_days: int, at: time):
         self.stdout.write(f"Lịch cho thuê chạy nền: mỗi ngày lúc {at:%H:%M}. Ctrl+C để dừng.")
-        # Máy tắt qua giờ chạy thì bật lên chạy bù ngay lượt hôm nay.
-        self._report(run_scheduled_once_today(assign_horizon_days=horizon_days))
         try:
+            # Máy tắt qua giờ chạy thì bật lên chạy bù ngay lượt hôm nay.
+            self._report(run_scheduled_once_today(assign_horizon_days=horizon_days))
             while True:
                 wake = next_run_at(timezone.now(), at)
                 self.stdout.write(f"Lượt kế tiếp: {wake:%d/%m/%Y %H:%M}.")

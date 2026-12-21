@@ -1,6 +1,20 @@
 import { LABELS } from "@/constants/labels";
 import { BadgeVariant } from "@/components/common/BadgeCommon";
 
+export const ADMIN_PLANT_LIGHT_OPTIONS = [
+  { value: "", label: LABELS.admin.PLANTS_FORM_ATTRIBUTE_UNSET },
+  { value: "LOW_LIGHT", label: LABELS.admin.PLANTS_LIGHT_LOW },
+  { value: "MEDIUM_LIGHT", label: LABELS.admin.PLANTS_LIGHT_MEDIUM },
+  { value: "BRIGHT_DIRECT", label: LABELS.admin.PLANTS_LIGHT_DIRECT },
+] as const;
+
+export const ADMIN_PLANT_CARE_OPTIONS = [
+  { value: "", label: LABELS.admin.PLANTS_FORM_ATTRIBUTE_UNSET },
+  { value: "EASY", label: LABELS.admin.PLANTS_CARE_EASY },
+  { value: "MODERATE", label: LABELS.admin.PLANTS_CARE_MODERATE },
+  { value: "DIFFICULT", label: LABELS.admin.PLANTS_CARE_DIFFICULT },
+] as const;
+
 export interface PlantStatusConfig {
   label: string;
   variant: BadgeVariant;

@@ -52,9 +52,11 @@ export interface ReplacementCandidate {
 }
 
 export interface AssessDamagePayload {
-  cause: DamageCause;
-  severity: DamageSeverity;
+  cause: DamageCause | "";
+  severity: DamageSeverity | "";
   notes: string;
+  /** false: không đổi cây, chỉ tính bồi thường nếu do khách. */
+  approve?: boolean;
   replacement_asset?: string | null;
   delivery_date?: string | null;
 }

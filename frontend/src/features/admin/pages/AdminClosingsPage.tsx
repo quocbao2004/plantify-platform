@@ -356,6 +356,28 @@ function ManualRefundModal({ settlement, onClose }: { settlement: DepositSettlem
           <p className="font-semibold text-surface-900">
             {T.REFUND}: {money(settlement.refund_amount)}
           </p>
+          {settlement.refund_account_number ? (
+            <section
+              aria-label={T.CUSTOMER_ACCOUNT}
+              className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3"
+            >
+              <p className="font-medium text-emerald-900">{T.CUSTOMER_ACCOUNT}</p>
+              <dl className="space-y-1">
+                <Line label={T.ACCOUNT_BANK} value={settlement.refund_bank_name ?? ""} />
+                <Line label={T.ACCOUNT_NUMBER} value={settlement.refund_account_number} strong />
+                <Line label={T.ACCOUNT_HOLDER} value={settlement.refund_account_holder ?? ""} />
+              </dl>
+              {settlement.refund_account_updated_at ? (
+                <p className="text-xs text-surface-500">
+                  {T.ACCOUNT_UPDATED(formatDateTime(settlement.refund_account_updated_at))}
+                </p>
+              ) : null}
+            </section>
+          ) : (
+            <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
+              {T.NO_CUSTOMER_ACCOUNT}
+            </p>
+          )}
           <ProofImageUploader
             id="refund-receipt"
             label={T.RECEIPT}

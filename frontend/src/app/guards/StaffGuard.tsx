@@ -3,7 +3,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import { UserRole } from "@/types";
 
-const ALLOWED_STAFF_ROLES: readonly UserRole[] = ["STAFF", "DELIVERY", "WARRANTY", "ADMIN"];
+const ALLOWED_STAFF_ROLES: readonly UserRole[] = ["DELIVERY", "ADMIN"];
 
 export const StaffGuard: React.FC = () => {
   const { user, isAuthenticated } = useAuthStore();

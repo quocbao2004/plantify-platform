@@ -19,6 +19,7 @@ import {
   ArrowRight,
   Inbox,
   ClipboardCheck,
+  ReceiptText,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
@@ -165,7 +166,14 @@ export function Header() {
                     <ShoppingBag size={16} className="text-surface-500" />
                     <span>{LABELS.navigation.ORDERS}</span>
                   </LinkCommon>
-                  {user && ["STAFF", "DELIVERY", "WARRANTY", "ADMIN"].includes(user.role) ? (
+                  <LinkCommon
+                    to={APP_ROUTES.PAYMENT_HISTORY}
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-surface-700 hover:text-brand hover:bg-brand-sage/50 transition-colors w-full"
+                  >
+                    <ReceiptText size={16} className="text-surface-500" />
+                    <span>{LABELS.paymentHistory.NAV}</span>
+                  </LinkCommon>
+                  {user && ["DELIVERY", "ADMIN"].includes(user.role) ? (
                     <LinkCommon
                       to={APP_ROUTES.STAFF_TASKS}
                       className="flex w-full items-center gap-3 px-4 py-2 text-sm text-surface-700 transition-colors hover:bg-brand-sage/50 hover:text-brand"
@@ -263,6 +271,7 @@ export function Header() {
                   {LABELS.navigation.PROFILE}
                 </LinkCommon>
                 <LinkCommon to="/orders">{LABELS.navigation.ORDERS}</LinkCommon>
+                <LinkCommon to={APP_ROUTES.PAYMENT_HISTORY}>{LABELS.paymentHistory.NAV}</LinkCommon>
                 <ButtonCommon
                   variant="unstyled"
                   type="button"

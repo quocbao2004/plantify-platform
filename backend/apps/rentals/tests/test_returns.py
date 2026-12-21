@@ -386,3 +386,68 @@ class RefundTests(RecallTestCase):
 
     def test_customer_cannot_refund(self):
         self.assertEqual(self.client.post(self.manual_url, {"receipt_image": "x"}, format="json").status_code, 403)
+
+
+class RefundAccountTests(RecallTestCase):
+    """The customer gives a bank account so the store can transfer the deposit when VNPay cannot refund it."""
+
+    def setUp(self):
+        super().setUp()
+        self.recall()
+        self.confirm()
+        self.settle()
+        self.account_url = self.url("rental-contract-refund-account", self.contract.pk)
+        self.account = {"bank_name": " Vietcombank ", "account_number": "0123 456 789", "account_holder": "nguyen  van a"}
+
+    def test_customer_saves_and_changes_the_account(self):
+        response = self.client.put(self.account_url, self.account, format="json")
+        self.assertEqual(response.status_code, 200, response.data)
+        settlement = response.data["settlement"]
+        self.assertEqual(settlement["refund_bank_name"], "Vietcombank")
+        self.assertEqual(settlement["refund_account_number"], "0123456789")
+        self.assertEqual(settlement["refund_account_holder"], "NGUYEN VAN A")
+        self.assertIsNotNone(settlement["refund_account_updated_at"])
+
+        changed = {**self.account, "account_number": "999888777"}
+        self.assertEqual(self.client.put(self.account_url, changed, format="json").status_code, 200)
+        self.assertEqual(self.settlement().refund_account_number, "999888777")
+
+    def test_account_number_must_be_digits(self):
+        for number in ("12345", "12ab5678", "1" * 21):
+            bad = {**self.account, "account_number": number}
+            self.assertEqual(self.client.put(self.account_url, bad, format="json").status_code, 400, number)
+        self.assertEqual(self.settlement().refund_account_number, "")
+
+    def test_admin_sees_the_account(self):
+        self.client.put(self.account_url, self.account, format="json")
+        rows = self.admin_client.get(self.url("closing-list")).data["data"]
+        self.assertEqual(rows[0]["settlement"]["refund_account_number"], "0123456789")
+
+    def test_locked_once_refunded(self):
+        self.admin_client.post(
+            self.url("settlement-refund-manual", self.settlement().pk),
+            {"receipt_image": "https://img.example/bienlai.jpg"},
+            format="json",
+        )
+        self.assertEqual(self.client.put(self.account_url, self.account, format="json").status_code, 409)
+
+    def test_only_the_owner(self):
+        self.assertEqual(self.admin_client.put(self.account_url, self.account, format="json").status_code, 404)
+        self.client.force_authenticate(self.other)
+        self.assertEqual(self.client.put(self.account_url, self.account, format="json").status_code, 404)
+
+    @patch("apps.payments.services.vnpay_refund.urlopen")
+    def test_failed_vnpay_refund_asks_for_the_account(self, urlopen):
+        from apps.notifications.models import Notification
+
+        urlopen.return_value = vnpay_answer(vnp_ResponseCode="95", vnp_Message="Refund refused")
+        refund_url = self.url("settlement-refund-vnpay", self.settlement().pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.admin_client.post(refund_url).status_code, 400)
+        asked = Notification.objects.filter(user=self.order.user, title__contains="tài khoản ngân hàng")
+        self.assertEqual(asked.count(), 1)
+
+        self.client.put(self.account_url, self.account, format="json")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.admin_client.post(refund_url)
+        self.assertEqual(asked.count(), 1)

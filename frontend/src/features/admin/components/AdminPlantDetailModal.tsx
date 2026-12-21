@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Leaf,
   Tag,
@@ -11,20 +11,43 @@ import {
   QrCode,
   Sparkles,
   MapPin,
+  Sun,
+  Droplets,
+  Search,
+  X,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ModalCommon } from "@/components/common/ModalCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
-import { BadgeCommon, type BadgeVariant } from "@/components/common/BadgeCommon";
+import { BadgeCommon } from "@/components/common/BadgeCommon";
+import { SelectCommon } from "@/components/common/SelectCommon";
+import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { AdminPlant, AdminPlantAsset } from "../types";
 import {
   ADMIN_PLANT_STATUS_CONFIG,
   ADMIN_PLANT_SERVICE_TYPE_CONFIG,
+  ADMIN_PLANT_LIGHT_OPTIONS,
+  ADMIN_PLANT_CARE_OPTIONS,
 } from "../constants/plants";
 import { useAdminAssets, useBatchGenerateAssets } from "../hooks/useAdminAssets";
 import { AdminPlantAssetQRModal } from "./AdminPlantAssetQRModal";
 import { AdminBatchGenerateAssetsModal } from "./AdminBatchGenerateAssetsModal";
+import { sortDetailsBySize } from "./AdminPlantVariantsEditor";
+import { AdminPlantAssetEditModal } from "./AdminPlantAssetEditModal";
+import {
+  ASSET_HEALTHS, ASSET_HEALTH_LABELS, ASSET_HEALTH_TONE,
+  ASSET_STATUSES, ASSET_STATUS_CONFIG, ASSETS_PAGE_SIZE,
+} from "../constants/assets";
+
+const T = LABELS.adminAssets;
+const ALL_OPTION = { value: "ALL", label: T.ALL };
+const STATUS_OPTIONS = [ALL_OPTION, ...ASSET_STATUSES.map((value) => ({
+  value, label: ASSET_STATUS_CONFIG[value].label,
+}))];
+const HEALTH_OPTIONS = [ALL_OPTION, ...ASSET_HEALTHS.map((value) => ({
+  value, label: ASSET_HEALTH_LABELS[value],
+}))];
 
 interface AdminPlantDetailModalProps {
   plant: AdminPlant | null;
@@ -41,16 +64,57 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
 }) => {
   const [selectedAssetForQR, setSelectedAssetForQR] = useState<AdminPlantAsset | null>(null);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
+  const [editingAsset, setEditingAsset] = useState<AdminPlantAsset | null>(null);
+  const [assetSearch, setAssetSearch] = useState("");
+  const [assetStatus, setAssetStatus] = useState("ALL");
+  const [assetHealth, setAssetHealth] = useState("ALL");
+  const [assetSize, setAssetSize] = useState("ALL");
+  const [assetPage, setAssetPage] = useState(1);
+
+  useEffect(() => {
+    setAssetSearch("");
+    setAssetStatus("ALL");
+    setAssetHealth("ALL");
+    setAssetSize("ALL");
+    setAssetPage(1);
+  }, [plant?.id, open]);
 
   // Fetch danh sách các cây cảnh định danh thuộc plant này
-  const { data: assetsData, refetch: refetchAssets } = useAdminAssets(
-    plant?.id ? { plant_id: plant.id } : undefined
+  const { data: assetsData, refetch: refetchAssets, isLoading: assetsLoading, isError: assetsError } = useAdminAssets(
+    {
+      plant_id: plant?.id,
+      search: assetSearch.trim() || undefined,
+      status: assetStatus === "ALL" ? undefined : assetStatus,
+      health: assetHealth === "ALL" ? undefined : assetHealth,
+      detail_id: assetSize === "ALL" ? undefined : assetSize,
+      page: assetPage,
+      page_size: ASSETS_PAGE_SIZE,
+      ordering: "code",
+    },
+    Boolean(plant?.id && open)
   );
   const { mutate: batchGenerate, isPending: isGenerating } = useBatchGenerateAssets();
 
   if (!plant) return null;
 
   const assets = assetsData?.results ?? [];
+  const assetCount = assetsData?.count ?? 0;
+  const assetPages = Math.max(1, Math.ceil(assetCount / ASSETS_PAGE_SIZE));
+  const hasAssetFilters = Boolean(assetSearch.trim() || assetStatus !== "ALL" || assetHealth !== "ALL" || assetSize !== "ALL");
+  const clearAssetFilters = () => {
+    setAssetSearch("");
+    setAssetStatus("ALL");
+    setAssetHealth("ALL");
+    setAssetSize("ALL");
+    setAssetPage(1);
+  };
+  const details = sortDetailsBySize(plant.details ?? []);
+  const serviceType = plant.service_type || "BOTH";
+  const canRent = serviceType !== "BUY_ONLY";
+  const priceLabel =
+    serviceType === "RENT_ONLY"
+      ? LABELS.admin.PLANTS_VARIANTS_PLANT_VALUE
+      : LABELS.admin.PLANTS_VARIANTS_SALE_PRICE;
 
   const statusConfig = plant.is_active
     ? ADMIN_PLANT_STATUS_CONFIG.ACTIVE
@@ -70,53 +134,6 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
         refetchAssets();
       },
     });
-  };
-
-  const getAssetStatusVariant = (status: string): BadgeVariant => {
-    switch (status) {
-      case "AVAILABLE":
-        return "success";
-      case "RENTED":
-        return "info";
-      case "MAINTENANCE":
-        return "warning";
-      case "RETIRED":
-        return "error";
-      default:
-        return "default";
-    }
-  };
-
-  const getAssetStatusLabel = (status: string) => {
-    switch (status) {
-      case "AVAILABLE":
-        return LABELS.admin.ASSETS_STATUS_AVAILABLE;
-      case "RENTED":
-        return LABELS.admin.ASSETS_STATUS_RENTED;
-      case "MAINTENANCE":
-        return LABELS.admin.ASSETS_STATUS_MAINTENANCE;
-      case "RESERVED":
-        return LABELS.admin.ASSETS_STATUS_RESERVED;
-      case "RETIRED":
-        return LABELS.admin.ASSETS_STATUS_RETIRED;
-      default:
-        return status;
-    }
-  };
-
-  const getAssetHealthLabel = (health: string) => {
-    switch (health) {
-      case "EXCELLENT":
-        return LABELS.admin.ASSETS_HEALTH_EXCELLENT;
-      case "FAIR":
-        return LABELS.admin.ASSETS_HEALTH_FAIR;
-      case "NEEDS_CARE":
-        return LABELS.admin.ASSETS_HEALTH_NEEDS_CARE;
-      case "DAMAGED":
-        return LABELS.admin.ASSETS_HEALTH_DAMAGED;
-      default:
-        return health;
-    }
   };
 
   return (
@@ -183,37 +200,88 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Pricing & Key Attributes Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-3.5 rounded-xl border border-surface-200/80 bg-white space-y-1">
-              <span className="text-[11px] font-semibold text-surface-400 uppercase tracking-wider flex items-center gap-1">
-                <DollarSign className="w-3.5 h-3.5" />
-                {LABELS.admin.PLANTS_COL_PRICE}
-              </span>
-              <p className="text-base font-bold text-brand-dark font-serif">
-                {formatCurrencyVND(plant.sale_price ?? 0)}
+          {/* Giá & tồn kho theo từng size */}
+          <div className="space-y-2">
+            <h4 className="text-[11px] font-semibold text-surface-400 uppercase tracking-wider flex items-center gap-1">
+              <Layers className="w-3.5 h-3.5" />
+              {LABELS.admin.PLANTS_VARIANTS_TITLE}
+              <BadgeCommon variant="default" size="sm">
+                {LABELS.admin.PLANTS_VARIANTS_COUNT(details.length)}
+              </BadgeCommon>
+            </h4>
+            {details.length > 0 ? (
+              <div className="border border-surface-200 rounded-xl overflow-hidden bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-surface-50 border-b border-surface-200/80 text-surface-500 font-semibold uppercase tracking-wider text-[11px]">
+                      <th className="py-2.5 px-3">{LABELS.admin.PLANTS_VARIANTS_SIZE}</th>
+                      <th className="py-2.5 px-3">{LABELS.admin.PLANTS_VARIANTS_HEIGHT}</th>
+                      <th className="py-2.5 px-3 text-right">
+                        <span className="inline-flex items-center gap-1">
+                          <DollarSign className="w-3.5 h-3.5" />
+                          {priceLabel}
+                        </span>
+                      </th>
+                      {canRent && (
+                        <th className="py-2.5 px-3 text-right">
+                          <span className="inline-flex items-center gap-1">
+                            <Tag className="w-3.5 h-3.5" />
+                            {LABELS.admin.PLANTS_VARIANTS_RENTAL_PRICE}
+                          </span>
+                        </th>
+                      )}
+                      <th className="py-2.5 px-3 text-right">{LABELS.admin.PLANTS_VARIANTS_STOCK}</th>
+                      <th className="py-2.5 px-3 text-right">{LABELS.admin.PLANTS_VARIANTS_ASSETS}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-surface-100">
+                    {details.map((detail) => {
+                      const rental = Number(detail.rental_price ?? 0);
+                      return (
+                        <tr key={detail.id} data-testid="plant-detail-size-row">
+                          <td className="py-2.5 px-3">
+                            <span className="font-bold text-surface-900">
+                              {detail.size ? `Size ${detail.size}` : LABELS.common.DEFAULT}
+                            </span>
+                            <span className="block font-mono text-[10px] text-surface-400">{detail.sku}</span>
+                          </td>
+                          <td className="py-2.5 px-3 text-surface-600">
+                            {detail.height ? `${Number(detail.height)} cm` : "—"}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-semibold text-brand-dark">
+                            {formatCurrencyVND(Number(detail.sale_price ?? 0))}
+                          </td>
+                          {canRent && (
+                            <td className="py-2.5 px-3 text-right font-semibold text-surface-900">
+                              {rental > 0 ? (
+                                formatCurrencyVND(rental)
+                              ) : (
+                                <span className="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                  {LABELS.admin.PLANTS_VARIANTS_NO_RENTAL_PRICE}
+                                </span>
+                              )}
+                            </td>
+                          )}
+                          <td className="py-2.5 px-3 text-right font-semibold text-surface-900">
+                            {detail.stock_quantity}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-surface-600">
+                            {LABELS.admin.PLANTS_VARIANTS_ASSETS_READY(
+                              detail.available_assets_count ?? 0,
+                              detail.assets_count ?? 0,
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="py-4 text-center text-xs text-surface-500 bg-white rounded-xl border border-dashed border-surface-300">
+                {LABELS.admin.PLANTS_VARIANTS_EMPTY}
               </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl border border-surface-200/80 bg-white space-y-1">
-              <span className="text-[11px] font-semibold text-surface-400 uppercase tracking-wider flex items-center gap-1">
-                <Tag className="w-3.5 h-3.5" />
-                {LABELS.admin.PLANTS_FORM_RENTAL_PRICE}
-              </span>
-              <p className="text-base font-bold text-surface-900 font-serif">
-                {formatCurrencyVND(plant.rental_price ?? 0)}
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl border border-surface-200/80 bg-white space-y-1">
-              <span className="text-[11px] font-semibold text-surface-400 uppercase tracking-wider flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5" />
-                {LABELS.admin.PLANTS_COL_VARIANTS}
-              </span>
-              <p className="text-base font-bold text-surface-900">
-                {LABELS.admin.PLANTS_VARIANTS_COUNT(plant.details?.length ?? 0)}
-              </p>
-            </div>
+            )}
           </div>
 
           {/* ── KHU VỰC: QUẢN LÝ CÂY CẢNH ĐỊNH DANH & MÃ QR ── */}
@@ -226,7 +294,7 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
                     {LABELS.admin.ASSETS_TAB_TITLE}
                   </h4>
                   <BadgeCommon variant="default" size="sm">
-                    {assets.length}
+                    {assetCount}
                   </BadgeCommon>
                 </div>
                 <p className="text-xs text-surface-500 mt-0.5">
@@ -247,9 +315,68 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
               </ButtonCommon>
             </div>
 
+            <div className="grid gap-2 rounded-xl border border-surface-200 bg-white p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_110px_145px_145px]">
+              <TextFieldCommon
+                type="search"
+                label={T.SEARCH}
+                placeholder={LABELS.admin.ASSETS_DETAIL_SEARCH_PLACEHOLDER}
+                value={assetSearch}
+                rightElement={<Search className="h-4 w-4" />}
+                onChange={(event) => {
+                  setAssetSearch(event.target.value);
+                  setAssetPage(1);
+                }}
+              />
+              <SelectCommon
+                label={LABELS.admin.ASSETS_COL_SIZE}
+                value={assetSize}
+                options={[ALL_OPTION, ...details.map((detail) => ({
+                  value: detail.id,
+                  label: detail.size ? `Size ${detail.size}` : detail.sku,
+                }))]}
+                onChange={(event) => {
+                  setAssetSize(event.target.value);
+                  setAssetPage(1);
+                }}
+              />
+              <SelectCommon
+                label={T.FILTER_STATUS}
+                value={assetStatus}
+                options={STATUS_OPTIONS}
+                onChange={(event) => {
+                  setAssetStatus(event.target.value);
+                  setAssetPage(1);
+                }}
+              />
+              <SelectCommon
+                label={LABELS.admin.ASSETS_COL_HEALTH}
+                value={assetHealth}
+                options={HEALTH_OPTIONS}
+                onChange={(event) => {
+                  setAssetHealth(event.target.value);
+                  setAssetPage(1);
+                }}
+              />
+              {hasAssetFilters && (
+                <ButtonCommon type="button" variant="ghost" size="sm" onClick={clearAssetFilters} className="justify-self-start">
+                  <X className="h-3.5 w-3.5" />
+                  {LABELS.admin.ASSETS_CLEAR_FILTERS}
+                </ButtonCommon>
+              )}
+            </div>
+
             {/* Bảng danh sách từng cây cảnh */}
-            {assets.length > 0 ? (
-              <div className="border border-surface-200 rounded-xl overflow-hidden bg-white shadow-2xs">
+            {assetsLoading ? (
+              <p role="status" className="py-4 text-center text-xs text-surface-500">{LABELS.admin.ASSETS_LOADING}</p>
+            ) : assetsError ? (
+              <div role="alert" className="py-4 text-center text-xs text-surface-600">
+                {LABELS.admin.ASSETS_LOAD_ERROR}{" "}
+                <ButtonCommon type="button" variant="outline" size="sm" onClick={() => void refetchAssets()}>
+                  {LABELS.admin.PLANTS_ACTION_REFRESH}
+                </ButtonCommon>
+              </div>
+            ) : assets.length > 0 ? (
+              <div className="border border-surface-200 rounded-xl overflow-x-auto bg-white shadow-2xs">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="bg-surface-50 border-b border-surface-200/80 text-surface-500 font-semibold uppercase tracking-wider text-[11px]">
@@ -273,13 +400,13 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
                           {asset.size ? `Size ${asset.size}` : LABELS.admin.STATUS_UNAVAILABLE}
                         </td>
                         <td className="py-2.5 px-3 text-center">
-                          <BadgeCommon variant={getAssetStatusVariant(asset.status)} size="sm">
-                            {getAssetStatusLabel(asset.status)}
+                          <BadgeCommon variant={ASSET_STATUS_CONFIG[asset.status]?.variant ?? "default"} size="sm">
+                            {ASSET_STATUS_CONFIG[asset.status]?.label ?? asset.status}
                           </BadgeCommon>
                         </td>
                         <td className="py-2.5 px-3 text-center">
-                          <span className="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                            {getAssetHealthLabel(asset.health_condition)}
+                          <span className={`text-[11px] font-medium px-2 py-0.5 rounded ${ASSET_HEALTH_TONE[asset.health_condition] ?? ""}`}>
+                            {ASSET_HEALTH_LABELS[asset.health_condition] ?? asset.health_condition}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-surface-600 max-w-[150px] truncate">
@@ -289,6 +416,19 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
                           </div>
                         </td>
                         <td className="py-2.5 px-3 text-right">
+                          <div className="flex justify-end gap-1.5">
+                          <ButtonCommon
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => setEditingAsset(asset)}
+                            title={LABELS.admin.ASSETS_ACTION_EDIT}
+                            aria-label={`${LABELS.admin.ASSETS_ACTION_EDIT} ${asset.asset_code}`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline ml-1">{LABELS.admin.ASSETS_ACTION_EDIT}</span>
+                          </ButtonCommon>
                           <ButtonCommon
                             type="button"
                             variant="outline"
@@ -302,23 +442,63 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
                               {LABELS.admin.ASSETS_COL_QR}
                             </span>
                           </ButtonCommon>
+                          </div>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+            ) : hasAssetFilters ? (
+              <p role="status" className="py-6 text-center text-xs text-surface-500">{T.EMPTY}</p>
             ) : (
               <div className="py-8 text-center bg-white rounded-xl border border-dashed border-surface-300 p-4">
                 <QrCode className="w-8 h-8 text-surface-300 mx-auto mb-2" />
                 <p className="text-xs font-semibold text-surface-700">
-                  {LABELS.admin.ASSETS_EMPTY_TITLE}
+                  {hasAssetFilters ? LABELS.admin.ASSETS_EMPTY_FILTERED : LABELS.admin.ASSETS_EMPTY_TITLE}
                 </p>
-                <p className="text-[11px] text-surface-400 max-w-sm mx-auto mt-1">
-                  {LABELS.admin.ASSETS_EMPTY_DESC}
-                </p>
+                {!hasAssetFilters && (
+                  <p className="text-[11px] text-surface-400 max-w-sm mx-auto mt-1">
+                    {LABELS.admin.ASSETS_EMPTY_DESC}
+                  </p>
+                )}
               </div>
             )}
+            {assetPages > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-surface-600">
+                <span>{T.COUNT(assetCount)}</span>
+                <div className="flex items-center gap-2">
+                  <ButtonCommon type="button" variant="outline" size="sm" disabled={assetPage <= 1}
+                    onClick={() => setAssetPage((page) => page - 1)}>{T.PREVIOUS}</ButtonCommon>
+                  {T.PAGE(assetPage, assetPages)}
+                  <ButtonCommon type="button" variant="outline" size="sm" disabled={assetPage >= assetPages}
+                    onClick={() => setAssetPage((page) => page + 1)}>{T.NEXT}</ButtonCommon>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex items-center gap-2.5 rounded-xl border border-surface-200 bg-white p-3">
+              <Sun className="h-5 w-5 shrink-0 text-amber-500" />
+              <div>
+                <p className="text-xs text-surface-500">{LABELS.admin.PLANTS_FORM_LIGHT_REQUIREMENT}</p>
+                <p className="text-sm font-semibold text-surface-900">
+                  {ADMIN_PLANT_LIGHT_OPTIONS.find((option) => option.value === (plant.light_requirement || ""))?.label
+                    ?? LABELS.admin.PLANTS_FORM_ATTRIBUTE_UNSET}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5 rounded-xl border border-surface-200 bg-white p-3">
+              <Droplets className="h-5 w-5 shrink-0 text-blue-500" />
+              <div>
+                <p className="text-xs text-surface-500">{LABELS.admin.PLANTS_FORM_CARE_LEVEL}</p>
+                <p className="text-sm font-semibold text-surface-900">
+                  {ADMIN_PLANT_CARE_OPTIONS.find((option) => option.value === (plant.care_level || ""))?.label
+                    ?? LABELS.admin.PLANTS_FORM_ATTRIBUTE_UNSET}
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* Description & Care Guide */}
@@ -382,6 +562,12 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
         open={Boolean(selectedAssetForQR)}
         asset={selectedAssetForQR}
         onClose={() => setSelectedAssetForQR(null)}
+      />
+
+      <AdminPlantAssetEditModal
+        asset={editingAsset}
+        sizes={details}
+        onClose={() => setEditingAsset(null)}
       />
 
       {/* Modal Sinh mã số riêng hàng loạt */}

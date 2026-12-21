@@ -1,7 +1,11 @@
 import uuid
+from decimal import Decimal
+
+from django.db import transaction
 from rest_framework import serializers
 from apps.catalog.constants.choices import PlantServiceType
-from apps.catalog.models import Category, Plants, PlantsDetail, Media
+from apps.catalog.models import Category, Media, PlantAsset, Plants, PlantsDetail
+from apps.catalog.services.variants import sync_plant_variants
 from apps.catalog.utils.plant_code import (
     generate_plant_code_prefix,
     generate_plant_assets_for_detail,
@@ -40,6 +44,8 @@ class MediaSerializer(serializers.ModelSerializer):
 
 class PlantsDetailSerializer(serializers.ModelSerializer):
     media = MediaSerializer(many=True, read_only=True)
+    assets_count = serializers.SerializerMethodField()
+    available_assets_count = serializers.SerializerMethodField()
 
     class Meta:
         model = PlantsDetail
@@ -55,14 +61,37 @@ class PlantsDetailSerializer(serializers.ModelSerializer):
             "status",
             "description",
             "media",
+            "assets_count",
+            "available_assets_count",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
+    # Đọc qua .all() để dùng dữ liệu prefetch "details__assets" của danh sách cây.
+    def get_assets_count(self, obj):
+        return len(obj.assets.all())
+
+    def get_available_assets_count(self, obj):
+        return sum(1 for asset in obj.assets.all() if asset.status == PlantAsset.AssetStatus.AVAILABLE)
+
+
+class PlantVariantInputSerializer(serializers.Serializer):
+    """Một size trong form quản trị: giá và tồn kho riêng."""
+
+    id = serializers.UUIDField(required=False, allow_null=True)
+    size = serializers.CharField(max_length=50)
+    height = serializers.DecimalField(
+        max_digits=6, decimal_places=2, min_value=0, required=False, allow_null=True,
+    )
+    sale_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, default=0)
+    rental_price = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0, default=0)
+    stock_quantity = serializers.IntegerField(min_value=0, default=0)
+
 
 class PlantsSerializer(serializers.ModelSerializer):
     category = serializers.PrimaryKeyRelatedField(queryset=Category.objects.all())
+    variant_items = PlantVariantInputSerializer(many=True, write_only=True, required=False)
     category_name = serializers.CharField(source="category.name", read_only=True)
     details = PlantsDetailSerializer(many=True, read_only=True)
     primary_image = serializers.SerializerMethodField()
@@ -97,6 +126,7 @@ class PlantsSerializer(serializers.ModelSerializer):
             "is_active",
             "details",
             "variants",
+            "variant_items",
             "primary_image",
             "images",
             "sale_price",
@@ -109,6 +139,42 @@ class PlantsSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "slug", "created_at", "updated_at"]
+
+    def validate_variant_items(self, items):
+        if not items:
+            raise serializers.ValidationError("Cây cần có ít nhất một size.")
+        sizes = [item["size"].strip().upper() for item in items]
+        if any(not size for size in sizes):
+            raise serializers.ValidationError("Vui lòng nhập tên size.")
+        if len(set(sizes)) != len(sizes):
+            raise serializers.ValidationError("Mỗi size chỉ được khai báo một lần.")
+        ids = [item["id"] for item in items if item.get("id")]
+        own_ids = set(self.instance.details.values_list("pk", flat=True)) if self.instance else set()
+        if any(pk not in own_ids for pk in ids):
+            raise serializers.ValidationError("Size không thuộc cây này.")
+        for item, size in zip(items, sizes):
+            item["size"] = size
+        return items
+
+    @staticmethod
+    def _set_primary_image(plant, url):
+        url = str(url).strip()
+        media = (
+            Media.objects.filter(plant_detail__plant=plant, media_type=Media.MediaType.IMAGE)
+            .order_by("-is_primary", "display_order")
+            .first()
+        )
+        if media:
+            media.file_url = url
+            media.save(update_fields=["file_url"])
+        else:
+            Media.objects.create(
+                plant_detail=plant.details.first(),
+                file_url=url,
+                media_type=Media.MediaType.IMAGE,
+                is_primary=True,
+                display_order=1,
+            )
 
     def get_can_buy(self, obj):
         return obj.service_type in (PlantServiceType.BUY_ONLY, PlantServiceType.BOTH)
@@ -159,7 +225,7 @@ class PlantsSerializer(serializers.ModelSerializer):
     def get_rental_price(self, obj):
         details = getattr(obj, "details", None)
         if details:
-            prices = [d.rental_price for d in details.all() if d.rental_price is not None]
+            prices = [d.rental_price for d in details.all() if d.rental_price and d.rental_price > 0]
             if prices:
                 return float(min(prices))
         return 0
@@ -191,8 +257,17 @@ class PlantsSerializer(serializers.ModelSerializer):
             })
         return res
 
+    @transaction.atomic
     def create(self, validated_data):
+        variant_items = validated_data.pop("variant_items", None)
         primary_image_url = self.initial_data.get("primary_image") or self.initial_data.get("primary_image_url")
+        if variant_items is not None:
+            plant = Plants.objects.create(**validated_data)
+            sync_plant_variants(plant, variant_items)
+            if primary_image_url:
+                self._set_primary_image(plant, primary_image_url)
+            return plant
+
         sale_price = self.initial_data.get("sale_price") or self.initial_data.get("price")
         rental_price = self.initial_data.get("rental_price")
         service_type = validated_data.get("service_type", PlantServiceType.BOTH)
@@ -237,7 +312,9 @@ class PlantsSerializer(serializers.ModelSerializer):
 
         return plant
 
+    @transaction.atomic
     def update(self, instance, validated_data):
+        variant_items = validated_data.pop("variant_items", None)
         primary_image_url = self.initial_data.get("primary_image") or self.initial_data.get("primary_image_url")
         sale_price = self.initial_data.get("sale_price") or self.initial_data.get("price")
         rental_price = self.initial_data.get("rental_price")
@@ -247,16 +324,31 @@ class PlantsSerializer(serializers.ModelSerializer):
             setattr(instance, attr, value)
         instance.save()
 
+        if variant_items is not None:
+            sync_plant_variants(instance, variant_items)
+            if primary_image_url:
+                self._set_primary_image(instance, primary_image_url)
+            return instance
+
         if instance.service_type == PlantServiceType.BUY_ONLY:
             rental_price = 0
 
         prefix = generate_plant_code_prefix(instance.name)
         detail = instance.details.first()
         if detail:
-            if sale_price is not None:
-                detail.sale_price = sale_price
-            if rental_price is not None:
-                detail.rental_price = rental_price
+            # Form admin chỉ có một ô giá cho cả cây và hiển thị giá thấp nhất
+            # giữa các phân loại. Khi giá gửi lên khác giá đang hiển thị nghĩa là
+            # admin vừa sửa: áp cho mọi phân loại, nếu không phân loại còn giá 0
+            # sẽ kéo giá hiển thị về 0 và trông như chưa lưu.
+            price_updates = {}
+            if sale_price is not None and Decimal(str(sale_price)) != Decimal(str(self.get_sale_price(instance))):
+                price_updates["sale_price"] = sale_price
+            if rental_price is not None and Decimal(str(rental_price)) != Decimal(str(self.get_rental_price(instance))):
+                price_updates["rental_price"] = rental_price
+            if price_updates:
+                instance.details.exclude(pk=detail.pk).update(**price_updates)
+                for field, value in price_updates.items():
+                    setattr(detail, field, value)
             if stock_quantity is not None:
                 new_qty = max(0, int(stock_quantity))
                 detail.stock_quantity = new_qty

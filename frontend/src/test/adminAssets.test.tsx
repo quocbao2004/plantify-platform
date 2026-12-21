@@ -62,7 +62,7 @@ beforeEach(() => {
   });
   api.getSummary.mockResolvedValue({
     total: 7,
-    by_status: { AVAILABLE: 3, RENTED: 2, MAINTENANCE: 1, RESERVED: 0, RETIRED: 1 },
+    by_status: { AVAILABLE: 3, RENTED: 2, MAINTENANCE: 1, RESERVED: 0, RETIRED: 1, SOLD: 0 },
   });
 });
 afterEach(cleanup);

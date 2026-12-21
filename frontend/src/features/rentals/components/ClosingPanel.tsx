@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ButtonCommon, TextareaCommon } from "@/components/common";
+import { ButtonCommon, TextFieldCommon, TextareaCommon } from "@/components/common";
 import { LABELS } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
 import type { ContractClosing, DepositSettlement, RentalReturnRecord } from "@/features/admin/types";
@@ -183,6 +183,7 @@ function SettlementSummary({ contractId, settlement }: { contractId: string; set
       {settlement.status === "REFUNDING" && settlement.refund_due_date ? (
         <p className="text-surface-600">{T.SETTLE_REFUND_PENDING(formatDateOnly(settlement.refund_due_date))}</p>
       ) : null}
+      {settlement.status === "REFUNDING" ? <RefundAccountForm contractId={contractId} settlement={settlement} /> : null}
       {settlement.status === "AWAITING_PAYMENT" ? (
         <div className="space-y-2">
           <p className="text-amber-800">{T.SETTLE_PAY_HELP(formatDateOnly(settlement.payment_due_date))}</p>
@@ -204,6 +205,109 @@ function SettlementSummary({ contractId, settlement }: { contractId: string; set
         </p>
       ) : null}
     </div>
+  );
+}
+
+function RefundAccountForm({ contractId, settlement }: { contractId: string; settlement: DepositSettlement }) {
+  const queryClient = useQueryClient();
+  const saved = Boolean(settlement.refund_account_number);
+  const [editing, setEditing] = useState(!saved);
+  const [bank, setBank] = useState(settlement.refund_bank_name ?? "");
+  const [number, setNumber] = useState(settlement.refund_account_number ?? "");
+  const [holder, setHolder] = useState(settlement.refund_account_holder ?? "");
+  const save = useMutation({
+    mutationFn: rentalsApi.saveRefundAccount,
+    onSuccess: (data) => {
+      queryClient.setQueryData(["rental-closing", contractId], data);
+      setEditing(false);
+    },
+    meta: { silentError: true, successMessage: MESSAGES.REFUND_ACCOUNT_SAVED },
+  });
+  const digits = number.replace(/\s/g, "");
+  const valid = bank.trim() && holder.trim() && /^\d{6,20}$/.test(digits);
+
+  return (
+    <section
+      aria-label={T.REFUND_ACCOUNT_TITLE}
+      className="space-y-2 rounded-lg border border-surface-200 bg-white p-3"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-medium text-surface-900">{T.REFUND_ACCOUNT_TITLE}</p>
+          <p className="text-xs text-surface-500">{T.REFUND_ACCOUNT_HELP}</p>
+        </div>
+        {saved && !editing ? (
+          <ButtonCommon size="sm" variant="outline" onClick={() => setEditing(true)}>
+            {T.REFUND_ACCOUNT_EDIT}
+          </ButtonCommon>
+        ) : null}
+      </div>
+
+      {editing ? (
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (valid) save.mutate({ contractId, bank_name: bank, account_number: digits, account_holder: holder });
+          }}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            <TextFieldCommon
+              id={`refund-bank-${contractId}`}
+              label={T.REFUND_ACCOUNT_BANK}
+              placeholder={T.REFUND_ACCOUNT_BANK_PLACEHOLDER}
+              maxLength={255}
+              value={bank}
+              onChange={(event) => setBank(event.target.value)}
+            />
+            <TextFieldCommon
+              id={`refund-number-${contractId}`}
+              label={T.REFUND_ACCOUNT_NUMBER}
+              inputMode="numeric"
+              maxLength={30}
+              value={number}
+              onChange={(event) => setNumber(event.target.value)}
+            />
+          </div>
+          <TextFieldCommon
+            id={`refund-holder-${contractId}`}
+            label={T.REFUND_ACCOUNT_HOLDER}
+            placeholder={T.REFUND_ACCOUNT_HOLDER_PLACEHOLDER}
+            maxLength={255}
+            value={holder}
+            onChange={(event) => setHolder(event.target.value.toUpperCase())}
+          />
+          {save.isError ? (
+            <p role="alert" className="text-xs text-rose-600">
+              {getApiErrorMessage(save.error)}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            {saved ? (
+              <ButtonCommon type="button" size="sm" variant="outline" onClick={() => setEditing(false)}>
+                {LABELS.common.CLOSE}
+              </ButtonCommon>
+            ) : null}
+            <ButtonCommon type="submit" size="sm" disabled={!valid} isLoading={save.isPending}>
+              {T.REFUND_ACCOUNT_SAVE}
+            </ButtonCommon>
+          </div>
+        </form>
+      ) : (
+        <>
+          <dl className="space-y-1 text-surface-700">
+            <Row label={T.REFUND_ACCOUNT_BANK} value={settlement.refund_bank_name ?? ""} />
+            <Row label={T.REFUND_ACCOUNT_NUMBER} value={settlement.refund_account_number ?? ""} />
+            <Row label={T.REFUND_ACCOUNT_HOLDER} value={settlement.refund_account_holder ?? ""} />
+          </dl>
+          {settlement.refund_account_updated_at ? (
+            <p className="text-xs text-surface-500">
+              {T.REFUND_ACCOUNT_SAVED_AT(formatDateTime(settlement.refund_account_updated_at))}
+            </p>
+          ) : null}
+        </>
+      )}
+    </section>
   );
 }
 

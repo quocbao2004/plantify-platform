@@ -1,6 +1,6 @@
 import type { BadgeVariant } from "@/components/common/BadgeCommon";
 import { LABELS } from "@/constants/labels";
-import type { RentalCustomerType, RentalOrderStatus, RentalPaymentPlan } from "../types";
+import type { CustomerRentalOrder, RentalCustomerType, RentalOrderStatus, RentalPaymentPlan } from "../types";
 
 const T = LABELS.rentals;
 
@@ -25,6 +25,8 @@ export const CUSTOMER_TYPE_OPTIONS: readonly { value: RentalCustomerType; label:
 export const RENTAL_MIN_LEAD_DAYS = 2;
 export const RENTAL_MAX_LEAD_DAYS = 90;
 export const MAX_RENTAL_QUANTITY = 99;
+/** Số loại cây tối đa trong một đơn thuê, khớp MAX_RENTAL_LINES ở máy chủ. */
+export const MAX_RENTAL_LINES = 20;
 
 export const TAX_CODE_PATTERN = /^\d{10}(?:-?\d{3})?$/;
 
@@ -48,3 +50,10 @@ export const RENTAL_STATUS_CONFIG: Record<
   COMPLETED: { label: T.STATUS_COMPLETED, variant: "neutral", dotColor: "bg-surface-400" },
   CANCELLED: { label: T.STATUS_CANCELLED, variant: "error", dotColor: "bg-rose-500" },
 };
+
+/** Nhãn trạng thái theo đơn: chọn COD thì "đã chốt" chứ chưa phải "đã thanh toán". */
+export const rentalStatusOf = (order: Pick<CustomerRentalOrder, "status" | "first_payment">) =>
+  order.status === "PAID" && order.first_payment?.cod && order.first_payment.status === "PENDING"
+    ? { ...RENTAL_STATUS_CONFIG.PAID, label: T.STATUS_PAID_COD, variant: "info" as const, dotColor: "bg-sky-500" }
+    : RENTAL_STATUS_CONFIG[order.status];
+

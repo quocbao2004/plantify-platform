@@ -3,7 +3,7 @@ import { cn } from "@/utils/cn";
 
 export interface FieldCommonProps {
   id: string;
-  label?: string;
+  label?: ReactNode;
   hideLabel?: boolean;
   error?: string;
   helperText?: string;

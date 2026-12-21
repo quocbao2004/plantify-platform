@@ -12,6 +12,7 @@ from apps.rentals.serializers.returns import (
     AdminClosingSerializer,
     DepositSettlementSerializer,
     ManualRefundSerializer,
+    RefundAccountSerializer,
     RecallInputSerializer,
     RentalReturnSerializer,
     ReturnDisputeSerializer,
@@ -19,6 +20,7 @@ from apps.rentals.serializers.returns import (
     SettlementInputSerializer,
 )
 from apps.rentals.services.returns import (
+    ask_for_refund_account,
     auto_confirm_returns,
     confirm_return,
     create_return,
@@ -28,7 +30,9 @@ from apps.rentals.services.returns import (
     refund_manually,
     refund_via_vnpay,
     resolve_return_dispute,
+    update_refund_account,
 )
+from config.exceptions import BusinessRuleError
 
 
 def _ip(request) -> str:
@@ -92,6 +96,24 @@ class ContractReturnDisputeView(_CustomerContractView):
         data = ReturnDisputeSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         dispute_return(contract, reason=data.validated_data["reason"])
+        return Response({"success": True, **_closing(contract)})
+
+
+class ContractRefundAccountView(APIView):
+    """The bank account the customer wants the deposit sent to when VNPay cannot refund it.
+
+    Only the customer may give it: staff never type an account in for them.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def put(self, request, pk):
+        contract = generics.get_object_or_404(
+            RentalContract.objects.select_related("rental_order"), pk=pk, rental_order__user=request.user
+        )
+        data = RefundAccountSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        update_refund_account(contract, **data.validated_data)
         return Response({"success": True, **_closing(contract)})
 
 
@@ -161,7 +183,11 @@ class AdminSettlementVNPayRefundView(APIView):
 
     def post(self, request, pk):
         settlement = generics.get_object_or_404(DepositSettlement.objects.select_related("contract"), pk=pk)
-        refund_via_vnpay(settlement, user=request.user, ip_address=_ip(request))
+        try:
+            refund_via_vnpay(settlement, user=request.user, ip_address=_ip(request))
+        except BusinessRuleError:
+            ask_for_refund_account(settlement)
+            raise
         return Response({"success": True, "data": _admin_row(settlement.contract_id)})
 
 

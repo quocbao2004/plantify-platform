@@ -262,7 +262,8 @@ export const AdminShippingPage: React.FC = () => {
               dot
               dotColor={config.dotColor}
             >
-              {config.label}
+              {row.status === ADMIN_SHIPMENT_STATUS.ASSIGNED && row.is_accepted
+                ? LABELS.admin.SHIPPING_STATUS_ACCEPTED : config.label}
             </BadgeCommon>
           );
         },
@@ -272,11 +273,10 @@ export const AdminShippingPage: React.FC = () => {
         header: LABELS.admin.SHIPPING_COL_ACTIONS,
         align: "right",
         render: (row) => {
-          const hasShipper = Boolean(row.staff_name || row.shipper_name);
           const canAssign =
             row.status === ADMIN_SHIPMENT_STATUS.PENDING ||
             row.status === ADMIN_SHIPMENT_STATUS.UNASSIGNED ||
-            (row.status === ADMIN_SHIPMENT_STATUS.ASSIGNED && !hasShipper);
+            row.status === ADMIN_SHIPMENT_STATUS.ASSIGNED;
           const canConfirm = row.status === ADMIN_SHIPMENT_STATUS.DELIVERED_PENDING_CONFIRM;
 
           return (
@@ -291,7 +291,8 @@ export const AdminShippingPage: React.FC = () => {
                 },
                 {
                   key: "assign",
-                  label: LABELS.admin.SHIPPING_ACTION_ASSIGN,
+                  label: row.status === ADMIN_SHIPMENT_STATUS.ASSIGNED
+                    ? LABELS.admin.SHIPPING_ACTION_REASSIGN : LABELS.admin.SHIPPING_ACTION_ASSIGN,
                   icon: UserCheck,
                   disabled: !canAssign,
                   onClick: () => setTargetAssignShipment(row),

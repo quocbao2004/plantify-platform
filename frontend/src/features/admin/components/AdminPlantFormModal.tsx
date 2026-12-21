@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef } from "react";
 import { Plus, UploadCloud, X, Link2, Loader2, CheckCircle2 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { MESSAGES, VALIDATION_MESSAGES } from "@/constants/messages";
-import { CURRENCY } from "@/constants";
 import { ModalCommon } from "@/components/common/ModalCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
@@ -10,9 +9,10 @@ import { TextareaCommon } from "@/components/common/TextareaCommon";
 import { SelectCommon, type SelectOption } from "@/components/common/SelectCommon";
 import { CheckboxCommon } from "@/components/common/CheckboxCommon";
 import { FormCommon } from "@/components/common/FormCommon";
-import { formatNumberWithDots, parseNumberFromDots } from "@/utils";
 import {
   AdminPlant,
+  AdminPlantCareLevel,
+  AdminPlantLightRequirement,
   AdminPlantServiceType,
   AdminCategory,
   CreateAdminPlantPayload,
@@ -21,10 +21,20 @@ import {
 import {
   ADMIN_PLANT_SERVICE_TYPE_CONFIG,
   ADMIN_PLANT_SERVICE_TYPE_OPTIONS,
+  ADMIN_PLANT_LIGHT_OPTIONS,
+  ADMIN_PLANT_CARE_OPTIONS,
 } from "../constants/plants";
 import { useCreateAdminCategory } from "../hooks/useAdminCategories";
 import { adminPlantsApi } from "../api/adminPlantsApi";
 import { AdminCategoryFormModal } from "./AdminCategoryFormModal";
+import {
+  AdminPlantVariantsEditor,
+  newVariantRow,
+  validateVariantRows,
+  variantRowsFromDetails,
+  variantRowsToPayload,
+  type VariantRow,
+} from "./AdminPlantVariantsEditor";
 
 interface AdminPlantFormModalProps {
   plant: AdminPlant | null; // null means create mode, object means edit mode
@@ -52,21 +62,19 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
     category: "",
     description: "",
     care_guide: "",
+    care_level: "",
+    light_requirement: "",
     service_type: "BOTH",
     is_active: true,
     primary_image: "",
-    sale_price: 0,
-    rental_price: 0,
-    stock_quantity: 1,
   });
 
-  const [salePriceInput, setSalePriceInput] = useState<string>("");
-  const [rentalPriceInput, setRentalPriceInput] = useState<string>("");
-  const [stockInput, setStockInput] = useState<string>("1");
+  const [variantRows, setVariantRows] = useState<VariantRow[]>(() => [newVariantRow("M")]);
 
   const [errors, setErrors] = useState<{
     name?: string;
     category?: string;
+    variants?: string;
   }>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -82,16 +90,13 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
         category: plant.category || "",
         description: plant.description || "",
         care_guide: plant.care_guide || "",
+        care_level: plant.care_level || "",
+        light_requirement: plant.light_requirement || "",
         service_type: plant.service_type || "BOTH",
         is_active: plant.is_active,
         primary_image: plant.primary_image || "",
-        sale_price: plant.sale_price || 0,
-        rental_price: plant.rental_price || 0,
-        stock_quantity: plant.details?.[0]?.stock_quantity ?? 1,
       });
-      setSalePriceInput(plant.sale_price ? formatNumberWithDots(plant.sale_price) : "");
-      setRentalPriceInput(plant.rental_price ? formatNumberWithDots(plant.rental_price) : "");
-      setStockInput(String(plant.details?.[0]?.stock_quantity ?? 1));
+      setVariantRows(variantRowsFromDetails(plant.details));
       setUseUrlMode(Boolean(plant.primary_image && !plant.primary_image.includes("/media/")));
     } else {
       setFormData({
@@ -99,85 +104,18 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
         category: categories.length > 0 ? categories[0].id : "",
         description: "",
         care_guide: "",
+        care_level: "",
+        light_requirement: "",
         service_type: "BOTH",
         is_active: true,
         primary_image: "",
-        sale_price: 0,
-        rental_price: 0,
-        stock_quantity: 1,
       });
-      setSalePriceInput("");
-      setRentalPriceInput("");
-      setStockInput("1");
+      setVariantRows([newVariantRow("M")]);
       setUseUrlMode(false);
     }
     setErrors({});
     setUploadError(null);
   }, [plant, categories, open]);
-
-  // Xu ly nhap gia tien: lay so thuan tuy va xoa so 0 o dau (vi du: 0500000 -> 500000)
-  const handlePriceChange = (
-    field: "sale_price" | "rental_price",
-    valueStr: string,
-  ) => {
-    const digits = valueStr.replace(/\D/g, "");
-    const cleaned = digits.replace(/^0+(?=\d)/, "");
-    const numericValue = cleaned ? parseInt(cleaned, 10) : 0;
-
-    if (field === "sale_price") {
-      setSalePriceInput(cleaned);
-    } else {
-      setRentalPriceInput(cleaned);
-    }
-
-    setFormData((prev) => ({
-      ...prev,
-      [field]: numericValue,
-    }));
-  };
-
-  // Khi roi khoi o nhap gia: tu dong format thanh chuoi co dau cham (500000 -> 500.000)
-  const handlePriceBlur = (field: "sale_price" | "rental_price") => {
-    const rawVal = field === "sale_price" ? salePriceInput : rentalPriceInput;
-    const formatted = formatNumberWithDots(rawVal);
-    if (field === "sale_price") {
-      setSalePriceInput(formatted);
-    } else {
-      setRentalPriceInput(formatted);
-    }
-  };
-
-  // Khi focus vao lai o nhap gia: chuyen ve so thuan tuy de chinh sua va tu dong boi den
-  const handlePriceFocus = (
-    field: "sale_price" | "rental_price",
-    e: React.FocusEvent<HTMLInputElement>,
-  ) => {
-    const rawVal = field === "sale_price" ? salePriceInput : rentalPriceInput;
-    const digits = rawVal.replace(/\D/g, "");
-    const cleaned = digits.replace(/^0+(?=\d)/, "");
-    if (field === "sale_price") {
-      setSalePriceInput(cleaned);
-    } else {
-      setRentalPriceInput(cleaned);
-    }
-    e.target.select();
-  };
-
-  // Xu ly nhap so luong ton kho: xoa so 0 o dau (vi du: 01555 -> 1555)
-  const handleStockChange = (rawVal: string) => {
-    const digits = rawVal.replace(/\D/g, "");
-    const cleaned = digits.replace(/^0+(?=\d)/, "");
-    setStockInput(cleaned);
-    const num = cleaned ? parseInt(cleaned, 10) : 0;
-    setFormData((prev) => ({ ...prev, stock_quantity: num }));
-  };
-
-  const handleStockBlur = () => {
-    if (!stockInput) {
-      setStockInput("1");
-      setFormData((prev) => ({ ...prev, stock_quantity: 1 }));
-    }
-  };
 
   const handleUploadFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -249,12 +187,16 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const newErrors: { name?: string; category?: string } = {};
+    const newErrors: { name?: string; category?: string; variants?: string } = {};
     if (!formData.name.trim()) {
       newErrors.name = VALIDATION_MESSAGES.REQUIRED(LABELS.admin.PLANTS_FORM_NAME);
     }
     if (!formData.category) {
       newErrors.category = VALIDATION_MESSAGES.REQUIRED_FIELD;
+    }
+    const variantError = validateVariantRows(variantRows);
+    if (variantError) {
+      newErrors.variants = variantError;
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -270,12 +212,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
       care_guide: formData.care_guide?.trim(),
       service_type: effectiveServiceType,
       primary_image: formData.primary_image?.trim() || undefined,
-      sale_price: parseNumberFromDots(salePriceInput),
-      rental_price:
-        effectiveServiceType === "BUY_ONLY"
-          ? 0
-          : parseNumberFromDots(rentalPriceInput),
-      stock_quantity: Math.max(0, parseInt(stockInput || "0", 10)),
+      variant_items: variantRowsToPayload(variantRows, effectiveServiceType),
     });
   };
 
@@ -383,15 +320,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
                   disabled={isLoading}
                   onClick={() => {
                     const nextType = opt.value as AdminPlantServiceType;
-                    setFormData((prev) => ({
-                      ...prev,
-                      service_type: nextType,
-                      rental_price:
-                        nextType === "BUY_ONLY" ? 0 : prev.rental_price,
-                    }));
-                    if (nextType === "BUY_ONLY") {
-                      setRentalPriceInput("");
-                    }
+                    setFormData((prev) => ({ ...prev, service_type: nextType }));
                   }}
                   className={`px-3 py-2 rounded-lg border text-xs font-semibold transition-all text-center ${
                     isSelected
@@ -412,98 +341,16 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
           </p>
         </div>
 
-        {/* Pricing & Stock Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-3.5 rounded-xl bg-surface-50 border border-surface-200/80 items-start">
-          <div className="space-y-1">
-            <label
-              htmlFor="plant-price-input"
-              className="block text-xs font-semibold text-surface-700 min-h-[2.25rem] leading-tight"
-            >
-              {(formData.service_type || "BOTH") === "RENT_ONLY"
-                ? LABELS.admin.PLANTS_FORM_PLANT_VALUE_FOR_DEPOSIT
-                : LABELS.admin.PLANTS_FORM_PRICE}
-            </label>
-            <TextFieldCommon
-              id="plant-price-input"
-              type="text"
-              inputMode="numeric"
-              value={salePriceInput}
-              onChange={(e) => handlePriceChange("sale_price", e.target.value)}
-              onFocus={(e) => handlePriceFocus("sale_price", e)}
-              onBlur={() => handlePriceBlur("sale_price")}
-              placeholder={LABELS.admin.PLANTS_FORM_PRICE_PLACEHOLDER}
-              disabled={isLoading}
-            />
-            <div className="min-h-[1.25rem] mt-1 flex items-center">
-              {Number(formData.sale_price) > 0 && (
-                <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60">
-                  ≈ {formatNumberWithDots(formData.sale_price)} {CURRENCY.SYMBOL}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div
-            className={`space-y-1 ${
-              (formData.service_type || "BOTH") === "BUY_ONLY"
-                ? "opacity-50"
-                : ""
-            }`}
-          >
-            <label
-              htmlFor="plant-rental-price-input"
-              className="block text-xs font-semibold text-surface-700 min-h-[2.25rem] leading-tight"
-            >
-              {LABELS.admin.PLANTS_FORM_RENTAL_PRICE}
-            </label>
-            <TextFieldCommon
-              id="plant-rental-price-input"
-              type="text"
-              inputMode="numeric"
-              value={
-                (formData.service_type || "BOTH") === "BUY_ONLY"
-                  ? ""
-                  : rentalPriceInput
-              }
-              onChange={(e) => handlePriceChange("rental_price", e.target.value)}
-              onFocus={(e) => handlePriceFocus("rental_price", e)}
-              onBlur={() => handlePriceBlur("rental_price")}
-              placeholder={LABELS.admin.PLANTS_FORM_RENTAL_PRICE_PLACEHOLDER}
-              disabled={
-                isLoading || (formData.service_type || "BOTH") === "BUY_ONLY"
-              }
-            />
-            <div className="min-h-[1.25rem] mt-1 flex items-center">
-              {(formData.service_type || "BOTH") !== "BUY_ONLY" &&
-                Number(formData.rental_price) > 0 && (
-                  <span className="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200/60 shrink-0">
-                    ≈ {formatNumberWithDots(formData.rental_price)} {CURRENCY.SYMBOL}
-                  </span>
-                )}
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label
-              htmlFor="plant-stock-input"
-              className="block text-xs font-semibold text-surface-700 min-h-[2.25rem] leading-tight"
-            >
-              {LABELS.admin.PLANTS_FORM_STOCK}
-            </label>
-            <TextFieldCommon
-              id="plant-stock-input"
-              type="text"
-              inputMode="numeric"
-              value={stockInput}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => handleStockChange(e.target.value)}
-              onBlur={handleStockBlur}
-              placeholder={LABELS.admin.PLANTS_FORM_STOCK_PLACEHOLDER}
-              disabled={isLoading}
-            />
-            <div className="min-h-[1.25rem] mt-1" />
-          </div>
-        </div>
+        <AdminPlantVariantsEditor
+          rows={variantRows}
+          onChange={(rows) => {
+            setVariantRows(rows);
+            if (errors.variants) setErrors((prev) => ({ ...prev, variants: undefined }));
+          }}
+          serviceType={formData.service_type || "BOTH"}
+          disabled={isLoading}
+          error={errors.variants}
+        />
 
         {/* Image Upload / URL Section */}
         <div className="space-y-2">
@@ -687,6 +534,27 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
           disabled={isLoading}
           className="w-full text-xs"
         />
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <SelectCommon
+            label={LABELS.admin.PLANTS_FORM_LIGHT_REQUIREMENT}
+            options={ADMIN_PLANT_LIGHT_OPTIONS}
+            value={formData.light_requirement || ""}
+            onChange={(event) => setFormData((prev) => ({
+              ...prev, light_requirement: event.target.value as AdminPlantLightRequirement,
+            }))}
+            disabled={isLoading}
+          />
+          <SelectCommon
+            label={LABELS.admin.PLANTS_FORM_CARE_LEVEL}
+            options={ADMIN_PLANT_CARE_OPTIONS}
+            value={formData.care_level || ""}
+            onChange={(event) => setFormData((prev) => ({
+              ...prev, care_level: event.target.value as AdminPlantCareLevel,
+            }))}
+            disabled={isLoading}
+          />
+        </div>
 
         {/* Care Guide */}
         <TextareaCommon

@@ -70,9 +70,14 @@ class PlantDamageReportSerializer(serializers.ModelSerializer):
 
 
 class AssessDamageInputSerializer(serializers.Serializer):
-    cause = serializers.ChoiceField(choices=PlantDamageReport.Cause.choices)
-    severity = serializers.ChoiceField(choices=PlantDamageReport.Severity.choices)
+    # Bỏ trống khi nhân viên đã đánh giá tại chỗ.
+    cause = serializers.ChoiceField(choices=PlantDamageReport.Cause.choices, required=False, allow_blank=True, default="")
+    severity = serializers.ChoiceField(
+        choices=PlantDamageReport.Severity.choices, required=False, allow_blank=True, default=""
+    )
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
+    # Không duyệt đổi cây: đóng biên bản, chỉ tính bồi thường nếu do khách.
+    approve = serializers.BooleanField(required=False, default=True)
     replacement_asset = serializers.UUIDField(required=False, allow_null=True, default=None)
     delivery_date = serializers.DateField(required=False, allow_null=True, default=None)
 

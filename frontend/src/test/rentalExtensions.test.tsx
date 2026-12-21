@@ -17,7 +17,7 @@ vi.mock("@/features/admin/api/adminExtensionsApi", () => ({
   adminExtensionsApi: { list: vi.fn(), approve: vi.fn(), reject: vi.fn() },
 }));
 vi.mock("@/features/rentals/api/rentalsApi", () => ({
-  rentalsApi: { extensions: vi.fn(), requestExtension: vi.fn(), payExtension: vi.fn() },
+  rentalsApi: { extensions: vi.fn(), extensionQuote: vi.fn(), requestExtension: vi.fn(), payExtension: vi.fn() },
 }));
 
 const R = LABELS.rentals;
@@ -37,6 +37,7 @@ const extension: RentalExtension = {
   customer_phone: "0901234567",
   months: 3,
   previous_end_date: day(10),
+  start_date: day(11),
   new_end_date: day(100),
   amount: "855000.00",
   customer_note: "",
@@ -50,6 +51,7 @@ const extension: RentalExtension = {
 
 const contractData = (data: RentalExtension[] = [], deadlineOffset = 7): ContractExtensions => ({
   end_date: day(10),
+  earliest_start_date: day(11),
   request_deadline: day(deadlineOffset),
   options: [
     { months: 1, amount: "300000.00" },
@@ -78,18 +80,22 @@ afterEach(() => {
 });
 
 describe("Khách gia hạn hợp đồng", () => {
-  it("chọn số tháng và gửi yêu cầu", async () => {
+  it("chọn ngày bắt đầu và kết thúc rồi gửi yêu cầu", async () => {
     vi.mocked(rentalsApi.extensions).mockResolvedValue(contractData());
+    vi.mocked(rentalsApi.extensionQuote).mockResolvedValue({ months: 1, days: 3, amount: "330000" });
     vi.mocked(rentalsApi.requestExtension).mockResolvedValue();
     wrap(<ExtensionPanel contractId="c-1" />);
 
-    fireEvent.change(await screen.findByLabelText(R.EXTEND_MONTHS), { target: { value: "3" } });
+    fireEvent.change(await screen.findByLabelText(R.EXTEND_START), { target: { value: day(12) } });
+    fireEvent.change(screen.getByLabelText(R.EXTEND_END), { target: { value: day(45) } });
     fireEvent.change(screen.getByLabelText(R.EXTEND_NOTE), { target: { value: " Thuê tiếp " } });
+    await waitFor(() => expect(screen.getByRole("button", { name: R.EXTEND_SEND }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: R.EXTEND_SEND }));
     await waitFor(() =>
       expect(vi.mocked(rentalsApi.requestExtension).mock.calls[0][0]).toEqual({
         contractId: "c-1",
-        months: 3,
+        start_date: day(12),
+        end_date: day(45),
         note: "Thuê tiếp",
       }),
     );

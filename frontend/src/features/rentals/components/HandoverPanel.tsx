@@ -35,6 +35,9 @@ export function HandoverPanel({ order, handover }: HandoverPanelProps) {
   });
 
   const waiting = order.status === "HANDOVER" && handover.status === "PENDING";
+  // Nhân viên chụp một ảnh chung cho mọi cây: hiện một ảnh lớn thay vì lặp lại ở từng cây.
+  const photosUsed = new Set(handover.items.map((item) => item.photo));
+  const sharedPhoto = handover.items.length > 1 && photosUsed.size === 1 ? handover.items[0].photo : "";
   if (handover.status === "REJECTED" && order.status === "PREPARED") {
     return (
       <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
@@ -70,8 +73,30 @@ export function HandoverPanel({ order, handover }: HandoverPanelProps) {
         </div>
       </div>
 
-      {waiting ? (
-        <>
+      {sharedPhoto ? (
+        <div className="space-y-2">
+          <a href={sharedPhoto} target="_blank" rel="noreferrer">
+            <img
+              src={sharedPhoto}
+              alt={T.HANDOVER_GROUP_PHOTO_ALT}
+              className="max-h-72 w-full rounded-lg border border-surface-200 object-cover"
+            />
+          </a>
+          <ul className="space-y-0.5 text-xs">
+            {handover.items.map((item) => (
+              <li key={item.asset}>
+                <span className="font-semibold text-surface-900">
+                  {item.plant_name}
+                  {item.size ? ` (${item.size})` : ""}
+                </span>{" "}
+                <span className="text-surface-500">
+                  · {item.asset_code} · {item.health}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : handover.items.length > 0 && (
           <ul className="grid gap-3 sm:grid-cols-2">
             {handover.items.map((item) => (
               <li key={item.asset} className="overflow-hidden rounded-lg border border-surface-200 bg-white">
@@ -94,6 +119,9 @@ export function HandoverPanel({ order, handover }: HandoverPanelProps) {
               </li>
             ))}
           </ul>
+      )}
+      {waiting ? (
+        <>
           {handover.notes ? <p className="text-xs text-surface-600">{handover.notes}</p> : null}
 
           {rejecting ? (

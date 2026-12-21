@@ -115,7 +115,8 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
               dot
               dotColor={statusConfig.dotColor}
             >
-              {statusConfig.label}
+              {shipment.status === ADMIN_SHIPMENT_STATUS.ASSIGNED && shipment.is_accepted
+                ? LABELS.admin.SHIPPING_STATUS_ACCEPTED : statusConfig.label}
             </BadgeCommon>
           </div>
         </div>
@@ -345,13 +346,14 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
               disabled={!(
                 shipment.status === ADMIN_SHIPMENT_STATUS.PENDING ||
                 shipment.status === ADMIN_SHIPMENT_STATUS.UNASSIGNED ||
-                (shipment.status === ADMIN_SHIPMENT_STATUS.ASSIGNED && !(shipment.staff_name || shipment.shipper_name))
+                  shipment.status === ADMIN_SHIPMENT_STATUS.ASSIGNED
               )}
               onClick={() => onRequestAssign(shipment)}
               className="flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <UserCheck className="w-3.5 h-3.5" />
-              <span>{LABELS.admin.SHIPPING_ACTION_ASSIGN}</span>
+              <span>{shipment.status === ADMIN_SHIPMENT_STATUS.ASSIGNED
+                ? LABELS.admin.SHIPPING_ACTION_REASSIGN : LABELS.admin.SHIPPING_ACTION_ASSIGN}</span>
             </ButtonCommon>
           )}
 

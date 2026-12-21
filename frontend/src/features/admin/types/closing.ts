@@ -62,6 +62,11 @@ export interface DepositSettlement {
   refund_processed_at: string | null;
   refund_receipt: string;
   refund_notes: string;
+  /** Tài khoản khách khai để nhận hoàn cọc khi VNPay không hoàn được. */
+  refund_bank_name?: string;
+  refund_account_number?: string;
+  refund_account_holder?: string;
+  refund_account_updated_at?: string | null;
   completed_at: string | null;
   created_at: string;
 }

@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -5,7 +6,12 @@ from rest_framework.views import APIView
 from apps.chat.limits import client_address
 from apps.payments.services.rental_payments import start_buyout_payment
 from apps.rentals.models import RentalBuyout, RentalContract
-from apps.rentals.serializers.buyouts import RentalBuyoutSerializer, RequestBuyoutSerializer
+from apps.accounts.permissions.admin import IsAdminOnly
+from apps.rentals.serializers.buyouts import (
+    AdminRentalBuyoutSerializer,
+    RentalBuyoutSerializer,
+    RequestBuyoutSerializer,
+)
 from apps.rentals.services.buyouts import buyout_quote, request_buyout
 
 
@@ -54,3 +60,27 @@ class BuyoutPayView(APIView):
             RentalBuyout.objects.select_related("contract"), pk=pk, contract__rental_order__user=request.user
         )
         return Response({"payment_url": start_buyout_payment(buyout, _ip(request))})
+
+
+class AdminBuyoutListView(generics.ListAPIView):
+    """Admin: mọi lần khách mua lại cây đang thuê, mới nhất trước; lọc ?status= và ?search=."""
+    permission_classes = [IsAdminOnly]
+    serializer_class = AdminRentalBuyoutSerializer
+
+    def get_queryset(self):
+        queryset = RentalBuyout.objects.select_related("contract__rental_order__user").order_by("-created_at")
+        status_param = self.request.query_params.get("status", "").strip().upper()
+        if status_param in RentalBuyout.Status.values:
+            queryset = queryset.filter(status=status_param)
+        search = self.request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(buyout_code__icontains=search)
+                | Q(contract__contract_code__icontains=search)
+                | Q(contract__rental_order__order_code__icontains=search)
+                | Q(contract__rental_order__user__email__icontains=search)
+                | Q(contract__rental_order__user__full_name__icontains=search)
+                | Q(contract__rental_order__recipient_name__icontains=search)
+                | Q(contract__rental_order__recipient_phone__icontains=search)
+            )
+        return queryset

@@ -65,7 +65,8 @@ export const AdminShipmentAssignModal: React.FC<AdminShipmentAssignModalProps> =
     <ModalCommon
       open={open}
       onClose={onClose}
-      title={LABELS.admin.SHIPPING_MODAL_ASSIGN_TITLE}
+      title={shipment.status === ADMIN_SHIPMENT_STATUS.ASSIGNED
+        ? LABELS.admin.SHIPPING_MODAL_REASSIGN_TITLE : LABELS.admin.SHIPPING_MODAL_ASSIGN_TITLE}
       className="max-w-md w-full"
     >
       <FormCommon

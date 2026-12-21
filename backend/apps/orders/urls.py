@@ -16,6 +16,7 @@ from apps.orders.views import (
     ShipperListView,
 )
 from apps.orders.views.checkout import CartQuoteView, CheckoutView
+from apps.orders.views.customer_delivery import DeliverySupportView, PurchaseDeliveryConfirmView
 
 app_name = "orders"
 
@@ -27,6 +28,8 @@ urlpatterns = [
     path("purchase-orders/", PurchaseOrderListCreateView.as_view(), name="purchase-order-list"),
     path("purchase-orders/<uuid:pk>/", PurchaseOrderDetailView.as_view(), name="purchase-order-detail"),
     path("purchase-orders/<uuid:pk>/cancel/", CustomerCancelOrderView.as_view(), name="purchase-order-cancel"),
+    path("purchase-orders/<uuid:pk>/delivery/confirm/", PurchaseDeliveryConfirmView.as_view(), name="purchase-delivery-confirm"),
+    path("purchase-orders/<uuid:pk>/delivery/support/", DeliverySupportView.as_view(), {"order_kind": "purchase"}, name="purchase-delivery-support"),
     path("purchase-order-details/", PurchaseOrderDetailItemListCreateView.as_view(), name="purchase-order-detail-items"),
 
     # Admin Aliases

@@ -21,6 +21,7 @@ class RentalExtension(UUIDTimeStampedModel):
     )
     months = models.PositiveSmallIntegerField(verbose_name="Số tháng gia hạn")
     previous_end_date = models.DateField(verbose_name="Ngày kết thúc cũ")
+    start_date = models.DateField(null=True, blank=True, verbose_name="Ngày bắt đầu gia hạn")
     new_end_date = models.DateField(verbose_name="Ngày kết thúc mới")
     amount = models.DecimalField(max_digits=14, decimal_places=2, verbose_name="Tiền thuê kỳ gia hạn")
     customer_note = models.TextField(blank=True, verbose_name="Ghi chú của khách")

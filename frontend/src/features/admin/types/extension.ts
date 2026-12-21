@@ -8,6 +8,7 @@ export interface RentalExtension {
   customer_phone: string;
   months: number;
   previous_end_date: string;
+  start_date: string | null;
   new_end_date: string;
   amount: string;
   customer_note: string;
@@ -21,6 +22,7 @@ export interface RentalExtension {
 
 export interface ContractExtensions {
   end_date: string;
+  earliest_start_date: string;
   request_deadline: string;
   options: { months: number; amount: string }[];
   data: RentalExtension[];

@@ -34,9 +34,10 @@ export const staffTasksApi = {
     return data.data;
   },
 
-  startDelivery: async (shipmentId: string): Promise<AdminShipment> => {
+  startDelivery: async (shipmentId: string, early = false): Promise<AdminShipment> => {
     const { data } = await httpClient.post<{ data: AdminShipment }>(
-      `${API_ENDPOINTS.ORDERS.SHIPMENTS}${shipmentId}/start/`
+      `${API_ENDPOINTS.ORDERS.SHIPMENTS}${shipmentId}/start/`,
+      { early }
     );
     return data.data;
   },
@@ -51,7 +52,7 @@ export const staffTasksApi = {
 
   createHandover: async (
     shipmentId: string,
-    payload: { photos: Record<string, string>; notes: string },
+    payload: { photo: string; notes: string },
   ): Promise<void> => {
     await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/handover/`, payload);
   },

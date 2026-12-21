@@ -17,7 +17,8 @@ from config.exceptions import ConflictError
 
 def order_queryset():
     return PurchaseOrder.objects.select_related("user").prefetch_related(
-        "details__plant_detail__plant", "details__plant_detail__media", "transactions", "ship_tasks__staff__user",
+        "details__plant_detail__plant", "details__plant_detail__media", "transactions",
+        "ship_tasks__staff__user", "ship_tasks__events",
     )
 
 

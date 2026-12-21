@@ -1,6 +1,6 @@
 """End of the rental term: reminders (BR-20) and extensions approved by the manager and paid by VNPay (BR-21)."""
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from smtplib import SMTPException
 
@@ -22,11 +22,11 @@ from apps.rentals.constants.extensions import (
     REQUEST_BEFORE_DAYS,
     TOO_LATE_ERROR,
 )
-from apps.rentals.constants.orders import PaymentPlan
+from apps.rentals.constants.orders import BILLING_DAYS_PER_MONTH, MAX_RENTAL_MONTHS, MIN_RENTAL_DAYS, PaymentPlan
 from apps.rentals.models import MaintenanceTask, RentalContract, RentalExtension, RentalOrder, ShipPlants
 from apps.rentals.services.care_scheduler import generate_maintenance_schedule
 from apps.rentals.services.rental_requests import discount_rate_for, to_dong
-from apps.rentals.utils.rental_periods import rental_end_date
+from apps.rentals.utils.rental_periods import rental_end_date, split_rental_term
 from config.exceptions import BusinessRuleError, ConflictError
 
 logger = logging.getLogger("plantify")
@@ -49,23 +49,48 @@ def extension_amount(contract: RentalContract, months: int) -> Decimal:
     return monthly * months
 
 
+def extension_period_quote(contract: RentalContract, start_date: date, end_date: date) -> dict:
+    if start_date <= contract.end_date:
+        raise BusinessRuleError("Ngày bắt đầu gia hạn phải sau ngày kết thúc hợp đồng hiện tại.")
+    if (end_date - start_date).days + 1 < MIN_RENTAL_DAYS:
+        raise BusinessRuleError(f"Kỳ gia hạn tối thiểu {MIN_RENTAL_DAYS} ngày.")
+    if end_date > rental_end_date(start_date, MAX_RENTAL_MONTHS):
+        raise BusinessRuleError(f"Kỳ gia hạn tối đa {MAX_RENTAL_MONTHS} tháng.")
+    months, days = split_rental_term(start_date, end_date)
+    rate = discount_rate_for(months, PaymentPlan.PREPAID)
+    monthly_lines = [
+        to_dong(line.rental_price * line.quantity * (1 - rate))
+        for line in contract.rental_order.details.all()
+    ]
+    amount = sum((line * months + to_dong(line * days / BILLING_DAYS_PER_MONTH) for line in monthly_lines), Decimal("0"))
+    return {"months": months, "days": days, "amount": amount}
+
+
 @transaction.atomic
-def request_extension(contract: RentalContract, *, months: int, note: str = "") -> RentalExtension:
+def request_extension(
+    contract: RentalContract, *, months: int | None = None, start_date: date | None = None,
+    end_date: date | None = None, note: str = "",
+) -> RentalExtension:
     contract = RentalContract.objects.select_for_update(of=("self",)).select_related("rental_order").get(pk=contract.pk)
     if contract.status != RentalContract.ContractStatus.ACTIVE:
         raise ConflictError(NOT_ACTIVE_ERROR)
-    if months not in EXTENSION_MONTHS:
-        raise BusinessRuleError(MONTHS_ERROR)
+    if start_date is None or end_date is None:
+        if months not in EXTENSION_MONTHS:
+            raise BusinessRuleError(MONTHS_ERROR)
+        start_date = contract.end_date + timedelta(days=1)
+        end_date = rental_end_date(start_date, months)
+    quote = extension_period_quote(contract, start_date, end_date)
     if timezone.localdate() > request_deadline(contract):
         raise BusinessRuleError(TOO_LATE_ERROR)
     if contract.extensions.filter(status__in=OPEN).exists():
         raise ConflictError(OPEN_EXTENSION_ERROR)
     return RentalExtension.objects.create(
         contract=contract,
-        months=months,
+        months=quote["months"],
         previous_end_date=contract.end_date,
-        new_end_date=rental_end_date(contract.end_date + timedelta(days=1), months),
-        amount=extension_amount(contract, months),
+        start_date=start_date,
+        new_end_date=end_date,
+        amount=quote["amount"],
         customer_note=note.strip(),
     )
 
@@ -142,7 +167,10 @@ def mark_extension_paid(order: RentalOrder) -> None:
         ship_type=ShipPlants.ShipType.RETURN,
         status__in=(ShipPlants.ShipStatus.PENDING, ShipPlants.ShipStatus.ASSIGNED),
     ).update(status=ShipPlants.ShipStatus.CANCELLED, updated_at=now)
-    generate_maintenance_schedule(contract, from_date=_care_anchor(contract, extension.previous_end_date))
+    anchor = _care_anchor(contract, extension.previous_end_date)
+    if extension.start_date and extension.start_date > extension.previous_end_date + timedelta(days=1):
+        anchor = extension.start_date
+    generate_maintenance_schedule(contract, from_date=anchor)
 
 
 def _care_anchor(contract: RentalContract, fallback):
