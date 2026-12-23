@@ -10,7 +10,7 @@ from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 from apps.catalog.models import Category, Plants, PlantsDetail
 from apps.catalog.permissions import IsStaffOrReadOnly
-from apps.catalog.querysets import public_plants
+from apps.catalog.querysets import public_plants, variants_with_asset_counts
 from apps.catalog.serializers import (
     CategorySerializer,
     PlantsSerializer,
@@ -144,13 +144,13 @@ class PlantsBySlugView(generics.RetrieveAPIView):
 
 
 class PlantsDetailItemListCreateView(generics.ListCreateAPIView):
-    queryset = PlantsDetail.objects.all().select_related("plant").prefetch_related("media")
+    queryset = variants_with_asset_counts().select_related("plant").prefetch_related("media")
     serializer_class = PlantsDetailSerializer
     permission_classes = [IsStaffOrReadOnly]
 
 
 class PlantsDetailItemView(generics.RetrieveUpdateDestroyAPIView):
-    queryset = PlantsDetail.objects.all().select_related("plant").prefetch_related("media")
+    queryset = variants_with_asset_counts().select_related("plant").prefetch_related("media")
     serializer_class = PlantsDetailSerializer
     permission_classes = [IsStaffOrReadOnly]
 

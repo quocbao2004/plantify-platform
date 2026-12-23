@@ -35,6 +35,15 @@ class CategorySerializer(serializers.ModelSerializer):
         return getattr(obj, "plants_count_annotated", None) if hasattr(obj, "plants_count_annotated") else obj.plants.count()
 
 
+def primary_media_url(plant_detail):
+    """Ảnh chính của biến thể, đọc qua .media.all() để dùng dữ liệu đã prefetch."""
+    if plant_detail is None:
+        return None
+    media = list(plant_detail.media.all())
+    chosen = next((item for item in media if item.is_primary), None) or (media[0] if media else None)
+    return chosen.file_url if chosen else None
+
+
 class MediaSerializer(serializers.ModelSerializer):
     class Meta:
         model = Media
@@ -68,11 +77,16 @@ class PlantsDetailSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
 
-    # Đọc qua .all() để dùng dữ liệu prefetch "details__assets" của danh sách cây.
+    # Ưu tiên số đã annotate (variants_with_asset_counts); không có thì đọc qua .all()
+    # để dùng dữ liệu prefetch "details__assets" của danh sách cây.
     def get_assets_count(self, obj):
-        return len(obj.assets.all())
+        annotated = getattr(obj, "assets_total", None)
+        return annotated if annotated is not None else len(obj.assets.all())
 
     def get_available_assets_count(self, obj):
+        annotated = getattr(obj, "assets_available", None)
+        if annotated is not None:
+            return annotated
         return sum(1 for asset in obj.assets.all() if asset.status == PlantAsset.AssetStatus.AVAILABLE)
 
 

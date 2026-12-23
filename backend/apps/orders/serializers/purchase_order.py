@@ -2,6 +2,7 @@ from rest_framework import serializers
 from django.utils import timezone
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.catalog.serializers import PlantsDetailSerializer
+from apps.catalog.serializers.plants import primary_media_url
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
 from apps.payments.services.vnpay import purchase_deadline, purchase_payment
@@ -35,16 +36,7 @@ class PurchaseOrderDetailSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
     def get_primary_image(self, obj):
-        try:
-            if hasattr(obj, "plant_detail") and obj.plant_detail:
-                media = (
-                    obj.plant_detail.media.filter(is_primary=True).first()
-                    or obj.plant_detail.media.first()
-                )
-                return media.file_url if media else None
-        except Exception:
-            pass
-        return None
+        return primary_media_url(obj.plant_detail)
 
 
 class PurchaseOrderSerializer(serializers.ModelSerializer):

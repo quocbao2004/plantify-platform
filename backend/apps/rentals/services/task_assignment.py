@@ -230,21 +230,56 @@ def delivery_staff_for_contract(contract_id):
     return shipment.staff_id if shipment else None
 
 
+def care_staff_candidates(contract_ids) -> dict:
+    """Dữ liệu để chọn người chăm sóc cho nhiều hợp đồng cùng lúc, chỉ tốn tối đa 2 truy vấn.
+
+    Trả về {contract_id: (người đã giao cây, [(task_id, staff_id), ...] mới nhất trước)};
+    danh sách lượt chăm chỉ nạp cho hợp đồng chưa có người giao cây.
+    """
+    ids = {contract_id for contract_id in contract_ids if contract_id}
+    if not ids:
+        return {}
+    delivered_by = {}
+    shipments = (
+        ShipPlants.objects.filter(
+            rental_contract_id__in=ids,
+            ship_type=ShipPlants.ShipType.DELIVERY,
+            staff__isnull=False,
+        )
+        .exclude(status=ShipPlants.ShipStatus.CANCELLED)
+        .order_by("-delivered_date", "-scheduled_date")
+        .values_list("rental_contract_id", "staff_id")
+    )
+    for contract_id, staff_id in shipments:
+        delivered_by.setdefault(contract_id, staff_id)
+
+    previous_tasks = {contract_id: [] for contract_id in ids}
+    undelivered = ids - delivered_by.keys()
+    if undelivered:
+        tasks = (
+            MaintenanceTask.objects.filter(rental_contract_id__in=undelivered, staff__isnull=False)
+            .order_by("-completed_date", "-scheduled_date")
+            .values_list("rental_contract_id", "id", "staff_id")
+        )
+        for contract_id, task_id, staff_id in tasks:
+            previous_tasks[contract_id].append((task_id, staff_id))
+    return {contract_id: (delivered_by.get(contract_id), previous_tasks[contract_id]) for contract_id in ids}
+
+
+def pick_care_staff(candidates, *, exclude_task_id=None):
+    """Người đã giao cây; chưa giao thì người đã chăm chuyến gần nhất (trừ chính chuyến đang xét)."""
+    delivered_by, previous_tasks = candidates or (None, [])
+    if delivered_by:
+        return delivered_by
+    return next((staff_id for task_id, staff_id in previous_tasks if task_id != exclude_task_id), None)
+
+
 def care_staff_for_contract(contract_id, *, exclude_task_id=None):
     """Người phụ trách chăm sóc hợp đồng: người đã giao cây; chưa giao thì người đã chăm các chuyến trước."""
     if not contract_id:
         return None
-    delivered_by = delivery_staff_for_contract(contract_id)
-    if delivered_by:
-        return delivered_by
-    previous_task = (
-        MaintenanceTask.objects.filter(rental_contract_id=contract_id, staff__isnull=False)
-        .exclude(pk=exclude_task_id)
-        .order_by("-completed_date", "-scheduled_date")
-        .only("staff_id")
-        .first()
-    )
-    return previous_task.staff_id if previous_task else None
+    candidates = care_staff_candidates([contract_id]).get(contract_id)
+    return pick_care_staff(candidates, exclude_task_id=exclude_task_id)
 
 
 @transaction.atomic

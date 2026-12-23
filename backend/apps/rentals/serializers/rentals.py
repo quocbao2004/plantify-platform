@@ -13,6 +13,35 @@ from apps.rentals.constants.care import (
 )
 from apps.accounts.serializers import StaffSerializer
 from apps.rentals.services.care_reports import confirm_deadline
+from apps.rentals.services.task_assignment import care_staff_candidates, pick_care_staff
+
+# Mọi thứ ShipPlantsSerializer đọc tới, để danh sách vận đơn không truy vấn lại theo từng dòng.
+SHIP_PLANTS_SELECT = (
+    "purchase_order",
+    "rental_contract__rental_order",
+    "staff__user",
+    "damage_report__asset__plant_detail__plant",
+    "damage_report__replacement_asset",
+)
+SHIP_PLANTS_PREFETCH = (
+    "purchase_order__details__plant_detail__plant",
+    "rental_contract__rental_order__details__plant_detail__plant",
+    "rental_contract__rental_order__assets__asset",
+    "rental_contract__rental_order__assets__detail__plant_detail__plant",
+)
+
+
+def _contract_ids_in(instance) -> set:
+    """Hợp đồng của các lượt chăm sóc trong danh sách đang trả về (hoặc chính các hợp đồng đó)."""
+    if instance is None or isinstance(instance, (MaintenanceTask, RentalContract)) or not hasattr(instance, "__iter__"):
+        return set()
+    ids = set()
+    for item in instance:
+        if isinstance(item, MaintenanceTask):
+            ids.add(item.rental_contract_id)
+        elif isinstance(item, RentalContract):
+            ids.add(item.pk)
+    return ids
 
 
 class MaintenanceTaskItemSerializer(serializers.ModelSerializer):
@@ -107,10 +136,16 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
         ]
 
     def get_suggested_staff(self, obj):
-        from apps.rentals.services.task_assignment import care_staff_for_contract
-
-        staff_id = care_staff_for_contract(obj.rental_contract_id, exclude_task_id=obj.pk)
+        staff_id = pick_care_staff(self._care_staff_candidates(obj), exclude_task_id=obj.pk)
         return str(staff_id) if staff_id else None
+
+    def _care_staff_candidates(self, obj):
+        """Nạp người phụ trách cho mọi hợp đồng trong trang một lần, thay vì 1-2 truy vấn mỗi lượt."""
+        cache = self.context.setdefault("_care_staff_candidates", {})
+        if obj.rental_contract_id not in cache:
+            wanted = _contract_ids_in(self.root.instance) | {obj.rental_contract_id}
+            cache.update(care_staff_candidates(wanted - cache.keys()))
+        return cache.get(obj.rental_contract_id)
 
     def get_confirm_deadline(self, obj):
         deadline = confirm_deadline(obj)
@@ -122,7 +157,7 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             return []
         return [
             d.plant_detail.plant.name
-            for d in order.details.all()[:5]
+            for d in list(order.details.all())[:5]
             if d.plant_detail and d.plant_detail.plant
         ]
 
@@ -355,24 +390,24 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             return obj.rental_contract.total_value
         return 0
 
-    def get_items_count(self, obj):
-        if obj.purchase_order and hasattr(obj.purchase_order, "details"):
-            return obj.purchase_order.details.count()
+    @staticmethod
+    def _order_details(obj) -> list:
+        # Duyệt qua .all() để dùng dữ liệu đã prefetch; .count() hay cắt [:3] trên queryset sẽ truy vấn lại.
+        if obj.purchase_order:
+            return list(obj.purchase_order.details.all())
         if obj.rental_contract and obj.rental_contract.rental_order:
-            return obj.rental_contract.rental_order.details.count()
-        return 0
+            return list(obj.rental_contract.rental_order.details.all())
+        return []
+
+    def get_items_count(self, obj):
+        return len(self._order_details(obj))
 
     def get_plant_names(self, obj):
-        names = []
-        if obj.purchase_order and hasattr(obj.purchase_order, "details"):
-            for d in obj.purchase_order.details.all()[:3]:
-                if d.plant_detail and d.plant_detail.plant:
-                    names.append(d.plant_detail.plant.name)
-        elif obj.rental_contract and obj.rental_contract.rental_order:
-            for d in obj.rental_contract.rental_order.details.all()[:3]:
-                if d.plant_detail and d.plant_detail.plant:
-                    names.append(d.plant_detail.plant.name)
-        return names
+        return [
+            d.plant_detail.plant.name
+            for d in self._order_details(obj)[:3]
+            if d.plant_detail and d.plant_detail.plant
+        ]
 
 
 class RentalContractSerializer(serializers.ModelSerializer):

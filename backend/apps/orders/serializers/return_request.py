@@ -23,6 +23,7 @@ from apps.orders.constants.returns import (
     RETURN_USER_CANNOT_EDIT_ADMIN_FIELDS_ERROR,
     RETURN_USER_ONLY_CANCEL_PENDING_ERROR,
 )
+from apps.catalog.serializers.plants import primary_media_url
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail, ReturnRequest
 
 PROOF_FILENAME = re.compile(
@@ -109,14 +110,7 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
         return ""
 
     def get_plant_image(self, obj):
-        try:
-            if obj.order_detail and obj.order_detail.plant_detail:
-                pd = obj.order_detail.plant_detail
-                media = pd.media.filter(is_primary=True).first() or pd.media.first()
-                return media.file_url if media else None
-        except Exception:
-            pass
-        return None
+        return primary_media_url(obj.order_detail.plant_detail) if obj.order_detail else None
 
     def validate_proof_images(self, urls):
         # Chỉ nhận ảnh do ReturnProofUploadView tạo, vì Admin sẽ mở các đường dẫn này.
