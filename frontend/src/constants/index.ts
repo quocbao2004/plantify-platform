@@ -8,8 +8,13 @@ export const STORAGE_KEYS = {
 } as const;
 
 export const APP_ROUTES = {
+  HOME: "/",
   STAFF_TASKS: "/staff/tasks",
   CATALOG: "/catalog",
+  CATALOG_ACCESSORIES: "/catalog?search=ch%E1%BA%ADu",
+  PLANT_CARE_ANCHOR: "/#plant-care",
+  PLANT_CARE_HASH: "#plant-care",
+  ACCESSORIES_SEARCH_QUERY: "chậu",
   CHECKOUT: "/checkout",
   CART: "/cart",
   PROFILE: "/profile",
