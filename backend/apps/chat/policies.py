@@ -34,8 +34,8 @@ STORE_POLICIES = {
         "Cọc được hoàn trong 7 ngày làm việc sau khi thu hồi cây, sau khi trừ nợ/bồi thường nếu có, hoàn về đúng phương thức đã thanh toán."
     ),
     "rental_care": (
-        "Tần suất nhân viên ghé chăm sóc theo độ khó của cây: dễ 4 tuần/lần, trung bình 2 tuần/lần, khó 1 tuần/lần "
-        "(hợp đồng nhiều loại cây lấy tần suất dày nhất). Khách được báo lịch trước 1 ngày và được dời lịch tối đa 1 lần mỗi kỳ. "
+        "Mỗi tháng thuê nhân viên ghé chăm sóc định kỳ 1 lần, vào ngày tròn tháng tính từ ngày bắt đầu thuê "
+        "(trùng ngày kỳ hóa đơn; rơi vào Chủ nhật thì dời sang thứ Hai). Khách xem lịch và phiếu chăm sóc ở tab Chăm sóc. Khách được báo lịch trước 1 ngày và được dời lịch tối đa 1 lần mỗi kỳ. "
         "Khách báo cây yếu qua app thì nhân viên đến kiểm tra trong 48 giờ làm việc."
     ),
     "rental_damage": (

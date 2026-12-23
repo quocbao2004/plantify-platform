@@ -38,7 +38,6 @@ from apps.rentals.models import (
     RentalOrder,
     RentalOrderDetail,
 )
-from apps.rentals.services.care_scheduler import resolve_care_interval_days
 from apps.rentals.services.vietnamese_text import (
     format_date,
     format_date_long,
@@ -47,7 +46,7 @@ from apps.rentals.services.vietnamese_text import (
 )
 from apps.rentals.utils.rental_periods import format_rental_term
 
-DAYS_PER_WEEK = 7
+CARE_INTERVAL_TEXT = "1 lần/tháng, vào ngày tròn tháng tính từ ngày bắt đầu thuê"
 MAX_INDENT = 8
 INDENT_STEP_PX = 32
 MAX_CELL_SPAN = 20
@@ -172,9 +171,8 @@ def build_field_values(data: ContractData) -> dict[str, Any]:
     details = _order_details(data)
     start, end = data.start_date, data.end_date
 
-    care_interval = ""
-    if details:
-        care_interval = f"{resolve_care_interval_days(details) // DAYS_PER_WEEK} tuần/lần"
+    # BR-17: mọi hợp đồng có một lượt chăm sóc định kỳ mỗi tháng, ngoài các lượt khách báo cây yếu.
+    care_interval = CARE_INTERVAL_TEXT if details else ""
 
     values: dict[str, Any] = {
         "contract.code": data.code,

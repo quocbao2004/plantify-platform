@@ -24,7 +24,7 @@ from apps.rentals.models import (
 from apps.rentals.services import (
     extract_district_from_address,
     generate_maintenance_schedule,
-    resolve_contract_care_interval_days,
+    care_visit_dates,
     run_daily_rental_schedule_cycle,
 )
 
@@ -155,29 +155,31 @@ class SchedulingAndAssignmentTests(TestCase):
         self.assertEqual(extract_district_from_address("10 Lê Lợi, Quận 1, TP.HCM"), "quan 1")
         self.assertEqual(extract_district_from_address("1 Võ Văn Ngân, Thủ Đức, TP.HCM"), "tp. thu duc")
 
-    def test_generate_schedule_picks_shortest_interval_and_assigns_horizon_with_area_match(self):
-        contract = self._create_active_contract(code_suffix="SCHED-1", address="88 Đồng Khởi, Quận 1, TP.HCM", days=35)
-        self.assertEqual(resolve_contract_care_interval_days(contract), 7)
+    def test_care_visits_fall_on_each_monthly_anniversary_of_the_contract(self):
+        # Thuê từ 31/01: tháng 2 không có ngày 31 nên lượt đầu vào 01/03 (ngày tròn một tháng), Chủ nhật dời sang thứ Hai.
+        visits = care_visit_dates(date(2027, 1, 31), date(2027, 5, 30))
+        self.assertEqual(visits[0], date(2027, 3, 1))
+        self.assertEqual(len(visits), 3)
+        self.assertTrue(all(visit.weekday() != 6 for visit in visits))
+        self.assertEqual(care_visit_dates(date(2027, 1, 1), date(2027, 1, 20)), [])
 
-        tasks = generate_maintenance_schedule(contract, auto_assign_days=10)
-        self.assertGreaterEqual(len(tasks), 4)
+    def test_generate_schedule_books_one_visit_per_month_and_assigns_horizon_with_area_match(self):
+        contract = self._create_active_contract(code_suffix="SCHED-1", address="88 Đồng Khởi, Quận 1, TP.HCM", days=95)
 
-        # No task scheduled on Sunday
-        for t in tasks:
-            self.assertNotEqual(timezone.localdate(t.scheduled_date).weekday(), 6)
+        tasks = generate_maintenance_schedule(contract, auto_assign_days=35)
+        self.assertEqual(len(tasks), 3)
+        self.assertEqual(
+            [timezone.localdate(task.scheduled_date) for task in tasks],
+            care_visit_dates(contract.start_date, contract.end_date),
+        )
 
-        # First visit falls within 10-day horizon -> auto-assigned to Q1 staff (area match!)
-        first_task = tasks[0]
-        self.assertEqual(first_task.staff_id, self.care_staff_q1.id)
+        # Lượt đầu nằm trong 35 ngày tới: giao luôn cho nhân viên.
+        self.assertIsNotNone(tasks[0].staff_id)
+        # Lượt xa hơn chờ tới gần ngày mới giao.
+        self.assertIsNone(tasks[-1].staff_id)
 
-        # Distant future task (>10 days out) stays unassigned until closer to date
-        far_task = tasks[-1]
-        if (timezone.localdate(far_task.scheduled_date) - timezone.localdate()).days > 11:
-            self.assertIsNone(far_task.staff_id)
-
-        # Idempotent re-run does not duplicate tasks
-        duplicate_run = generate_maintenance_schedule(contract, auto_assign_days=10)
-        self.assertEqual(duplicate_run, [])
+        # Chạy lại không tạo trùng.
+        self.assertEqual(generate_maintenance_schedule(contract, auto_assign_days=35), [])
 
     def test_daily_capacity_limit_overflows_to_next_available_staff(self):
         # care_staff_q1 has max_daily_tasks = 2

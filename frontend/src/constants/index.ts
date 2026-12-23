@@ -71,6 +71,7 @@ export const API_ENDPOINTS = {
   },
   RENTALS: {
     ORDERS: "/rentals/orders/",
+    OVERVIEW: "/rentals/me/overview/",
     QUOTE: "/rentals/orders/quote/",
     ORDER_PREVIEW: "/rentals/orders/preview/",
     CONTRACTS: "/rentals/contracts/",

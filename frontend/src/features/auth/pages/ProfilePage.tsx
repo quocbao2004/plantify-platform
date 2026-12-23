@@ -594,7 +594,7 @@ export const ProfilePage: React.FC = () => {
             <>
               <div className="flex flex-wrap items-center gap-2.5">
                 <LinkCommon
-                  to="/orders"
+                  to="/account/orders"
                   variant="brand"
                   size="md"
                   className="inline-flex items-center gap-2"

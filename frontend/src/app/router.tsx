@@ -14,6 +14,14 @@ import { PaymentHistoryPage } from "@/features/payments";
 import { RentalListPage, RentalRequestPage } from "@/features/rentals";
 import { StaffTasksPage } from "@/features/staff";
 import {
+  AccountLayout,
+  AccountOverviewPage,
+  LegacyOrdersRedirect,
+  LegacyPaymentsRedirect,
+  MyRentalDetailPage,
+  MyRentalsPage,
+} from "@/features/account";
+import {
   AdminLayout,
   AdminDashboardPage,
   AdminCustomersPage,
@@ -74,10 +82,20 @@ export const router = createBrowserRouter([
         element: <AuthGuard />,
         children: [
           { path: "checkout", element: <CheckoutPage /> },
-          { path: "orders", element: <OrderListPage /> },
-          { path: "payments/history", element: <PaymentHistoryPage /> },
+          { path: "orders", element: <LegacyOrdersRedirect /> },
+          { path: "payments/history", element: <LegacyPaymentsRedirect /> },
           { path: "rentals/new", element: <RentalRequestPage /> },
-          { path: "profile", element: <ProfilePage /> },
+          {
+            element: <AccountLayout />,
+            children: [
+              { path: "account", element: <AccountOverviewPage /> },
+              { path: "account/rentals", element: <MyRentalsPage /> },
+              { path: "account/rentals/:id", element: <MyRentalDetailPage /> },
+              { path: "account/orders", element: <OrderListPage /> },
+              { path: "account/transactions", element: <PaymentHistoryPage /> },
+              { path: "profile", element: <ProfilePage /> },
+            ],
+          },
         ],
       },
 

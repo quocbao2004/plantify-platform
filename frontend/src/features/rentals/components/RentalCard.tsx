@@ -35,9 +35,11 @@ interface RentalCardProps {
   order: CustomerRentalOrder;
   onCancel: () => void;
   onViewContract: () => void;
+  /** Trong trang chi tiết đơn: luôn mở, không có đầu thẻ; các mục theo dõi nằm ở tab của trang. */
+  embedded?: boolean;
 }
 
-export function RentalCard({ order, onCancel, onViewContract }: RentalCardProps) {
+export function RentalCard({ order, onCancel, onViewContract, embedded = false }: RentalCardProps) {
   // Đơn giữ ACTIVE tới khi hoàn cọc xong; lúc hợp đồng đang quyết toán thì báo đúng giai đoạn đó.
   const status =
     order.status === "ACTIVE" && order.contract?.status === "SETTLING"
@@ -49,7 +51,8 @@ export function RentalCard({ order, onCancel, onViewContract }: RentalCardProps)
   const monthly = order.details.reduce((sum, item) => sum + Number(item.rental_price) * item.quantity, 0);
   const inDelivery = !["HANDOVER", "ACTIVE", "COMPLETED"].includes(order.status);
   // Đơn đã xong hoặc đã hủy thu gọn sẵn; khách bấm mũi tên ở đầu thẻ để mở / đóng.
-  const [open, setOpen] = useState(() => !["COMPLETED", "CANCELLED"].includes(order.status));
+  const [expanded, setOpen] = useState(() => !["COMPLETED", "CANCELLED"].includes(order.status));
+  const open = embedded || expanded;
 
   // Các mục theo dõi lâu dài gom vào tab để thẻ không dài lê thê.
   const tabs: { key: string; label: string; content: ReactNode }[] = [];
@@ -96,6 +99,7 @@ export function RentalCard({ order, onCancel, onViewContract }: RentalCardProps)
 
   return (
     <article className="overflow-hidden rounded-2xl border border-surface-200/80 bg-white shadow-2xs">
+      {embedded ? null : (
       <header
         className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-surface-50/70 px-5 py-3.5 ${
           open ? "border-b border-surface-100" : ""
@@ -133,6 +137,7 @@ export function RentalCard({ order, onCancel, onViewContract }: RentalCardProps)
           </ButtonCommon>
         </div>
       </header>
+      )}
 
       {open ? (
       <div className="grid lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -234,7 +239,7 @@ export function RentalCard({ order, onCancel, onViewContract }: RentalCardProps)
             </ul>
           </section>
 
-          {tabs.length > 0 && <ManageTabs tabs={tabs} />}
+          {!embedded && tabs.length > 0 && <ManageTabs tabs={tabs} />}
         </div>
 
         <aside

@@ -5,7 +5,7 @@ import type { CustomerRentalOrder, RentalCustomerType, RentalOrderStatus, Rental
 const T = LABELS.rentals;
 
 export const RENTAL_REQUEST_PATH = "/rentals/new";
-export const RENTAL_ORDERS_PATH = "/orders?tab=RENTALS";
+export const RENTAL_ORDERS_PATH = "/account/rentals";
 
 /** Thời hạn thuê, tính cả ngày bắt đầu và kết thúc, khớp với máy chủ. */
 export const MIN_RENTAL_DAYS = 7;

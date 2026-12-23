@@ -1,13 +1,12 @@
 import logging
-from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
 from uuid import uuid4
 
 from django.db import transaction
 from django.utils import timezone
 
-from apps.catalog.constants.choices import CareLevel
-from apps.rentals.models import MaintenanceTask, RentalContract, RentalOrderDetail, ShipPlants
+from apps.rentals.models import MaintenanceTask, RentalContract, ShipPlants
+from apps.rentals.utils.rental_periods import rental_end_date
 from apps.rentals.services.task_assignment import (
     auto_assign_maintenance_task,
     auto_assign_shipment,
@@ -15,12 +14,6 @@ from apps.rentals.services.task_assignment import (
 
 logger = logging.getLogger("plantify")
 
-CARE_INTERVAL_DAYS = {
-    CareLevel.DIFFICULT: 7,
-    CareLevel.MODERATE: 14,
-    CareLevel.EASY: 28,
-}
-DEFAULT_CARE_INTERVAL_DAYS = 14
 DEFAULT_CARE_HOUR = 9
 
 
@@ -31,22 +24,20 @@ def _next_workday(target_date: date) -> date:
     return target_date
 
 
-def resolve_care_interval_days(details: Iterable[RentalOrderDetail]) -> int:
-    """
-    BR-17: A contract with multiple plant types uses the shortest (most frequent) care interval.
-    """
-    intervals = [
-        CARE_INTERVAL_DAYS.get(detail.plant_detail.plant.care_level, DEFAULT_CARE_INTERVAL_DAYS)
-        for detail in details
-        if detail.plant_detail_id and detail.plant_detail.plant_id
-    ]
-    return min(intervals) if intervals else DEFAULT_CARE_INTERVAL_DAYS
+def care_visit_dates(anchor: date, end: date) -> list[date]:
+    """BR-17: mỗi tháng thuê có một lượt chăm sóc định kỳ, vào ngày tròn tháng tính từ `anchor`.
 
-
-def resolve_contract_care_interval_days(contract: RentalContract) -> int:
-    return resolve_care_interval_days(
-        contract.rental_order.details.select_related("plant_detail__plant")
-    )
+    Ngày tròn tháng trùng kỳ hóa đơn nên khách dễ nhớ (thuê từ 25/11 thì chăm sóc 25/12, 25/01...);
+    rơi vào Chủ nhật thì dời sang thứ Hai. Ngoài lịch này khách vẫn báo cây yếu để có lượt kiểm tra riêng.
+    """
+    dates = []
+    months = 1
+    while True:
+        visit = _next_workday(rental_end_date(anchor, months) + timedelta(days=1))
+        if visit > end:
+            return dates
+        dates.append(visit)
+        months += 1
 
 
 @transaction.atomic
@@ -64,9 +55,10 @@ def generate_maintenance_schedule(
     if contract.status in (RentalContract.ContractStatus.COMPLETED, RentalContract.ContractStatus.TERMINATED):
         return []
 
-    interval_days = resolve_contract_care_interval_days(contract)
+    # Luôn đếm tháng từ ngày bắt đầu hợp đồng để lượt chăm sóc trùng ngày kỳ hóa đơn;
+    # `from_date` (ngày nhận cây, ngày gia hạn) chỉ bỏ qua các lượt đã qua.
     anchor_start = from_date or contract.start_date
-    if not anchor_start or not contract.end_date or anchor_start >= contract.end_date:
+    if not contract.start_date or not contract.end_date or anchor_start >= contract.end_date:
         return []
 
     existing_dates = list(
@@ -84,30 +76,26 @@ def generate_maintenance_schedule(
 
     created_tasks: list[MaintenanceTask] = []
     visit_index = len(existing_local_dates)
-    cursor = anchor_start + timedelta(days=interval_days)
 
-    while cursor <= contract.end_date:
-        visit_date = _next_workday(cursor)
-        if visit_date > contract.end_date:
-            break
-
+    for visit_date in care_visit_dates(contract.start_date, contract.end_date):
+        if visit_date <= anchor_start and from_date:
+            continue
         already_covered = any(abs((visit_date - existing).days) <= 2 for existing in existing_local_dates)
-        if not already_covered:
-            visit_index += 1
-            scheduled_dt = timezone.make_aware(datetime.combine(visit_date, time(hour=DEFAULT_CARE_HOUR)), tz)
-            task = MaintenanceTask.objects.create(
-                rental_contract=contract,
-                task_code=f"MT-{uuid4().hex[:8].upper()}",
-                task_type=MaintenanceTask.TaskType.PERIODIC_CARE,
-                title=f"Chăm sóc định kỳ lần {visit_index} - {contract.contract_code}",
-                scheduled_date=scheduled_dt,
-                status=MaintenanceTask.TaskStatus.SCHEDULED,
-                notes=f"Chu kỳ tự động mỗi {interval_days} ngày",
-            )
-            created_tasks.append(task)
-            existing_local_dates.append(visit_date)
-
-        cursor += timedelta(days=interval_days)
+        if already_covered:
+            continue
+        visit_index += 1
+        scheduled_dt = timezone.make_aware(datetime.combine(visit_date, time(hour=DEFAULT_CARE_HOUR)), tz)
+        task = MaintenanceTask.objects.create(
+            rental_contract=contract,
+            task_code=f"MT-{uuid4().hex[:8].upper()}",
+            task_type=MaintenanceTask.TaskType.PERIODIC_CARE,
+            title=f"Chăm sóc định kỳ tháng {visit_index} - {contract.contract_code}",
+            scheduled_date=scheduled_dt,
+            status=MaintenanceTask.TaskStatus.SCHEDULED,
+            notes="Lịch chăm sóc định kỳ hằng tháng",
+        )
+        created_tasks.append(task)
+        existing_local_dates.append(visit_date)
 
     for task in created_tasks:
         if task.scheduled_date <= assign_cutoff:
@@ -117,7 +105,6 @@ def generate_maintenance_schedule(
     return created_tasks
 
 
-@transaction.atomic
 @transaction.atomic
 def create_issue_maintenance_task(
     contract: RentalContract,

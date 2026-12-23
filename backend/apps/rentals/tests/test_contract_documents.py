@@ -283,7 +283,7 @@ class ContractApiTests(TestCase):
         )
         order = {"rental_order": str(self.order.pk)}
         self.assertEqual(body(variable("contract.monthly_amount"), **order), "<p>600.000 đồng</p>")
-        self.assertEqual(body(variable("contract.care_interval"), **order), "<p>2 tuần/lần</p>")
+        self.assertEqual(body(variable("contract.care_interval"), **order), "<p>1 lần/tháng, vào ngày tròn tháng tính từ ngày bắt đầu thuê</p>")
         table = self.preview(
             {"type": "doc", "content": [{"type": "component", "attrs": {"key": "plant_table"}}]}, **order
         )["body_html"]

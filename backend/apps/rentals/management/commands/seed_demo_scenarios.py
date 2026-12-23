@@ -11,6 +11,7 @@ Tài khoản (mật khẩu chung bên dưới, chỉ dùng cho dữ liệu demo)
   congty.demo@plantify.test     khách công ty
 """
 
+import calendar
 from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
@@ -57,11 +58,22 @@ ACCOUNTS = {
 }
 
 
+
+def months_before(day, months: int):
+    """Cùng ngày của `months` tháng trước (31/03 lùi một tháng thành 28/02)."""
+    if not months:
+        return day
+    index = day.year * 12 + day.month - 1 - months
+    year, month = divmod(index, 12)
+    return day.replace(year=year, month=month + 1, day=min(day.day, calendar.monthrange(year, month + 1)[1]))
+
+
 @dataclass
 class Scenario:
     label: str
     stop: str  # chặng dừng lại, theo thứ tự của STOPS
     start_in: int  # ngày bắt đầu thuê so với hôm nay (âm: đã bắt đầu)
+    months_ago: int = 0  # lùi thêm số tháng: lượt chăm sóc định kỳ rơi vào ngày tròn tháng
     months: int = 3
     plan: str = "PREPAID"
     items: tuple = ((SNAKE, 1),)
@@ -78,8 +90,8 @@ SCENARIOS = (
     Scenario("Chờ gán cây & hẹn giao", "PAID", 4, items=((SNAKE, 1), (ZZ, 1))),
     Scenario("Giao cây hôm nay (nhân viên đã nhận)", "PREPARED", 0),
     Scenario("Chờ khách xác nhận bàn giao", "HANDOVER", 0, items=((ZZ, 1),)),
-    Scenario("Đang thuê, đến lịch chăm sóc hôm nay", "ACTIVE", -28, months=6, plan="MONTHLY"),
-    Scenario("Đang thuê, phiếu chăm sóc chờ khách xác nhận", "CARE_DONE", -29, items=((ZZ, 2),)),
+    Scenario("Đang thuê, đến lịch chăm sóc hôm nay", "ACTIVE", 0, months_ago=1, months=6, plan="MONTHLY"),
+    Scenario("Đang thuê, phiếu chăm sóc chờ khách xác nhận", "CARE_DONE", -1, months_ago=1, items=((ZZ, 2),)),
     Scenario("Sắp hết hạn (tua +3 ngày để thấy lượt thu hồi)", "ACTIVE", -28, months=1),
 )
 
@@ -152,7 +164,7 @@ class Command(BaseCommand):
 
     # --- từng chặng ----------------------------------------------------------------------------
     def _run(self, scenario: Scenario, today) -> RentalOrder:
-        start = today + timedelta(days=scenario.start_in)
+        start = months_before(today, scenario.months_ago) + timedelta(days=scenario.start_in)
         # Gửi yêu cầu trước ngày bắt đầu (đủ thời gian chuẩn bị tối thiểu), rồi đi tiếp từng bước.
         booked = min(today, start - timedelta(days=3))
         reached = STOPS.index(scenario.stop)
@@ -246,20 +258,20 @@ class Command(BaseCommand):
             shipment.save(update_fields=["staff", "status", "updated_at"])
         return shipment
 
-    def _first_care(self, order: RentalOrder) -> MaintenanceTask:
-        task = (
+    def _first_care(self, order: RentalOrder) -> MaintenanceTask | None:
+        return (
             MaintenanceTask.objects.filter(
                 rental_contract=order.contract, task_type=MaintenanceTask.TaskType.PERIODIC_CARE
             )
             .order_by("scheduled_date")
             .first()
         )
-        if task is None:
-            raise CommandError(f"Hợp đồng của {order.order_code} chưa có lịch chăm sóc.")
-        return task
 
-    def _assign_care(self, order: RentalOrder) -> MaintenanceTask:
+    def _assign_care(self, order: RentalOrder) -> MaintenanceTask | None:
         task = self._first_care(order)
+        if task is None:
+            # Hợp đồng ngắn hơn một tháng không có lượt chăm sóc định kỳ.
+            return None
         # Lịch tự động phân công theo khu vực; nhân viên demo luôn nhận để trình bày được ngay.
         if task.staff_id != self.users["staff"].staff_profile.pk:
             task.staff = self.users["staff"].staff_profile
@@ -269,6 +281,8 @@ class Command(BaseCommand):
     def _care_visit(self, order: RentalOrder) -> None:
         """Nhân viên chăm sóc đúng ngày hẹn (hôm qua): phiếu đang chờ khách xác nhận trong 48 giờ."""
         task = self._assign_care(order)
+        if task is None:
+            raise CommandError(f"Hợp đồng của {order.order_code} chưa có lịch chăm sóc.")
         with demo_clock.travel_to(self._at(task.scheduled_date, 10)):
             staff = self._client("staff")
             self._ok(staff.post(reverse("api_v1:rentals:maintenance-task-start", args=[task.pk])))

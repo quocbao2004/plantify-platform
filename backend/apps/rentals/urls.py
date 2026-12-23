@@ -50,6 +50,8 @@ from apps.rentals.views import (
     RentalOrderDetailView,
     RentalOrderListCreateView,
     RentalOrderCodView,
+    CustomerOverviewView,
+    RentalPaymentScheduleView,
     RentalOrderPayView,
     RentalOrderAssetsView,
     RentalOrderHandoverConfirmView,
@@ -80,6 +82,7 @@ from apps.rentals.views import (
 app_name = "rentals"
 
 urlpatterns = [
+    path("me/overview/", CustomerOverviewView.as_view(), name="customer-overview"),
     path("orders/", RentalOrderListCreateView.as_view(), name="rental-order-list"),
     path("orders/<uuid:pk>/", RentalOrderDetailView.as_view(), name="rental-order-detail"),
     path("orders/quote/", RentalQuoteView.as_view(), name="rental-quote"),
@@ -95,6 +98,7 @@ urlpatterns = [
     path("ship-plants/<uuid:pk>/handover/", ShipmentHandoverView.as_view(), name="ship-plants-handover"),
     path("orders/<uuid:pk>/pay/", RentalOrderPayView.as_view(), name="rental-order-pay"),
     path("orders/<uuid:pk>/cod/", RentalOrderCodView.as_view(), name="rental-order-cod"),
+    path("orders/<uuid:pk>/payment-schedule/", RentalPaymentScheduleView.as_view(), name="rental-payment-schedule"),
     path("orders/<uuid:pk>/cancel/", RentalOrderCancelView.as_view(), name="rental-order-cancel"),
     path("contracts/", RentalContractListCreateView.as_view(), name="rental-contract-list"),
     path("contracts/preview/", ContractPreviewView.as_view(), name="rental-contract-preview"),
