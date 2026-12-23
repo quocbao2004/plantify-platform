@@ -26,6 +26,7 @@ from apps.rentals.models import ShipPlants
 from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.services.asset_assignment import assign_assets, assignable_assets
 from apps.rentals.services.delivery_failure import complete_refund, report_failed_delivery
+from apps.rentals.services.first_payment import choose_cod
 from apps.rentals.services.handover import confirm_handover, create_handover, reject_handover
 from apps.rentals.services.rental_requests import (
     approve_rental_order,
@@ -124,7 +125,11 @@ class ShipmentHandoverView(APIView):
         data = HandoverInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         handover = create_handover(
-            shipment, user=request.user, photos=data.validated_data["photos"], notes=data.validated_data["notes"]
+            shipment,
+            user=request.user,
+            photos=data.validated_data["photos"],
+            photo=data.validated_data["photo"],
+            notes=data.validated_data["notes"],
         )
         return Response({"id": handover.pk, "status": handover.status})
 
@@ -196,6 +201,16 @@ class RentalOrderPayView(APIView):
         address = client_address(request.META)
         url = start_rental_payment(order, "127.0.0.1" if address == "unknown" else address)
         return Response({"payment_url": url})
+
+
+class RentalOrderCodView(APIView):
+    """Khách chọn trả lần đầu bằng tiền mặt khi nhận cây thay vì VNPay."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        order = choose_cod(get_object_or_404(RentalOrder, pk=pk, user=request.user))
+        return Response({"success": True, "status": order.status})
 
 
 class RentalOrderCancelView(APIView):

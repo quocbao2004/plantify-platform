@@ -1,6 +1,7 @@
 import { BaseEntity } from "./api";
 
-export type UserRole = "CUSTOMER" | "STAFF" | "DELIVERY" | "WARRANTY" | "ADMIN";
+/** Nhân viên chỉ còn một loại: nhân viên giao hàng (giao, chăm sóc định kỳ, thu hồi cây). */
+export type UserRole = "CUSTOMER" | "DELIVERY" | "ADMIN";
 
 export interface User extends BaseEntity {
   email: string;

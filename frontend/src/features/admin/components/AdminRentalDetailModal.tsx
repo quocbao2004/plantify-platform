@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { RentalPaymentStatus } from "./RentalPaymentStatus";
 import { useNavigate } from "react-router-dom";
 import { ClipboardCheck, FileText, Truck } from "lucide-react";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
@@ -6,7 +7,7 @@ import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { ModalCommon } from "@/components/common/ModalCommon";
 import { TextareaCommon } from "@/components/common/TextareaCommon";
 import { LABELS } from "@/constants/labels";
-import { RENTAL_STATUS_CONFIG } from "@/features/rentals/constants";
+import { rentalStatusOf } from "@/features/rentals/constants";
 import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { useContractDocument } from "../hooks/useAdminContracts";
 import {
@@ -75,7 +76,7 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
   const cancel = useCancelRental();
   const completeRefund = useCompleteRefund();
 
-  const status = RENTAL_STATUS_CONFIG[order.status];
+  const status = rentalStatusOf(order);
   const isPending = order.status === "PENDING";
   const { contract, lessee_info: lessee } = order;
   // Khớp với máy chủ: hủy được cho tới khi hợp đồng được ký.
@@ -188,6 +189,7 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
         {isPending && order.needs_survey ? (
           <BadgeCommon variant="warning">{T.NEEDS_SURVEY}</BadgeCommon>
         ) : null}
+        <RentalPaymentStatus order={order} />
       </div>
 
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">

@@ -104,6 +104,13 @@ class DepositSettlement(UUIDTimeStampedModel):
         verbose_name="Khoản hoàn cọc",
     )
     refund_due_date = models.DateField(null=True, blank=True, verbose_name="Hạn hoàn cọc")
+    # Tài khoản khách tự khai để cửa hàng chuyển khoản tay khi VNPay không hoàn được.
+    refund_bank_name = models.CharField(max_length=255, blank=True, verbose_name="Ngân hàng nhận hoàn cọc")
+    refund_account_number = models.CharField(max_length=30, blank=True, verbose_name="Số tài khoản nhận hoàn cọc")
+    refund_account_holder = models.CharField(max_length=255, blank=True, verbose_name="Chủ tài khoản nhận hoàn cọc")
+    refund_account_updated_at = models.DateTimeField(
+        null=True, blank=True, verbose_name="Lúc khách cập nhật tài khoản nhận"
+    )
     payment_due_date = models.DateField(null=True, blank=True, verbose_name="Hạn khách trả phần thiếu")
     notes = models.TextField(blank=True, verbose_name="Ghi chú quyết toán")
     created_by = models.ForeignKey(

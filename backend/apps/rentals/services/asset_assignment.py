@@ -18,10 +18,12 @@ from apps.rentals.constants.assignment import (
     WRONG_COUNT_ERROR,
     DeliverySlot,
 )
+from apps.rentals.constants.assignment import COD_NOTE
 from apps.rentals.constants.delivery_failure import REDELIVERY_DATE_LATE_ERROR, REDELIVERY_FEE, REDELIVERY_NOTE
 from apps.rentals.models import RentalOrder, RentalOrderAsset, ShipPlants
 from apps.rentals.services.availability import RENTABLE_HEALTH
 from apps.rentals.services.delivery_failure import latest_delivery_date, pays_redelivery_fee
+from apps.rentals.services.first_payment import pending_cod
 from config.exceptions import BusinessRuleError, ConflictError
 
 RentalStatus = RentalOrder.RentalStatus
@@ -145,10 +147,17 @@ def assign_assets(order: RentalOrder, *, asset_ids: list, delivery_date: date, s
             recipient_phone=order.recipient_phone,
             notes=f"Giao cây thuê theo hợp đồng {order.contract.contract_code}",
         )
+        cod = pending_cod(order.contract)
+        if cod is not None:
+            # Khách chọn trả tiền mặt khi nhận cây: thu luôn lần trả đầu lúc bàn giao.
+            shipment.cod_amount = cod.amount
+            shipment.notes = f"{shipment.notes}. {COD_NOTE.format(amount=f'{cod.amount:,.0f}'.replace(',', '.'))}"
         if pays_redelivery_fee(order):
             # BR-25: lần hẹn lại thứ 2 thu phí khi bàn giao.
-            shipment.cod_amount = REDELIVERY_FEE
-            shipment.notes = REDELIVERY_NOTE.format(count=order.failed_deliveries, fee=REDELIVERY_FEE)
+            shipment.cod_amount += REDELIVERY_FEE
+            redelivery = REDELIVERY_NOTE.format(count=order.failed_deliveries, fee=REDELIVERY_FEE)
+            shipment.notes = f"{shipment.notes}. {redelivery}" if cod is not None else redelivery
+        if cod is not None or pays_redelivery_fee(order):
             shipment.save(update_fields=["cod_amount", "notes", "updated_at"])
     elif shipment.scheduled_date != scheduled:
         shipment.scheduled_date = scheduled

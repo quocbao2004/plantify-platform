@@ -2,7 +2,7 @@ import type { BadgeVariant } from "@/components/common/BadgeCommon";
 import { LABELS } from "@/constants/labels";
 import type { AssetHealthCondition, AssetStatus } from "../types";
 
-export const ASSET_STATUSES: AssetStatus[] = ["AVAILABLE", "RENTED", "MAINTENANCE", "RESERVED", "RETIRED"];
+export const ASSET_STATUSES: AssetStatus[] = ["AVAILABLE", "RENTED", "MAINTENANCE", "RESERVED", "RETIRED", "SOLD"];
 export const ASSET_HEALTHS: AssetHealthCondition[] = ["EXCELLENT", "FAIR", "NEEDS_CARE", "DAMAGED"];
 
 export const ASSET_STATUS_CONFIG: Record<AssetStatus, { label: string; variant: BadgeVariant }> = {
@@ -11,6 +11,7 @@ export const ASSET_STATUS_CONFIG: Record<AssetStatus, { label: string; variant: 
   MAINTENANCE: { label: LABELS.admin.ASSETS_STATUS_MAINTENANCE, variant: "warning" },
   RESERVED: { label: LABELS.admin.ASSETS_STATUS_RESERVED, variant: "default" },
   RETIRED: { label: LABELS.admin.ASSETS_STATUS_RETIRED, variant: "error" },
+  SOLD: { label: LABELS.admin.ASSETS_STATUS_SOLD, variant: "neutral" },
 };
 
 export const ASSET_HEALTH_LABELS: Record<AssetHealthCondition, string> = {

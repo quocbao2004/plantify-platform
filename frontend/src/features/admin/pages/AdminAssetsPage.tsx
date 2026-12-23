@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { History, MapPin, Printer, X } from "lucide-react";
+import { History, MapPin, Pencil, Printer, X } from "lucide-react";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
@@ -11,6 +11,7 @@ import { cn } from "@/utils/cn";
 import { formatDateOnly } from "@/utils/formatDate";
 import { adminAssetsApi } from "../api/adminAssetsApi";
 import { AdminAssetHistoryModal } from "../components/AdminAssetHistoryModal";
+import { AdminPlantAssetEditModal } from "../components/AdminPlantAssetEditModal";
 import { LoadState } from "../components/contracts/LoadState";
 import {
   ASSET_HEALTHS,
@@ -48,6 +49,7 @@ export function AdminAssetsPage() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Map<string, AdminPlantAsset>>(new Map());
   const [historyId, setHistoryId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<AdminPlantAsset | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
 
   const filters: AdminPlantAssetQueryParams = useMemo(
@@ -181,6 +183,16 @@ export function AdminAssetsPage() {
       align: "right",
       render: (row) => (
         <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
+          <ButtonCommon
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0"
+            aria-label={`${LABELS.admin.ASSETS_ACTION_EDIT} ${row.asset_code}`}
+            title={LABELS.admin.ASSETS_ACTION_EDIT}
+            onClick={() => setEditing(row)}
+          >
+            <Pencil className="h-4 w-4" />
+          </ButtonCommon>
           <ButtonCommon
             variant="ghost"
             size="sm"
@@ -324,6 +336,7 @@ export function AdminAssetsPage() {
         </div>
       )}
 
+      <AdminPlantAssetEditModal asset={editing} onClose={() => setEditing(null)} />
       <AdminAssetHistoryModal assetId={historyId} onClose={() => setHistoryId(null)} onPrint={(asset) => print([asset])} />
     </div>
   );

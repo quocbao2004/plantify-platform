@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,12 +13,14 @@ from apps.rentals.permissions import IsOwnerOfRentalContract
 from apps.rentals.serializers.extensions import (
     RejectExtensionInputSerializer,
     RentalExtensionSerializer,
+    ExtensionQuoteInput,
     RequestExtensionInputSerializer,
 )
 from apps.rentals.services.extensions import (
     approve_extension,
     expire_extensions,
     extension_amount,
+    extension_period_quote,
     reject_extension,
     request_deadline,
     request_extension,
@@ -40,11 +44,16 @@ class ContractExtensionsView(APIView):
 
     def get(self, request, pk):
         contract = self._contract(request, pk)
+        if "start_date" in request.query_params or "end_date" in request.query_params:
+            dates = ExtensionQuoteInput(data=request.query_params)
+            dates.is_valid(raise_exception=True)
+            return Response(extension_period_quote(contract, **dates.validated_data))
         expire_extensions()
         return Response(
             {
                 "success": True,
                 "end_date": contract.end_date,
+                "earliest_start_date": contract.end_date + timedelta(days=1),
                 "request_deadline": request_deadline(contract),
                 "options": [
                     {"months": months, "amount": extension_amount(contract, months)} for months in EXTENSION_MONTHS

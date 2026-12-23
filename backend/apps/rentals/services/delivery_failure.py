@@ -21,7 +21,7 @@ from apps.rentals.constants.delivery_failure import (
 )
 from apps.rentals.models import RentalContract, RentalOrder, ShipPlants
 from apps.rentals.services.care_scheduler import cancel_future_maintenance_tasks
-from apps.rentals.services.first_payment import first_payment_for
+from apps.rentals.services.first_payment import cancel_cod, first_payment_for
 from apps.rentals.services.handover import HANDOVER_SHIPMENT, _lock
 from apps.rentals.services.rental_requests import to_dong
 from config.exceptions import BusinessRuleError, ConflictError
@@ -107,6 +107,7 @@ def _cancel_undeliverable(order: RentalOrder, *, user) -> None:
     order.cancel_reason = UNDELIVERABLE_REASON.format(count=order.failed_deliveries)
     order.save(update_fields=["status", "cancel_reason", "failed_deliveries", "last_failure_reason", "updated_at"])
 
+    cancel_cod(contract)
     paid = deposit_transaction(contract)
     if paid is None:
         return

@@ -14,6 +14,11 @@ import type { ExtensionStatus, RentalExtension } from "../types/extension";
 
 const T = LABELS.adminExtensions;
 const QUERY_KEY = ["admin-extensions"];
+function nextDate(value: string) {
+  const date = new Date(value + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
 const STATUS_VARIANT: Record<ExtensionStatus, BadgeVariant> = {
   PENDING: "warning",
   APPROVED: "info",
@@ -84,9 +89,8 @@ export function AdminExtensionsPage() {
                 </BadgeCommon>
               </div>
               <p className="text-surface-700">
-                {T.TERM(
-                  extension.months,
-                  formatDateOnly(extension.previous_end_date),
+                {LABELS.rentals.EXTEND_PERIOD(
+                  formatDateOnly(extension.start_date ?? nextDate(extension.previous_end_date)),
                   formatDateOnly(extension.new_end_date),
                 )}
               </p>

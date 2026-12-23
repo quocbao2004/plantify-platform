@@ -13,6 +13,7 @@ export const APP_ROUTES = {
   CHECKOUT: "/checkout",
   CART: "/cart",
   PROFILE: "/profile",
+  PAYMENT_HISTORY: "/payments/history",
 } as const;
 
 export { LABELS, PRODUCT_LABELS } from "./labels";
@@ -103,6 +104,7 @@ export const API_ENDPOINTS = {
     VNPAY: "/payments/vnpay/",
     INITIATE: "/payments/initiate/",
     DEPOSITS: "/payments/deposits/",
+    HISTORY: "/payments/history/",
   },
   ADMIN: {
     DASHBOARD: "/accounts/admin/dashboard/",

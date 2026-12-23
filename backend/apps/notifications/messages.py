@@ -25,6 +25,7 @@ EXTENSION_STATUS = {
 }
 
 SHIPMENT_ASSIGNED = lambda kind, code: f"Bạn được giao {kind.lower()} {code}"  # noqa: E731
+SHIPMENT_ACCEPTED = "Nhân viên {name} đã nhận vận đơn {code}".format
 CARE_ASSIGNED = lambda code, day: f"Bạn được giao lượt chăm sóc {code} ngày {day}"  # noqa: E731
 
 INVOICE_ISSUED = "Hóa đơn tiền thuê kỳ {period} ({amount}), hạn {due}".format
@@ -35,3 +36,6 @@ CONTRACT_TERMINATED = "Hợp đồng {contract} chấm dứt do nợ tiền thu�
 BUYOUT_DONE = "Bạn đã mua lại {codes} ({amount})".format
 BUYOUT_ADMIN = "Khách mua lại {codes} của hợp đồng {contract}".format
 SETTLEMENT_READY = "Đã quyết toán cọc hợp đồng {contract}".format
+REFUND_ACCOUNT_NEEDED = "Cần tài khoản ngân hàng để hoàn cọc hợp đồng {contract}".format
+REFUND_ACCOUNT_NEEDED_BODY = "VNPay chưa hoàn được tiền cọc. Vui lòng nhập tài khoản nhận để cửa hàng chuyển khoản."
+REFUND_ACCOUNT_UPDATED = "Khách đã gửi tài khoản nhận hoàn cọc hợp đồng {contract}".format

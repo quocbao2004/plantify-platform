@@ -50,6 +50,8 @@ export interface CheckPlantPayload {
   health_status: MaintenanceHealthStatus;
   photo: string;
   notes?: string;
+  damage_cause?: string;
+  damage_severity?: string;
 }
 
 export type StaffReportPeriod = "today" | "7d" | "month";

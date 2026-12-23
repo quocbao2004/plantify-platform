@@ -9,6 +9,9 @@ from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
 from apps.rentals.constants.damage import (
+    ASSESSMENT_REQUIRED_ERROR,
+    REJECT_REASON_REQUIRED_ERROR,
+    REJECTED_NOTE,
     COMPENSATION_RATE,
     COMPLAINT_CLOSED_ERROR,
     COMPLAINT_DAYS,
@@ -70,6 +73,9 @@ def open_reports_for_visit(task: MaintenanceTask) -> list[PlantDamageReport]:
                 source_task=task,
                 evidence_photo=item.photo,
                 staff_notes=item.notes,
+                # Nhân viên đã đánh giá tại chỗ; quản lý chỉ còn xếp cây thay và ngày giao.
+                cause=item.damage_cause,
+                severity=item.damage_severity,
                 # Ghi giá bán ngay khi lập để quản lý thấy trước tiền bồi thường lúc đánh giá.
                 reference_price=_sale_price(task.rental_contract.rental_order_id, item.asset_id),
             )
@@ -131,19 +137,36 @@ def assess_damage(
     report: PlantDamageReport,
     *,
     user,
-    cause: str,
-    severity: str,
+    cause: str = "",
+    severity: str = "",
     notes: str = "",
+    approve: bool = True,
     replacement_asset=None,
     delivery_date: date | None = None,
 ) -> PlantDamageReport:
+    """Quản lý duyệt thì đổi cây (cây hư nặng/chết); không duyệt thì không đổi, chỉ tính bồi thường nếu do khách."""
     report = PlantDamageReport.objects.select_for_update(of=("self",)).select_related("contract__rental_order", "asset").get(
         pk=report.pk
     )
     if report.status != Status.PENDING_REVIEW:
         raise ConflictError(REPORT_NOT_PENDING_ERROR)
+    # Nguyên nhân / mức độ do nhân viên chăm sóc đánh giá tại chỗ; biên bản cũ hoặc lúc thu hồi thì quản lý chọn.
+    cause = report.cause or cause
+    severity = report.severity or severity
+    if not cause or not severity:
+        raise BusinessRuleError(ASSESSMENT_REQUIRED_ERROR)
     # Cây phát hiện hư lúc thu hồi: hợp đồng đã kết thúc nên chỉ tính bồi thường, không đổi cây.
-    needs_replacement = severity in REPLACE_SEVERITIES and not report.at_return
+    # Mục 4.6: chỉ hư do tự nhiên (nặng / chết) mới được đổi cây miễn phí; hư do khách thì khách bồi thường.
+    needs_replacement = (
+        approve
+        and cause == PlantDamageReport.Cause.NATURAL
+        and severity in REPLACE_SEVERITIES
+        and not report.at_return
+    )
+    if not approve:
+        if not notes.strip():
+            raise BusinessRuleError(REJECT_REASON_REQUIRED_ERROR)
+        replacement_asset = None
     if report.at_return and replacement_asset:
         raise BusinessRuleError(RETURN_NO_REPLACEMENT_ERROR)
     if needs_replacement and not (replacement_asset and delivery_date):
@@ -154,7 +177,7 @@ def assess_damage(
     now = timezone.now()
     report.cause = cause
     report.severity = severity
-    report.assessment_notes = notes.strip()
+    report.assessment_notes = (REJECTED_NOTE.format(reason=notes.strip()) if not approve else notes.strip())
     report.assessed_by = user
     report.assessed_at = now
     if not report.reference_price:

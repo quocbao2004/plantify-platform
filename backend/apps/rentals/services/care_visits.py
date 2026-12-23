@@ -79,7 +79,14 @@ def _condition_after(asset: PlantAsset, health: str) -> str:
 
 @transaction.atomic
 def record_plant_check(
-    task: MaintenanceTask, *, code: str, health_status: str, photo: str, notes: str = ""
+    task: MaintenanceTask,
+    *,
+    code: str,
+    health_status: str,
+    photo: str,
+    notes: str = "",
+    damage_cause: str = "",
+    damage_severity: str = "",
 ) -> MaintenanceTaskItem:
     """Save what the staff found on one scanned plant; scanning again overwrites it."""
     task = _lock_open_task(task.pk)
@@ -101,7 +108,13 @@ def record_plant_check(
     item, _ = MaintenanceTaskItem.objects.update_or_create(
         task=task,
         asset=asset,
-        defaults={"health_status": health_status, "photo": photo, "notes": notes.strip()},
+        defaults={
+            "health_status": health_status,
+            "photo": photo,
+            "notes": notes.strip(),
+            "damage_cause": damage_cause,
+            "damage_severity": damage_severity,
+        },
     )
     asset.health_condition = _condition_after(asset, health_status)
     asset.last_inspected_at = timezone.now()

@@ -80,6 +80,7 @@ def _rental_orders():
         "handovers__created_by",
         "contract__extensions",
         "contract__invoices",
+        "contract__ship_tasks__events",
     )
 
 
@@ -91,7 +92,8 @@ class RentalOrderListCreateView(ExpireOverdueOrdersMixin, generics.ListCreateAPI
     """Admins see every order; with ?mine=true, and for everyone else, only their own."""
 
     permission_classes = [permissions.IsAuthenticated]
-    filterset_fields = ["status"]
+    # ?status=PAID hoặc ?status__in=PREPARED,HANDOVER (tab đơn hàng của khách gom nhiều trạng thái).
+    filterset_fields = {"status": ["exact", "in"]}
     search_fields = [
         "order_code",
         "recipient_name",

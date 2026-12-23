@@ -9,6 +9,8 @@ from apps.accounts.constants.choices import STAFF_ROLES, UserRole
 from apps.accounts.permissions.admin import IsAdminOnly
 from apps.accounts.services.staff_sync import sync_staff_profile_for_user
 from apps.orders.models import PurchaseOrder
+from apps.notifications import messages as notification_messages
+from apps.notifications.services import notify_admins
 from apps.rentals.models.ship_plants import ShipPlants
 from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.constants.handover import USE_HANDOVER_ERROR
@@ -316,6 +318,13 @@ class ShipmentAcceptView(APIView):
             shipment.accepted_by = shipment.staff
             shipment.accepted_at = timezone.now()
             shipment.save(update_fields=["accepted_by", "accepted_at", "updated_at"])
+            notify_admins(
+                kind="SHIPMENT_ACCEPTED",
+                title=notification_messages.SHIPMENT_ACCEPTED(
+                    name=shipment.staff.user.full_name, code=shipment.ship_code,
+                ),
+                link="/admin/shipping",
+            )
         return Response({"success": True, "data": ShipPlantsSerializer(shipment).data})
 
 
@@ -337,7 +346,11 @@ class ShipmentStartDeliveryView(APIView):
             return _conflict(SHIPMENT_NOT_ACCEPTED_ERROR)
         if shipment.scheduled_date:
             scheduled_day = timezone.localdate(shipment.scheduled_date)
-            if scheduled_day > timezone.localdate():
+            early_delivery = (
+                request.data.get("early") is True
+                and shipment.ship_type in (ShipPlants.ShipType.DELIVERY, ShipPlants.ShipType.PURCHASE)
+            )
+            if scheduled_day > timezone.localdate() and not early_delivery:
                 return _conflict(SHIPMENT_TOO_EARLY_ERROR.format(date=scheduled_day.strftime("%d/%m/%Y")))
 
         shipment.status = ShipPlants.ShipStatus.SHIPPING

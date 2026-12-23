@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { notify } from "@/services/notifications";
 import { MESSAGES } from "@/constants/messages";
+import { getApiErrorMessage } from "@/utils/apiError";
 import { adminAssetsApi } from "../api/adminAssetsApi";
 import {
   AdminPlantAssetQueryParams,
@@ -10,10 +11,11 @@ import {
 
 export const ADMIN_ASSETS_QUERY_KEY = ["admin-plant-assets"] as const;
 
-export const useAdminAssets = (params?: AdminPlantAssetQueryParams) => {
+export const useAdminAssets = (params?: AdminPlantAssetQueryParams, enabled = true) => {
   return useQuery({
     queryKey: [...ADMIN_ASSETS_QUERY_KEY, params],
     queryFn: () => adminAssetsApi.getAssets(params),
+    enabled,
     staleTime: 1000 * 30, // 30s
   });
 };
@@ -58,8 +60,8 @@ export const useUpdateAdminAsset = () => {
       queryClient.invalidateQueries({ queryKey: ADMIN_ASSETS_QUERY_KEY });
       notify.success(MESSAGES.ASSET_UPDATED_SUCCESS);
     },
-    onError: () => {
-      notify.error(MESSAGES.ASSET_UPDATE_ERROR);
+    onError: (error) => {
+      notify.error(getApiErrorMessage(error, MESSAGES.ASSET_UPDATE_ERROR));
     },
   });
 };

@@ -14,7 +14,7 @@ class IsRentalAdmin(BasePermission):
 
 
 class IsStaffMember(BasePermission):
-    """Allow authenticated operational staff (STAFF, DELIVERY, WARRANTY, ADMIN)."""
+    """Allow authenticated operational staff (DELIVERY, ADMIN)."""
 
     def has_permission(self, request, view):
         user = request.user

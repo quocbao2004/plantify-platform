@@ -3,7 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { isAxiosError } from "axios";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Sprout } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AddressAutocompleteCommon } from "@/components/common/AddressAutocompleteCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import {
@@ -31,9 +31,14 @@ import { rentalsApi } from "../api/rentalsApi";
 import { ContractFrame } from "../components/ContractFrame";
 import { RentalQuoteSummary } from "../components/RentalQuoteSummary";
 import {
+  RentalLinesEditor,
+  isValidLineQuantity,
+  lineFrom,
+  type RentalLine,
+} from "../components/RentalLinesEditor";
+import {
   CUSTOMER_TYPE_OPTIONS,
   MAX_RENTAL_MONTHS,
-  MAX_RENTAL_QUANTITY,
   MIN_RENTAL_DAYS,
   PAYMENT_PLAN_OPTIONS,
   RENTAL_MAX_LEAD_DAYS,
@@ -52,8 +57,11 @@ import { addDays, rentalEndDate } from "../utils/rentalPeriod";
 
 const T = LABELS.rentals;
 
+const requiredLabel = (label: string) => (
+  <>{label} <span className="text-red-600" aria-hidden="true">*</span></>
+);
+
 interface RentalFormValues {
-  quantity: string;
   start_date: string;
   end_date: string;
   payment_plan: RentalPaymentPlan;
@@ -100,7 +108,9 @@ export function RentalRequestPage() {
   });
   const user = profile.data ?? storedUser;
 
-  if (product.isLoading || profile.isLoading) return <LoadingOverlay />;
+  if (product.isLoading || profile.isLoading || (profile.isFetching && !profile.isFetchedAfterMount)) {
+    return <LoadingOverlay />;
+  }
 
   const variant = product.data?.variants?.find((item) => item.id === params.get("variant"));
   if (!product.data || !variant?.can_rent || !variant.is_active || !user) {
@@ -135,6 +145,8 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
   const [addressMode, setAddressMode] = useState<DeliveryAddressMode>(
     hasProfileAddress ? "default" : "other",
   );
+  // Cây khách vào từ trang chi tiết đứng đầu; khách thêm loại khác bằng nút "Thêm cây khác".
+  const [lines, setLines] = useState<RentalLine[]>(() => [lineFrom(product, variant)]);
   const [contract, setContract] = useState<{
     payload: RentalRequestPayload;
     preview: RentalRequestPreview;
@@ -151,21 +163,19 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     formState: { dirtyFields, errors },
   } = useForm<RentalFormValues>({
     defaultValues: {
-      quantity: "1",
       start_date: daysFromToday(RENTAL_MIN_LEAD_DAYS),
       end_date: earliestEndDate(daysFromToday(RENTAL_MIN_LEAD_DAYS)),
       payment_plan: "MONTHLY",
       customer_type: "PERSON",
       lessee_name: user.full_name ?? "",
-      id_number: "",
+      id_number: user.id_card?.trim() ?? "",
       representative: "",
       position: "",
       email: user.email,
       recipient_name: user.full_name ?? "",
       recipient_phone: user.phone_number ?? "",
-      ward_address:
-        hasProfileAddress && matchedProfileWard ? matchedProfileWard.fullAddress : "",
-      street_address: hasProfileAddress ? profileStreet : "",
+      ward_address: matchedProfileWard?.fullAddress ?? "",
+      street_address: profileStreet,
       notes: "",
     },
   });
@@ -182,8 +192,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     clearErrors(["ward_address", "street_address"]);
   };
 
-  const [quantityInput, startDate, endDate, paymentPlan, customerType, wardQuery] = watch([
-    "quantity",
+  const [startDate, endDate, paymentPlan, customerType, wardQuery] = watch([
     "start_date",
     "end_date",
     "payment_plan",
@@ -191,9 +200,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     "ward_address",
   ]);
   const isCompany = customerType === "COMPANY";
-  const quantity = Number(quantityInput);
-  const validQuantity =
-    Number.isInteger(quantity) && quantity >= 1 && quantity <= MAX_RENTAL_QUANTITY;
+  const validQuantity = lines.length > 0 && lines.every((line) => isValidLineQuantity(line.quantity));
   const validStart =
     startDate >= daysFromToday(RENTAL_MIN_LEAD_DAYS) &&
     startDate <= daysFromToday(RENTAL_MAX_LEAD_DAYS);
@@ -206,7 +213,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
       : undefined;
   const validTerms = validQuantity && validStart && !endDateError;
   const terms = {
-    items: [{ plant_detail: variant.id, quantity }],
+    items: lines.map((line) => ({ plant_detail: line.variantId, quantity: Number(line.quantity) })),
     start_date: startDate,
     end_date: endDate,
     payment_plan: paymentPlan,
@@ -339,42 +346,14 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
               <CardTitle>{T.SECTION_PLANT}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center gap-3">
-                {product.primary_image ? (
-                  <img
-                    src={product.primary_image}
-                    alt=""
-                    className="h-16 w-16 rounded-xl border border-surface-200 object-cover"
-                  />
-                ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-surface-200 bg-surface-50 text-brand">
-                    <Sprout className="h-6 w-6" aria-hidden="true" />
-                  </div>
-                )}
-                <div>
-                  <p className="font-semibold text-surface-900">{product.name}</p>
-                  <p className="text-sm text-surface-500">{variant.size_display}</p>
-                </div>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <RentalLinesEditor
+                lines={lines}
+                onChange={setLines}
+                quoteItems={validTerms ? quote.data?.items : undefined}
+              />
+              <div className="grid gap-4 border-t border-surface-100 pt-4 sm:grid-cols-2">
                 <TextFieldCommon
-                  label={LABELS.catalog.QUANTITY_LABEL}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={MAX_RENTAL_QUANTITY}
-                  required
-                  error={validQuantity ? undefined : T.QUANTITY_INVALID(MAX_RENTAL_QUANTITY)}
-                  {...register("quantity", { validate: () => validQuantity })}
-                />
-                <SelectCommon
-                  label={T.PAYMENT_PLAN}
-                  options={PAYMENT_PLAN_OPTIONS}
-                  helperText={T.PAYMENT_PLAN_HELPER}
-                  {...register("payment_plan")}
-                />
-                <TextFieldCommon
-                  label={T.START_DATE}
+                  label={requiredLabel(T.START_DATE)}
                   type="date"
                   min={daysFromToday(RENTAL_MIN_LEAD_DAYS)}
                   max={daysFromToday(RENTAL_MAX_LEAD_DAYS)}
@@ -396,7 +375,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   })}
                 />
                 <TextFieldCommon
-                  label={T.END_DATE}
+                  label={requiredLabel(T.END_DATE)}
                   type="date"
                   min={minEndDate}
                   max={maxEndDate}
@@ -404,6 +383,13 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   helperText={T.END_DATE_HELPER(MIN_RENTAL_DAYS)}
                   error={endDateError ?? errors.end_date?.message}
                   {...register("end_date", { validate: () => !endDateError })}
+                />
+                <SelectCommon
+                  label={requiredLabel(T.PAYMENT_PLAN)}
+                  required
+                  options={PAYMENT_PLAN_OPTIONS}
+                  helperText={T.PAYMENT_PLAN_HELPER}
+                  {...register("payment_plan")}
                 />
               </div>
             </CardContent>
@@ -415,19 +401,25 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <SelectCommon
-                label={T.CUSTOMER_TYPE}
+                label={requiredLabel(T.CUSTOMER_TYPE)}
+                required
                 options={CUSTOMER_TYPE_OPTIONS}
-                {...register("customer_type")}
+                {...register("customer_type", {
+                  onChange: (event) => {
+                    setValue("id_number", event.target.value === "PERSON" ? (user.id_card?.trim() ?? "") : "");
+                    clearErrors("id_number");
+                  },
+                })}
               />
               <TextFieldCommon
-                label={isCompany ? T.COMPANY_NAME : T.PERSON_NAME}
+                label={requiredLabel(isCompany ? T.COMPANY_NAME : T.PERSON_NAME)}
                 required
                 maxLength={255}
                 error={errors.lessee_name?.message}
                 {...register("lessee_name", { setValueAs: trim, required: T.NAME_REQUIRED })}
               />
               <TextFieldCommon
-                label={isCompany ? T.TAX_CODE : T.CITIZEN_ID}
+                label={requiredLabel(isCompany ? T.TAX_CODE : T.CITIZEN_ID)}
                 required
                 maxLength={20}
                 helperText={T.ID_HELPER}
@@ -442,7 +434,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                 })}
               />
               <TextFieldCommon
-                label={T.EMAIL}
+                label={requiredLabel(T.EMAIL)}
                 type="email"
                 required
                 maxLength={254}
@@ -456,7 +448,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
               {isCompany && (
                 <>
                   <TextFieldCommon
-                    label={T.REPRESENTATIVE}
+                    label={requiredLabel(T.REPRESENTATIVE)}
                     required
                     maxLength={255}
                     error={errors.representative?.message}
@@ -486,7 +478,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
               <div className="grid gap-4 sm:grid-cols-2">
                 {isCompany && (
                   <TextFieldCommon
-                    label={T.RECIPIENT_NAME}
+                    label={requiredLabel(T.RECIPIENT_NAME)}
                     required
                     maxLength={255}
                     error={errors.recipient_name?.message}
@@ -500,7 +492,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   />
                 )}
                 <TextFieldCommon
-                  label={T.PHONE}
+                  label={requiredLabel(T.PHONE)}
                   type="tel"
                   required
                   maxLength={20}
@@ -536,7 +528,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                     }}
                     render={({ field }) => (
                       <AddressAutocompleteCommon
-                        label={LABELS.checkout.SHIPPING_ADDRESS_LABEL}
+                        label={requiredLabel(LABELS.checkout.SHIPPING_ADDRESS_LABEL)}
                         value={field.value}
                         options={wardOptions}
                         selectedId={findHcmcWardByFullAddress(field.value)?.id}
@@ -552,7 +544,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                     )}
                   />
                   <TextFieldCommon
-                    label={LABELS.checkout.STREET_ADDRESS_LABEL}
+                    label={requiredLabel(LABELS.checkout.STREET_ADDRESS_LABEL)}
                     placeholder={LABELS.checkout.STREET_ADDRESS_PLACEHOLDER}
                     required
                     maxLength={250}

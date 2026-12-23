@@ -5,13 +5,12 @@ import { isOverdueRental } from "@/features/admin/pages/AdminRentalsPage";
 describe("destinationForRole", () => {
   it("sends staff to their tasks and admins to the dashboard", () => {
     expect(destinationForRole("/", "DELIVERY")).toBe("/staff/tasks");
-    expect(destinationForRole("/", "WARRANTY")).toBe("/staff/tasks");
     expect(destinationForRole("/", "ADMIN")).toBe("/admin");
     expect(destinationForRole("/", "CUSTOMER")).toBe("/");
   });
 
   it("keeps a page the user was sent back to", () => {
-    expect(destinationForRole("/checkout", "STAFF")).toBe("/checkout");
+    expect(destinationForRole("/checkout", "DELIVERY")).toBe("/checkout");
   });
 });
 

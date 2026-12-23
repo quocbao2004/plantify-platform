@@ -34,7 +34,7 @@ export const useAcceptShipment = () => {
 export const useStartDelivery = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (shipmentId: string) => staffTasksApi.startDelivery(shipmentId),
+    mutationFn: ({ id, early }: { id: string; early?: boolean }) => staffTasksApi.startDelivery(id, early),
     meta: { successMessage: MESSAGES.STAFF_TASK_STARTED },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: STAFF_TASKS_QUERY_KEY });
@@ -62,7 +62,7 @@ export const useCreateHandover = () => {
       ...payload
     }: {
       shipmentId: string;
-      photos: Record<string, string>;
+      photo: string;
       notes: string;
     }) => staffTasksApi.createHandover(shipmentId, payload),
     meta: { silentError: true, successMessage: MESSAGES.STAFF_HANDOVER_SENT },

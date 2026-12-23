@@ -11,6 +11,8 @@ import {
   UpdateAdminMaintenancePayload,
 } from "../types";
 
+const T = LABELS.admin;
+
 interface AdminMaintenanceAssignModalProps {
   task: AdminMaintenanceTask | null;
   staffList: AdminStaffProfile[];
@@ -33,7 +35,7 @@ export const AdminMaintenanceAssignModal: React.FC<AdminMaintenanceAssignModalPr
 
   useEffect(() => {
     if (open && task) {
-      setSelectedStaff(task.staff || "");
+      setSelectedStaff(task.staff || task.suggested_staff || "");
       setNotes(task.notes || "");
     }
   }, [open, task]);
@@ -41,12 +43,18 @@ export const AdminMaintenanceAssignModal: React.FC<AdminMaintenanceAssignModalPr
   if (!task) return null;
 
   const staffOptions = [
-    { value: "", label: "-- Chọn nhân viên chăm sóc --", disabled: true },
+    { value: "", label: T.MAINTENANCE_PICK_STAFF, disabled: true },
     ...staffList
-      .filter((s) => s.is_available && (s.user.role === "STAFF" || s.user.role === "WARRANTY"))
+      .filter((s) => (s.is_available || s.id === task.staff) && s.user.role === "DELIVERY")
       .map((s) => ({
         value: s.id,
-        label: `${s.user.full_name} (${s.staff_code}) · Hôm nay: ${s.active_tasks_today ?? 0}/${s.max_daily_tasks}`,
+        label: T.MAINTENANCE_STAFF_OPTION(
+          s.user.full_name,
+          s.staff_code,
+          s.active_tasks_today ?? 0,
+          s.max_daily_tasks,
+          s.id === task.suggested_staff,
+        ),
       })),
   ];
 
@@ -75,7 +83,8 @@ export const AdminMaintenanceAssignModal: React.FC<AdminMaintenanceAssignModalPr
 
         <SelectCommon
           id="maintenance-assign-staff"
-          label="Nhân viên phụ trách"
+          label={T.MAINTENANCE_STAFF_LABEL}
+          helperText={task.suggested_staff ? T.MAINTENANCE_STAFF_HELP : undefined}
           value={selectedStaff}
           onChange={(e) => setSelectedStaff(e.target.value)}
           options={staffOptions}

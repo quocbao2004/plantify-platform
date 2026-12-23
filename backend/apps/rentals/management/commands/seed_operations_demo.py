@@ -76,7 +76,7 @@ class Command(BaseCommand):
                 "khanhchodien@gmail.com",
                 "Ngô Bảo Chăm Cây",
                 "0908111331",
-                UserRole.STAFF,
+                UserRole.DELIVERY,
                 ["Quận 1", "Quận 3", "Quận 10"],
                 6,
             ),
@@ -84,7 +84,7 @@ class Command(BaseCommand):
                 "care.thuduc@plantify.test",
                 "Võ Thảo Kỹ Thuật",
                 "0908111332",
-                UserRole.STAFF,
+                UserRole.DELIVERY,
                 ["TP. Thủ Đức", "Quận 7"],
                 6,
             ),
@@ -92,7 +92,7 @@ class Command(BaseCommand):
                 "khanhchocho@gmail.com",
                 "Đặng Minh Bảo Hành",
                 "0908111441",
-                UserRole.WARRANTY,
+                UserRole.DELIVERY,
                 ["Quận 1", "Quận 3", "Quận 4"],
                 6,
             ),
@@ -317,7 +317,7 @@ class Command(BaseCommand):
                 notes="Chờ bấm Phân công tự động.",
             )
 
-        # HD-DEMO-003: gán sẵn 1 task cho nhân viên WARRANTY (khanhchocho@gmail.com) để test Staff Portal
+        # HD-DEMO-003: gán sẵn 1 task cho nhân viên (khanhchocho@gmail.com) để test Staff Portal
         c3 = contracts_by_code["HD-DEMO-003"]
         if not c3.maintenance_tasks.exists():
             MaintenanceTask.objects.create(

@@ -14,6 +14,8 @@ from apps.payments.services.vnpay_refund import VNPayRefundUnavailable, request_
 from apps.rentals.services.invoices import rent_owed as invoice_rent_owed
 from apps.rentals.constants.payments import VNPAY_UNAVAILABLE_ERROR
 from apps.rentals.constants.returns import (
+    REFUND_ACCOUNT_LOCKED_ERROR,
+    REFUND_ACCOUNT_NUMBER_ERROR,
     BLOCK_COMPENSATION_OPEN,
     BLOCK_DAMAGE_REVIEW,
     BLOCK_NO_RETURN,
@@ -54,8 +56,13 @@ from apps.rentals.models import (
     RentalReturn,
     ShipPlants,
 )
-from apps.notifications.messages import SETTLEMENT_READY as SETTLEMENT_NOTICE
-from apps.notifications.services import notify
+from apps.notifications.messages import (
+    REFUND_ACCOUNT_NEEDED,
+    REFUND_ACCOUNT_NEEDED_BODY,
+    REFUND_ACCOUNT_UPDATED,
+    SETTLEMENT_READY as SETTLEMENT_NOTICE,
+)
+from apps.notifications.services import notify, notify_admins
 from apps.rentals.services.buyouts import all_bought_out, deposit_buyouts
 from apps.rentals.services.care_scheduler import cancel_future_maintenance_tasks
 from apps.rentals.services.damage import add_workdays, owed_compensation
@@ -447,6 +454,44 @@ def refund_manually(settlement: DepositSettlement, *, user, receipt_image: str, 
     _finish_refund(refund, user=user, method=Refund.RefundMethod.BANK_TRANSFER, notes=notes, receipt=receipt_image)
     _close(settlement, order, contract)
     return settlement
+
+
+@transaction.atomic
+def update_refund_account(
+    contract: RentalContract, *, bank_name: str, account_number: str, account_holder: str
+) -> DepositSettlement:
+    """Khách khai tài khoản nhận hoàn cọc; sửa được cho tới khi cửa hàng hoàn xong."""
+    settlement = DepositSettlement.objects.select_for_update().filter(contract=contract).first()
+    if settlement is None or settlement.status != SettlementStatus.REFUNDING:
+        raise ConflictError(REFUND_ACCOUNT_LOCKED_ERROR)
+    account_number = "".join(account_number.split())
+    if not account_number.isdigit() or not 6 <= len(account_number) <= 20:
+        raise BusinessRuleError(REFUND_ACCOUNT_NUMBER_ERROR)
+    settlement.refund_bank_name = bank_name.strip()
+    settlement.refund_account_number = account_number
+    settlement.refund_account_holder = " ".join(account_holder.split()).upper()
+    settlement.refund_account_updated_at = timezone.now()
+    settlement.save(update_fields=[
+        "refund_bank_name", "refund_account_number", "refund_account_holder", "refund_account_updated_at", "updated_at"
+    ])
+    notify_admins(
+        kind="SETTLEMENT", title=REFUND_ACCOUNT_UPDATED(contract=contract.contract_code), link="/admin/closings"
+    )
+    return settlement
+
+
+def ask_for_refund_account(settlement: DepositSettlement) -> None:
+    """VNPay không hoàn được: nhắc khách khai tài khoản nếu chưa có."""
+    if settlement.refund_account_number:
+        return
+    order = settlement.contract.rental_order
+    notify(
+        order.user,
+        kind="SETTLEMENT",
+        title=REFUND_ACCOUNT_NEEDED(contract=settlement.contract.contract_code),
+        body=REFUND_ACCOUNT_NEEDED_BODY,
+        link="/orders?tab=RENTALS",
+    )
 
 
 def payable_settlement(contract: RentalContract) -> DepositSettlement:

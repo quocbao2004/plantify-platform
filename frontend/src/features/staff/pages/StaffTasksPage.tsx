@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { CalendarCheck, ClipboardList, RefreshCw, Truck } from "lucide-react";
 import { LABELS } from "@/constants/labels";
+import { MESSAGES } from "@/constants/messages";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { LoadingOverlay } from "@/components/common/LoadingOverlay";
@@ -167,7 +168,10 @@ export const StaffTasksPage: React.FC = () => {
                       ) : null}
                       <p className="text-sm font-semibold text-surface-900 mt-0.5">{s.recipient_name} · {s.recipient_phone}</p>
                     </div>
-                    <BadgeCommon variant={cfg.variant} size="sm" dot dotColor={cfg.dotColor}>{cfg.label}</BadgeCommon>
+                    <BadgeCommon variant={s.status === "ASSIGNED" && s.is_accepted ? "success" : cfg.variant} size="sm" dot
+                      dotColor={s.status === "ASSIGNED" && s.is_accepted ? "bg-emerald-500" : cfg.dotColor}>
+                      {s.status === "ASSIGNED" && s.is_accepted ? MESSAGES.STAFF_SHIPMENT_ACCEPTED : cfg.label}
+                    </BadgeCommon>
                   </div>
                   <p className="text-xs text-surface-600">{s.delivery_address || s.shipping_address}</p>
                   {s.scheduled_date ? (
@@ -191,15 +195,16 @@ export const StaffTasksPage: React.FC = () => {
                       )}
                       {s.status === "ASSIGNED" && s.is_accepted && (() => {
                         const early = notYetDay(s.scheduled_date);
+                        const canStartEarly = s.ship_type === "DELIVERY" || s.ship_type === "PURCHASE";
                         return (
                           <ButtonCommon
                             size="sm"
                             variant="secondary"
-                            disabled={isStartingDelivery || Boolean(early)}
-                            title={early ? T.NOT_YET_DAY(formatDay(early)) : undefined}
-                            onClick={() => startDelivery(s.id)}
+                            disabled={isStartingDelivery || Boolean(early && !canStartEarly)}
+                            title={early && !canStartEarly ? T.NOT_YET_DAY(formatDay(early)) : undefined}
+                            onClick={() => startDelivery({ id: s.id, early: Boolean(early && canStartEarly) })}
                           >
-                            {early ? T.NOT_YET_DAY(formatDay(early)) : startLabel(s)}
+                            {early && !canStartEarly ? T.NOT_YET_DAY(formatDay(early)) : startLabel(s)}
                           </ButtonCommon>
                         );
                       })()}

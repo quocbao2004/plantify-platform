@@ -5,7 +5,7 @@ from .rental_contract import RentalContract
 from .contract_signature import ContractSignature
 from .maintenance_task import MaintenanceTask
 from .maintenance_task_item import MaintenanceTaskItem
-from .ship_plants import ShipPlants
+from .ship_plants import ShipPlants, ShipmentEvent
 from .rental_order_asset import RentalOrderAsset
 from .rental_handover import RentalHandover
 from .damage_report import PlantDamageReport
@@ -34,4 +34,5 @@ __all__ = [
     "RentalReturn",
     "DepositSettlement",
     "ShipPlants",
+    "ShipmentEvent",
 ]

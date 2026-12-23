@@ -177,7 +177,7 @@ class ShipmentAutoAssignTests(TestCase):
             password="Password123!",
             full_name="NV Chăm Sóc",
             phone="0902000099",
-            role=UserRole.STAFF,
+            role=UserRole.DELIVERY,
             is_staff=True,
         )
         Staff.objects.create(user=care_user, staff_code="NV-CARE-99", is_available=True)

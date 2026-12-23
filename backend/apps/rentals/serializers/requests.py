@@ -30,7 +30,9 @@ from apps.payments.providers.vnpay import vnpay_enabled
 from apps.rentals.services.availability import available_quantity, load_variants
 from apps.rentals.constants.assignment import DeliverySlot
 from apps.rentals.constants.delivery_failure import FailureReason
+from apps.rentals.constants.handover import HANDOVER_PHOTO_REQUIRED_ERROR
 from apps.rentals.services.asset_assignment import delivery_shipment, slot_of
+from apps.rentals.serializers.shipment_history import shipment_history
 from apps.rentals.services.delivery_failure import order_refund
 from apps.rentals.services.first_payment import first_payment_for, open_payment_filter
 from apps.rentals.utils.citizen_id import is_valid_citizen_id
@@ -217,6 +219,7 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
     payment_plan_display = serializers.CharField(source="get_payment_plan_display", read_only=True)
     first_payment = serializers.SerializerMethodField()
     delivery = serializers.SerializerMethodField()
+    delivery_history = serializers.SerializerMethodField()
     handover = serializers.SerializerMethodField()
     refund = serializers.SerializerMethodField()
     terms = serializers.SerializerMethodField()
@@ -246,6 +249,7 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "payment_deadline",
             "first_payment",
             "delivery",
+            "delivery_history",
             "handover",
             "terms",
             "created_at",
@@ -272,7 +276,7 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
         terms += [
             {
                 "months": e.months,
-                "start_date": e.previous_end_date + timedelta(days=1),
+                "start_date": e.start_date or e.previous_end_date + timedelta(days=1),
                 "end_date": e.new_end_date,
                 "amount": e.amount,
             }
@@ -295,6 +299,10 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
             "responded_at": handover.responded_at,
             "reject_reason": handover.reject_reason,
         }
+
+    def get_delivery_history(self, order):
+        contract = getattr(order, "contract", None)
+        return shipment_history(contract.ship_tasks.all()) if contract else []
 
     def get_delivery(self, order) -> dict | None:
         """The booked delivery of the plants, once the warehouse has picked them."""
@@ -374,6 +382,10 @@ class CustomerRentalOrderSerializer(serializers.ModelSerializer):
                 (p.updated_at for p in payments if p.status == Transaction.TransactionStatus.SUCCESS), None
             ),
             "can_pay": due and vnpay_enabled(),
+            # Trả tiền mặt khi nhận cây (COD): chọn được khi còn hạn trả lần đầu.
+            "can_choose_cod": due,
+            "method": latest.payment_method if latest else None,
+            "cod": bool(latest and latest.payment_method == Transaction.PaymentMethod.CASH),
         }
 
 
@@ -436,9 +448,15 @@ class AssignAssetsInputSerializer(serializers.Serializer):
 
 
 class HandoverInputSerializer(serializers.Serializer):
-    # Mã cây -> đường dẫn ảnh chụp tại vị trí đặt.
-    photos = serializers.DictField(child=serializers.CharField(max_length=1000), allow_empty=False)
+    # Một ảnh chụp toàn bộ cây tại vị trí đặt; `photos` (mã cây -> ảnh) vẫn nhận cho bản cũ.
+    photo = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+    photos = serializers.DictField(child=serializers.CharField(max_length=1000), required=False, default=dict)
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        if not attrs["photo"].strip() and not attrs["photos"]:
+            raise serializers.ValidationError({"photo": HANDOVER_PHOTO_REQUIRED_ERROR})
+        return attrs
 
 
 class FailedDeliveryInputSerializer(serializers.Serializer):

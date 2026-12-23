@@ -24,7 +24,7 @@ class CareVisitTestCase(DeliveryTestCase):
         super().setUpTestData()
         carer = User.objects.create_user(
             email="chamsoc@plantify.vn", password="Password123!", full_name="NV Chăm Sóc",
-            role=UserRole.WARRANTY, is_staff=True,
+            role=UserRole.DELIVERY, is_staff=True,
         )
         cls.carer = Staff.objects.create(user=carer, staff_code="NV-CS", service_areas=["Quận 3"])
 

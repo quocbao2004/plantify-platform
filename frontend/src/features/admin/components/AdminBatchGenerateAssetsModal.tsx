@@ -9,6 +9,9 @@ import { SelectCommon, type SelectOption } from "@/components/common/SelectCommo
 import { FormCommon } from "@/components/common/FormCommon";
 import { AdminPlant, BatchGenerateAssetsPayload } from "../types";
 
+const MIN_QUANTITY = 1;
+const MAX_QUANTITY = 500;
+
 interface AdminBatchGenerateAssetsModalProps {
   plant: AdminPlant | null;
   open: boolean;
@@ -21,7 +24,7 @@ export const AdminBatchGenerateAssetsModal: React.FC<
   AdminBatchGenerateAssetsModalProps
 > = ({ plant, open, isLoading = false, onClose, onSubmit }) => {
   const [selectedDetailId, setSelectedDetailId] = useState("");
-  const [quantity, setQuantity] = useState(10);
+  const [quantity, setQuantity] = useState("10");
   const [prefix, setPrefix] = useState("");
   const [location, setLocation] = useState<string>(LABELS.admin.ASSETS_DEFAULT_LOCATION);
   const [errors, setErrors] = useState<{
@@ -36,12 +39,12 @@ export const AdminBatchGenerateAssetsModal: React.FC<
       setSelectedDetailId(details[0].id);
       const defaultSku = details[0].sku || "";
       setPrefix(defaultSku ? `${defaultSku}-` : "");
-      setQuantity(10);
+      setQuantity("10");
       setLocation(LABELS.admin.ASSETS_DEFAULT_LOCATION);
     } else {
       setSelectedDetailId("");
       setPrefix("");
-      setQuantity(10);
+      setQuantity("10");
       setLocation(LABELS.admin.ASSETS_DEFAULT_LOCATION);
     }
     setErrors({});
@@ -68,8 +71,11 @@ export const AdminBatchGenerateAssetsModal: React.FC<
     if (!selectedDetailId) {
       newErrors.detailId = VALIDATION_MESSAGES.REQUIRED_FIELD;
     }
-    if (!quantity || quantity < 1) {
+    const qty = Number(quantity);
+    if (quantity.trim() === "") {
       newErrors.quantity = VALIDATION_MESSAGES.REQUIRED_FIELD;
+    } else if (!Number.isInteger(qty) || qty < MIN_QUANTITY || qty > MAX_QUANTITY) {
+      newErrors.quantity = VALIDATION_MESSAGES.INT_RANGE(MIN_QUANTITY, MAX_QUANTITY);
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -79,7 +85,7 @@ export const AdminBatchGenerateAssetsModal: React.FC<
 
     onSubmit({
       plant_detail_id: selectedDetailId,
-      quantity: Number(quantity),
+      quantity: qty,
       prefix: prefix.trim() || undefined,
       location: location.trim() || undefined,
     });
@@ -126,11 +132,12 @@ export const AdminBatchGenerateAssetsModal: React.FC<
           </label>
           <TextFieldCommon
             type="number"
-            min="1"
-            max="500"
+            min={MIN_QUANTITY}
+            max={MAX_QUANTITY}
             value={quantity}
             onChange={(e) => {
-              setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1));
+              // Cho phép xóa trống khi đang gõ; kiểm tra phạm vi lúc bấm nút
+              setQuantity(e.target.value);
               if (errors.quantity) setErrors((prev) => ({ ...prev, quantity: undefined }));
             }}
             placeholder={LABELS.admin.ASSETS_FORM_QUANTITY_PLACEHOLDER}

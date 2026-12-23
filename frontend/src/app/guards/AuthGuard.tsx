@@ -8,7 +8,7 @@ export const AuthGuard: React.FC = () => {
   const location = useLocation();
 
   if (!isAuthenticated) {
-    const destination = ["/checkout", "/orders", "/rentals/new"].includes(location.pathname)
+    const destination = ["/checkout", "/orders", "/payments/history", "/rentals/new"].includes(location.pathname)
       ? location.pathname + location.search : "/";
     const loginPath = authReturnLink("/login", destination);
     return <Navigate to={loginPath} state={{ from: location }} replace />;

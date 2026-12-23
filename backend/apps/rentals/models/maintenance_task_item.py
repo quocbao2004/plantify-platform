@@ -3,6 +3,7 @@ from django.db import models
 from apps.catalog.models import PlantAsset
 from apps.common.models.base import UUIDTimeStampedModel
 
+from .damage_report import PlantDamageReport
 from .maintenance_task import MaintenanceTask
 
 
@@ -20,6 +21,13 @@ class MaintenanceTaskItem(UUIDTimeStampedModel):
     )
     photo = models.TextField(verbose_name="Ảnh sau chăm sóc")
     notes = models.TextField(blank=True, verbose_name="Ghi chú")
+    # Cây hư hại: nhân viên đánh giá tại chỗ nguyên nhân và mức độ, chép sang biên bản hư hỏng.
+    damage_cause = models.CharField(
+        max_length=20, choices=PlantDamageReport.Cause.choices, blank=True, verbose_name="Nguyên nhân hư hại"
+    )
+    damage_severity = models.CharField(
+        max_length=20, choices=PlantDamageReport.Severity.choices, blank=True, verbose_name="Mức độ hư hại"
+    )
 
     class Meta:
         db_table = "maintenance_task_items"

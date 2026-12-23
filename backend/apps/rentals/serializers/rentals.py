@@ -3,7 +3,13 @@ from apps.rentals.models import (
     RentalContract,
     MaintenanceTask,
     MaintenanceTaskItem,
+    PlantDamageReport,
     ShipPlants,
+)
+from apps.rentals.constants.care import (
+    DAMAGE_CAUSE_REQUIRED_ERROR,
+    DAMAGE_NOTES_REQUIRED_ERROR,
+    DAMAGE_SEVERITY_REQUIRED_ERROR,
 )
 from apps.accounts.serializers import StaffSerializer
 from apps.rentals.services.care_reports import confirm_deadline
@@ -15,7 +21,18 @@ class MaintenanceTaskItemSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MaintenanceTaskItem
-        fields = ["id", "asset", "asset_code", "health_status", "health_status_display", "photo", "notes", "updated_at"]
+        fields = [
+            "id",
+            "asset",
+            "asset_code",
+            "health_status",
+            "health_status_display",
+            "photo",
+            "notes",
+            "damage_cause",
+            "damage_severity",
+            "updated_at",
+        ]
         read_only_fields = fields
 
 
@@ -35,6 +52,8 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
     items = MaintenanceTaskItemSerializer(many=True, read_only=True)
     customer_status_display = serializers.CharField(source="get_customer_status_display", read_only=True)
     confirm_deadline = serializers.SerializerMethodField()
+    # Người nên phụ trách chuyến chăm sóc: người đang chăm hợp đồng, chưa có thì người đã giao cây.
+    suggested_staff = serializers.SerializerMethodField()
 
     class Meta:
         model = MaintenanceTask
@@ -71,6 +90,7 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             "customer_feedback",
             "customer_responded_at",
             "confirm_deadline",
+            "suggested_staff",
             "created_at",
             "updated_at",
         ]
@@ -85,6 +105,12 @@ class MaintenanceTaskSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_suggested_staff(self, obj):
+        from apps.rentals.services.task_assignment import care_staff_for_contract
+
+        staff_id = care_staff_for_contract(obj.rental_contract_id, exclude_task_id=obj.pk)
+        return str(staff_id) if staff_id else None
 
     def get_confirm_deadline(self, obj):
         deadline = confirm_deadline(obj)
@@ -122,6 +148,27 @@ class CheckPlantInputSerializer(serializers.Serializer):
     health_status = serializers.ChoiceField(choices=MaintenanceTask.HealthStatus.choices)
     photo = serializers.CharField(allow_blank=True)
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=1000)
+    damage_cause = serializers.ChoiceField(
+        choices=PlantDamageReport.Cause.choices, required=False, allow_blank=True, default=""
+    )
+    damage_severity = serializers.ChoiceField(
+        choices=PlantDamageReport.Severity.choices, required=False, allow_blank=True, default=""
+    )
+
+    def validate(self, attrs):
+        if attrs["health_status"] == MaintenanceTask.HealthStatus.DAMAGED:
+            errors = {}
+            if not attrs["damage_cause"]:
+                errors["damage_cause"] = DAMAGE_CAUSE_REQUIRED_ERROR
+            if not attrs["damage_severity"]:
+                errors["damage_severity"] = DAMAGE_SEVERITY_REQUIRED_ERROR
+            if not attrs["notes"].strip():
+                errors["notes"] = DAMAGE_NOTES_REQUIRED_ERROR
+            if errors:
+                raise serializers.ValidationError(errors)
+        else:
+            attrs["damage_cause"] = attrs["damage_severity"] = ""
+        return attrs
 
 
 class DisputeCareReportInputSerializer(serializers.Serializer):
@@ -268,7 +315,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
                 user_obj = User.objects.filter(
                     pk=staff_val,
                     is_active=True,
-                    role__in=[UserRole.DELIVERY, UserRole.STAFF, UserRole.ADMIN],
+                    role__in=[UserRole.DELIVERY, UserRole.ADMIN],
                 ).first()
                 if user_obj:
                     staff_obj, _ = Staff.objects.get_or_create(
@@ -281,6 +328,18 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
                     )
                     data["staff"] = str(staff_obj.id)
         return super().to_internal_value(data)
+
+    def validate(self, attrs):
+        if self.instance and "staff" in attrs and attrs["staff"] != self.instance.staff:
+            if self.instance.status not in (ShipPlants.ShipStatus.PENDING, ShipPlants.ShipStatus.ASSIGNED):
+                raise serializers.ValidationError({"staff": "Chỉ được phân công lại trước khi bắt đầu giao."})
+        return attrs
+
+    def update(self, instance, validated_data):
+        if "staff" in validated_data and validated_data["staff"] != instance.staff:
+            validated_data["accepted_by"] = None
+            validated_data["accepted_at"] = None
+        return super().update(instance, validated_data)
 
     def get_order_code(self, obj):
         if obj.purchase_order:

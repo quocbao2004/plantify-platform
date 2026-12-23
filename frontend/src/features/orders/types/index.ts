@@ -1,4 +1,5 @@
 import { BaseEntity } from "@/types";
+import type { DeliveryHistoryEntry } from "@/components/common/DeliveryHistory";
 
 export type OrderStatus = "PENDING" | "PAID" | "PROCESSING" | "DELIVERING" | "COMPLETED" | "CANCELLED";
 
@@ -22,6 +23,7 @@ export interface Order extends BaseEntity {
   shipping_address: string;
   shipper_name?: string;
   shipper_phone?: string;
+  delivery_history?: DeliveryHistoryEntry[];
   notes: string;
   details: OrderItem[];
   payment?: {

@@ -15,7 +15,7 @@ export interface AddressAutocompleteOption {
 }
 
 export interface AddressAutocompleteCommonProps {
-  label: string;
+  label: React.ReactNode;
   value: string;
   onChange: (value: string) => void;
   onSelectOption: (option: AddressAutocompleteOption) => void;

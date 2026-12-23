@@ -5,7 +5,8 @@ import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { LABELS } from "@/constants/labels";
-import { RENTAL_STATUS_CONFIG } from "@/features/rentals/constants";
+import { RENTAL_STATUS_CONFIG, rentalStatusOf } from "@/features/rentals/constants";
+import { RentalPaymentStatus } from "../components/RentalPaymentStatus";
 import type { RentalOrderStatus } from "@/features/rentals/types";
 import { formatCurrencyVND, formatDateOnly } from "@/utils";
 import { AdminRentalDetailModal } from "../components/AdminRentalDetailModal";
@@ -105,7 +106,7 @@ export function AdminRentalsPage() {
       key: "status",
       header: LABELS.contracts.COL_STATUS,
       render: (row) => {
-        const config = RENTAL_STATUS_CONFIG[row.status];
+        const config = rentalStatusOf(row);
         return (
           <div className="flex flex-col items-start gap-1">
             <BadgeCommon variant={config.variant} dot dotColor={config.dotColor}>
@@ -114,6 +115,7 @@ export function AdminRentalsPage() {
             {row.status === "PENDING" && row.needs_survey ? (
               <span className="text-xs text-amber-700">{T.NEEDS_SURVEY}</span>
             ) : null}
+            <RentalPaymentStatus order={row} />
             {isOverdueRental(row) ? (
               <span className="text-xs font-medium text-red-600">{T.OVERDUE_RECALL}</span>
             ) : null}

@@ -20,9 +20,7 @@ export function useAuthDestination() {
 }
 
 const STAFF_HOME: Partial<Record<UserRole, string>> = {
-  STAFF: "/staff/tasks",
   DELIVERY: "/staff/tasks",
-  WARRANTY: "/staff/tasks",
   ADMIN: "/admin",
 };
 

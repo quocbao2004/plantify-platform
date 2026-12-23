@@ -20,3 +20,5 @@ ASSET_WRONG_LINE_ERROR = "Cây {code} không thuộc loại cây trong đơn nà
 ASSET_MISSING_ERROR = "Có cây vừa bị xóa khỏi kho. Vui lòng tải lại danh sách cây."
 DELIVERY_DATE_PAST_ERROR = "Ngày giao không được trước hôm nay."
 DELIVERY_DATE_LATE_ERROR = "Ngày giao không được sau ngày bắt đầu thuê."
+
+COD_NOTE = "Khách trả tiền mặt khi nhận cây: thu {amount} đ (cọc, tiền thuê kỳ đầu, phí giao)"

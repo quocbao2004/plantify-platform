@@ -32,3 +32,13 @@ export interface ContractBuyouts {
   rent_paid: string;
   buyouts: RentalBuyout[];
 }
+
+/** Một lần mua lại trong danh sách của admin, kèm hợp đồng và khách. */
+export interface AdminRentalBuyout extends RentalBuyout {
+  contract_id: string;
+  contract_code: string;
+  order_code: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+}

@@ -16,15 +16,15 @@ interface StaffHandoverModalProps {
   onClose: () => void;
 }
 
-/** Nhân viên giao chụp ảnh từng cây tại vị trí đặt rồi gửi biên bản để khách xác nhận trên web. */
+/** Nhân viên giao chụp một ảnh các cây tại vị trí đặt rồi gửi biên bản để khách xác nhận trên web. */
 export function StaffHandoverModal({ shipment, onClose }: StaffHandoverModalProps) {
-  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [photo, setPhoto] = useState("");
   const [notes, setNotes] = useState("");
   const [uploading, setUploading] = useState(0);
   const handover = useCreateHandover();
 
   useEffect(() => {
-    setPhotos({});
+    setPhoto("");
     setNotes("");
     handover.reset();
     // Chỉ làm mới khi mở cho vận đơn khác.
@@ -32,7 +32,7 @@ export function StaffHandoverModal({ shipment, onClose }: StaffHandoverModalProp
   }, [shipment?.id]);
 
   const assets = shipment?.handover_assets ?? [];
-  const ready = assets.length > 0 && assets.every((asset) => photos[asset.id]) && uploading === 0;
+  const ready = assets.length > 0 && Boolean(photo) && uploading === 0;
 
   return (
     <ModalCommon open={Boolean(shipment)} onClose={onClose} title={T.HANDOVER_TITLE} className="w-full max-w-lg">
@@ -52,17 +52,25 @@ export function StaffHandoverModal({ shipment, onClose }: StaffHandoverModalProp
             </p>
           ) : null}
 
-          {assets.map((asset) => (
-            <ProofImageUploader
-              key={asset.id}
-              id={`handover-${asset.id}`}
-              label={T.HANDOVER_PHOTO(asset.asset_code, asset.plant_name)}
-              value={photos[asset.id] ?? ""}
-              onChange={(url) => setPhotos((current) => ({ ...current, [asset.id]: url }))}
-              onUploadingChange={(busy) => setUploading((count) => Math.max(0, count + (busy ? 1 : -1)))}
-              disabled={handover.isPending}
-            />
-          ))}
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-surface-700">{T.HANDOVER_PLANTS(assets.length)}</p>
+            <ul className="space-y-0.5 rounded-lg border border-surface-200 p-2 text-xs text-surface-600">
+              {assets.map((asset) => (
+                <li key={asset.id}>
+                  <span className="font-mono text-surface-900">{asset.asset_code}</span> · {asset.plant_name}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <ProofImageUploader
+            id={`handover-${shipment.id}`}
+            label={T.HANDOVER_PHOTO}
+            value={photo}
+            onChange={setPhoto}
+            onUploadingChange={(busy) => setUploading((count) => Math.max(0, count + (busy ? 1 : -1)))}
+            disabled={handover.isPending}
+          />
 
           <TextareaCommon
             id="handover-notes"
@@ -89,7 +97,7 @@ export function StaffHandoverModal({ shipment, onClose }: StaffHandoverModalProp
               isLoading={handover.isPending}
               onClick={() =>
                 handover.mutate(
-                  { shipmentId: shipment.id, photos, notes: notes.trim() },
+                  { shipmentId: shipment.id, photo, notes: notes.trim() },
                   { onSuccess: onClose },
                 )
               }

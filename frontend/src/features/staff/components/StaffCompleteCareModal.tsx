@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { Camera } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
@@ -12,6 +13,7 @@ import { getApiErrorMessage } from "@/utils/apiError";
 import { useCheckPlant } from "../hooks/useStaffTasks";
 import type { CompleteCarePayload } from "../types";
 import { ProofImageUploader } from "./ProofImageUploader";
+import { QrCameraScanner } from "./QrCameraScanner";
 
 const T = LABELS.staff;
 
@@ -51,6 +53,8 @@ export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
   const [health, setHealth] = useState<MaintenanceHealthStatus>("GOOD");
   const [photo, setPhoto] = useState("");
   const [plantNotes, setPlantNotes] = useState("");
+  const [damageCause, setDamageCause] = useState("");
+  const [damageSeverity, setDamageSeverity] = useState("");
   const [uploading, setUploading] = useState(false);
   const [notes, setNotes] = useState("");
   const checkPlant = useCheckPlant();
@@ -65,6 +69,15 @@ export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
     // Chỉ làm mới khi mở cho lượt chăm sóc khác.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task?.id]);
+
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const findPlantRef = React.useRef<(raw: string) => void>(() => undefined);
+  // Ổn định để camera không bị mở lại mỗi lần phiếu vẽ lại.
+  const handleDetected = useCallback((text: string) => {
+    setCameraOpen(false);
+    setScan(scannedCode(text));
+    findPlantRef.current(text);
+  }, []);
 
   if (!current) return null;
 
@@ -81,26 +94,44 @@ export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
     setHealth(earlier?.health_status ?? "GOOD");
     setPhoto(earlier?.photo ?? "");
     setPlantNotes(earlier?.notes ?? "");
+    setDamageCause(earlier?.damage_cause ?? "");
+    setDamageSeverity(earlier?.damage_severity ?? "");
     setScan("");
     setScanError("");
     checkPlant.reset();
   };
 
-  const handleScan = (event: React.FormEvent) => {
-    event.preventDefault();
-    const code = scannedCode(scan);
+  const findPlant = (raw: string) => {
+    const code = scannedCode(raw);
     if (!code) return;
     const plant = plants.find((item) => item.asset_code.toLowerCase() === code.toLowerCase());
     if (plant) pick(plant);
     else setScanError(T.CARE_UNKNOWN_CODE(code));
   };
 
+  const handleScan = (event: React.FormEvent) => {
+    event.preventDefault();
+    findPlant(scan);
+  };
+
+  findPlantRef.current = findPlant;
+
+  // Cây hư hại: nhân viên tự đánh giá nguyên nhân, mức độ và ghi kết luận để lập biên bản.
+  const isDamaged = health === "DAMAGED";
+  const damageReady = !isDamaged || Boolean(damageCause && damageSeverity && plantNotes.trim());
+
   const savePlant = () => {
     if (!selected) return;
     checkPlant.mutate(
       {
         taskId: current.id,
-        payload: { code: selected.asset_code, health_status: health, photo, notes: plantNotes.trim() },
+        payload: {
+          code: selected.asset_code,
+          health_status: health,
+          photo,
+          notes: plantNotes.trim(),
+          ...(isDamaged ? { damage_cause: damageCause, damage_severity: damageSeverity } : {}),
+        },
       },
       {
         onSuccess: (updated) => {
@@ -136,10 +167,22 @@ export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
             wrapperClassName="flex-1"
             autoComplete="off"
           />
+          <ButtonCommon
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={T.QR_SCAN_BUTTON}
+            title={T.QR_SCAN_BUTTON}
+            onClick={() => setCameraOpen(true)}
+          >
+            <Camera className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{T.QR_SCAN_BUTTON}</span>
+          </ButtonCommon>
           <ButtonCommon type="submit" variant="secondary" size="sm" disabled={!scan.trim()}>
             {T.CARE_SCAN_BUTTON}
           </ButtonCommon>
         </form>
+        <QrCameraScanner open={cameraOpen} onClose={() => setCameraOpen(false)} onDetected={handleDetected} />
 
         <div className="space-y-1">
           <p className="text-xs font-medium text-surface-700">{T.CARE_PROGRESS(checkedCount, plants.length)}</p>
@@ -194,9 +237,30 @@ export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
               onUploadingChange={setUploading}
               disabled={checkPlant.isPending}
             />
+            {isDamaged ? (
+              <div className="space-y-3 rounded-lg border border-rose-200 bg-rose-50/50 p-3">
+                <p className="text-xs text-rose-800">{T.CARE_DAMAGE_HELP}</p>
+                <SelectCommon
+                  id="care-damage-cause"
+                  label={T.CARE_DAMAGE_CAUSE}
+                  value={damageCause}
+                  onChange={(event) => setDamageCause(event.target.value)}
+                  options={[{ value: "", label: T.CARE_DAMAGE_PICK, disabled: true }, ...LABELS.adminDamage.CAUSE_OPTIONS]}
+                  className="w-full text-xs"
+                />
+                <SelectCommon
+                  id="care-damage-severity"
+                  label={T.CARE_DAMAGE_SEVERITY}
+                  value={damageSeverity}
+                  onChange={(event) => setDamageSeverity(event.target.value)}
+                  options={[{ value: "", label: T.CARE_DAMAGE_PICK, disabled: true }, ...LABELS.adminDamage.SEVERITY_OPTIONS]}
+                  className="w-full text-xs"
+                />
+              </div>
+            ) : null}
             <TextareaCommon
               id="care-plant-notes"
-              label={T.CARE_PLANT_NOTES}
+              label={isDamaged ? LABELS.adminDamage.NOTES : T.CARE_PLANT_NOTES}
               rows={2}
               maxLength={1000}
               value={plantNotes}
@@ -211,7 +275,7 @@ export const StaffCompleteCareModal: React.FC<StaffCompleteCareModalProps> = ({
             <div className="flex justify-end">
               <ButtonCommon
                 size="sm"
-                disabled={!photo || uploading}
+                disabled={!photo || uploading || !damageReady}
                 isLoading={checkPlant.isPending}
                 onClick={savePlant}
               >

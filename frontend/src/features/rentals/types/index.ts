@@ -1,4 +1,6 @@
 import type { RentalInvoice } from "@/features/admin/types/invoice";
+import type { DeliveryHistoryEntry } from "@/components/common/DeliveryHistory";
+
 export type RentalOrderStatus =
   | "PENDING"
   | "APPROVED"
@@ -105,6 +107,11 @@ export interface FirstPayment {
   in_progress: boolean;
   paid_at: string | null;
   can_pay: boolean;
+  /** Còn hạn trả lần đầu nên chọn được trả tiền mặt khi nhận cây. */
+  can_choose_cod: boolean;
+  method: "VNPAY" | "CASH" | null;
+  /** Khách đã chọn trả tiền mặt khi nhận cây (COD). */
+  cod: boolean;
 }
 
 /** Lịch giao cây sau khi kho đã chọn cây cho đơn. */
@@ -179,6 +186,7 @@ export interface CustomerRentalOrder {
   payment_deadline: string | null;
   first_payment: FirstPayment | null;
   delivery: RentalDelivery | null;
+  delivery_history?: DeliveryHistoryEntry[];
   handover: RentalHandover | null;
   /** Từng kỳ thuê khi đã gia hạn (kỳ đầu có months = null); chưa gia hạn thì rỗng. */
   terms: RentalTerm[];
@@ -187,3 +195,4 @@ export interface CustomerRentalOrder {
   refund: RentalRefund | null;
   created_at: string;
 }
+

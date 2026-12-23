@@ -9,11 +9,17 @@ from django.utils import timezone
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import PAYMENT_WINDOW
 from apps.rentals.constants.orders import PaymentPlan
-from apps.rentals.constants.payments import PAYMENT_EXPIRED_REASON
+from apps.rentals.constants.payments import (
+    PAYMENT_DONE_ERROR,
+    PAYMENT_EXPIRED_ERROR,
+    PAYMENT_EXPIRED_REASON,
+    PAYMENT_NOT_DUE_ERROR,
+)
 from apps.rentals.models import RentalContract, RentalOrder
 from apps.rentals.services.care_scheduler import cancel_future_maintenance_tasks
 from apps.rentals.services.rental_requests import delivery_fee_for, discount_rate_for, to_dong
 from apps.rentals.utils.rental_periods import split_rental_term
+from config.exceptions import ConflictError
 
 logger = logging.getLogger("plantify")
 
@@ -62,6 +68,60 @@ def mark_order_paid(order: RentalOrder) -> None:
         return
     order.status = RentalStatus.PAID
     order.save(update_fields=["status", "updated_at"])
+
+
+def pending_cod(contract: RentalContract | None) -> Transaction | None:
+    """Lần trả đầu khách hẹn trả tiền mặt khi nhận cây, chưa thu."""
+    if contract is None:
+        return None
+    return contract.transactions.filter(
+        transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT,
+        payment_method=Transaction.PaymentMethod.CASH,
+        status=Transaction.TransactionStatus.PENDING,
+    ).first()
+
+
+def choose_cod(order: RentalOrder) -> RentalOrder:
+    """Khách chọn trả lần đầu bằng tiền mặt lúc nhận cây: đơn đi tiếp sang chuẩn bị cây như đã trả."""
+    from apps.payments.services.rental_payments import _payment_code
+
+    with transaction.atomic():
+        order = RentalOrder.objects.select_for_update().get(pk=order.pk)
+        if order.status == RentalStatus.PAID:
+            raise ConflictError(PAYMENT_DONE_ERROR)
+        if order.status != RentalStatus.CONTRACT_SIGNED or not hasattr(order, "contract"):
+            raise ConflictError(PAYMENT_NOT_DUE_ERROR)
+        if order.payment_deadline and order.payment_deadline <= timezone.now():
+            raise ConflictError(PAYMENT_EXPIRED_ERROR)
+        Transaction.objects.create(
+            user=order.user,
+            rental_contract=order.contract,
+            transaction_code=_payment_code(),
+            amount=first_payment_for(order).total,
+            transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT,
+            payment_method=Transaction.PaymentMethod.CASH,
+        )
+        order.status = RentalStatus.PAID
+        order.save(update_fields=["status", "updated_at"])
+    return order
+
+
+def collect_cod(contract: RentalContract) -> None:
+    """Nhân viên giao cây đã thu tiền mặt lúc bàn giao (gọi khi đã khóa đơn)."""
+    payment = pending_cod(contract)
+    if payment is None:
+        return
+    payment.status = Transaction.TransactionStatus.SUCCESS
+    payment.transaction_date = timezone.now()
+    payment.save(update_fields=["status", "transaction_date", "updated_at"])
+
+
+def cancel_cod(contract: RentalContract) -> None:
+    """Đơn bị hủy trước khi giao được: khoản hẹn trả tiền mặt không còn."""
+    payment = pending_cod(contract)
+    if payment is not None:
+        payment.status = Transaction.TransactionStatus.CANCELLED
+        payment.save(update_fields=["status", "updated_at"])
 
 
 def expire_unpaid_orders() -> int:

@@ -10,3 +10,5 @@ export const PAYMENT_METHODS: PaymentMethodOption[] = [
   { id: "ZALOPAY", name: "Ví ZaloPay", description: "Thanh toán qua ví điện tử ZaloPay" },
   { id: "COD", name: "Thanh toán khi nhận hàng", description: "Trả tiền mặt cho shipper" },
 ];
+
+export * from "./pages/PaymentHistoryPage";
