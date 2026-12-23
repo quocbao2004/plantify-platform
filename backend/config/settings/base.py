@@ -294,3 +294,12 @@ LOGGING = {
     },
 }
 
+
+# Đồng hồ demo (trình bày luận văn): DEMO_MODE=True cho phép quản lý tua ngày của hệ thống.
+# Cài ở đây, trước khi nạp model, để cả giá trị mặc định kiểu ``default=timezone.now`` cũng theo đồng hồ này.
+DEMO_MODE = os.getenv("DEMO_MODE", "False").strip().lower() in ("1", "true", "yes")
+DEMO_CLOCK_FILE = BASE_DIR / os.getenv("DEMO_CLOCK_FILE", ".demo_clock.json")
+
+from apps.common import demo_clock  # noqa: E402
+
+demo_clock.install(DEMO_CLOCK_FILE if DEMO_MODE else None)

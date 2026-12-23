@@ -1,3 +1,4 @@
+import { nowDate } from "@/utils/clock";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
@@ -124,7 +125,7 @@ function ReportSummary({ report }: { report: PlantDamageReport }) {
 
 /** yyyy-mm-dd theo giờ máy; `days` ngày làm việc kể từ hôm nay (bỏ Chủ nhật). */
 function workdayFromToday(days: number): string {
-  const date = new Date();
+  const date = nowDate();
   let left = days;
   while (left > 0) {
     date.setDate(date.getDate() + 1);

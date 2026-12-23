@@ -2,6 +2,13 @@
 export const STORE_HOTLINE = "1900 6868";
 
 export const LABELS = {
+  demoClock: {
+    TODAY: "Ngày của hệ thống:",
+    SHIFTED: (days: number) => `(đã tua +${days} ngày)`,
+    HELP: "Chế độ demo: tua ngày để xem các mốc tự động (hạn ký, 48 giờ, hóa đơn tháng, nhắc hết hạn...). Sau mỗi lần tua, lịch tự động chạy ngay.",
+    ADVANCE: (days: number) => (days === 30 ? "+1 tháng" : `+${days} ngày`),
+    RESET: "Về ngày thật",
+  },
   deliveryHistory: {
     TITLE: "Lịch sử giao hàng",
     SCHEDULED: "Ngày hẹn",
@@ -1983,6 +1990,105 @@ export const LABELS = {
     PAGE_OF: (page: number, total: number) => `Trang ${page} / ${total}`,
     PREV_PAGE: "Trang trước",
     NEXT_PAGE: "Trang sau",
+  },
+  rentalNextStep: {
+    HEADING: "Bước tiếp theo",
+    HANDLE: "Xử lý",
+    ACTOR: {
+      admin: "Việc của bạn",
+      customer: "Đang chờ khách hàng",
+      staff: "Đang chờ nhân viên",
+      system: "Hệ thống tự động",
+      done: "Đã kết thúc",
+    },
+    STAGES: {
+      review: "Duyệt đơn",
+      sign: "Ký hợp đồng",
+      pay: "Thanh toán",
+      deliver: "Gán cây & giao",
+      handover: "Bàn giao",
+      renting: "Đang thuê",
+      finish: "Kết thúc",
+    },
+    DEADLINE: (value: string) => `Hạn: ${value}`,
+    SCHEDULED: (value: string) => `Ngày hẹn giao: ${value}`,
+    STEPS: {
+      SURVEY: {
+        title: "Khảo sát rồi duyệt đơn",
+        detail: "Đơn của công ty hoặc nhiều cây: ghi lại kết quả khảo sát tại chỗ, rồi duyệt hoặc từ chối. Duyệt xong hệ thống tự tạo hợp đồng và gửi khách ký.",
+        short: "Cần khảo sát & duyệt",
+      },
+      REVIEW: {
+        title: "Duyệt hoặc từ chối đơn",
+        detail: "Kiểm tra thông tin khách và số cây còn trong kho. Duyệt xong hệ thống tự tạo hợp đồng và gửi khách ký.",
+        short: "Cần duyệt",
+      },
+      CREATE_CONTRACT: {
+        title: "Tạo hợp đồng cho đơn",
+        detail: "Đơn đã duyệt nhưng chưa có hợp đồng. Tạo hợp đồng để khách ký.",
+        short: "Cần tạo hợp đồng",
+      },
+      WAIT_SIGN: {
+        title: "Khách ký hợp đồng bằng mã OTP",
+        detail: "Khách mở hợp đồng trong mục Đơn thuê, nhận mã qua email và ký. Quá hạn mà chưa ký thì đơn tự hủy. Bạn không cần làm gì thêm.",
+        short: "Chờ khách ký",
+      },
+      WAIT_PAYMENT: {
+        title: "Khách thanh toán lần đầu",
+        detail: "Khách trả cọc và tiền thuê kỳ đầu qua VNPay, hoặc chọn trả tiền mặt khi nhận cây. Có tiền xong, đơn chuyển sang bước gán cây.",
+        short: "Chờ khách thanh toán",
+      },
+      ASSIGN_PLANTS: {
+        title: "Gán cây và hẹn ngày giao",
+        detail: "Chọn cây cụ thể trong kho cho từng loại và hẹn ngày, buổi giao. Hệ thống tạo vận đơn và phân công nhân viên giao.",
+        short: "Cần gán cây",
+      },
+      ASSIGN_STAFF: {
+        title: "Phân công nhân viên giao",
+        detail: "Vận đơn chưa có người giao. Vào trang Giao hàng để phân công, hoặc chờ lịch tự động phân công.",
+        short: "Cần phân công giao",
+      },
+      WAIT_DELIVERY: {
+        title: "Nhân viên giao cây đúng ngày hẹn",
+        detail: "Nhân viên nhận đơn, đến ngày hẹn thì bắt đầu giao và chụp ảnh lập biên bản bàn giao. Vẫn đổi được cây hoặc lịch giao khi xe chưa rời kho.",
+        short: "Chờ giao cây",
+      },
+      DELIVERING: {
+        title: "Nhân viên đang giao cây",
+        detail: "Tới nơi, nhân viên chụp ảnh cây đã đặt và gửi biên bản bàn giao cho khách.",
+        short: "Đang giao",
+      },
+      WAIT_HANDOVER: {
+        title: "Khách xác nhận biên bản bàn giao",
+        detail: "Khách kiểm tra ảnh và xác nhận đã nhận cây. Xác nhận xong, hợp đồng có hiệu lực và lịch chăm sóc định kỳ được tạo.",
+        short: "Chờ khách xác nhận",
+      },
+      RENTING: {
+        title: "Hợp đồng đang hiệu lực",
+        detail: "Hệ thống tự lên lịch chăm sóc 28 ngày một lần, phát hành hóa đơn tháng và nhắc khách trước khi hết hạn. Theo dõi ở các trang Lịch chăm sóc, Hóa đơn, Gia hạn.",
+        short: "Đang thuê",
+      },
+      RECALL: {
+        title: "Thu hồi cây",
+        detail: "Hợp đồng đã hết hạn. Hệ thống tạo lượt thu hồi; nhân viên lập biên bản thu hồi, sau đó quyết toán tiền cọc ở trang Quyết toán.",
+        short: "Chờ thu hồi",
+      },
+      REFUND: {
+        title: "Hoàn tiền cho khách",
+        detail: "Đơn bị hủy sau khi khách đã trả tiền. Chuyển khoản hoàn cho khách rồi bấm Đã hoàn tiền.",
+        short: "Cần hoàn tiền",
+      },
+      COMPLETED: { title: "Đơn đã hoàn tất", detail: "Đã thu hồi cây và quyết toán xong.", short: "" },
+      CANCELLED: { title: "Đơn đã hủy", detail: "Không còn việc gì cần làm với đơn này.", short: "" },
+    },
+    ACTIONS: {
+      approve: "Xem & duyệt",
+      assign: "Gán cây và hẹn giao",
+      contract: "Xem hợp đồng",
+      create_contract: "Tạo hợp đồng",
+      refund: "Đã hoàn tiền",
+      shipping: "Đến trang Giao hàng",
+    },
   },
   adminRentals: {
     TITLE: "Đơn thuê cây",

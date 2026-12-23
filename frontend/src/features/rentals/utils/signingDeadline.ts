@@ -1,9 +1,11 @@
+import { nowMs } from "@/utils/clock";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** Thời gian còn lại để ký, ví dụ "2 ngày 5 giờ". Trả về `undefined` khi đã quá hạn. */
-export function signingTimeLeft(deadline: string, now = Date.now()): string | undefined {
+export function signingTimeLeft(deadline: string, now = nowMs()): string | undefined {
   const left = new Date(deadline).getTime() - now;
   if (!(left > 0)) return undefined;
   const days = Math.floor(left / DAY);

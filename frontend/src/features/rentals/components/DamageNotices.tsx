@@ -1,3 +1,4 @@
+import { nowMs } from "@/utils/clock";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ButtonCommon, TextareaCommon } from "@/components/common";
@@ -38,7 +39,7 @@ function DamageNotice({ report, contractId }: { report: PlantDamageReport; contr
   const canComplain =
     report.compensation_status === "PENDING" &&
     Boolean(report.complaint_deadline) &&
-    new Date(report.complaint_deadline ?? 0).getTime() > Date.now();
+    new Date(report.complaint_deadline ?? 0).getTime() > nowMs();
 
   return (
     <article className="space-y-1.5 rounded-lg border border-rose-200 bg-rose-50/60 p-3 text-xs text-rose-900">

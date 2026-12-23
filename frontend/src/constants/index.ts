@@ -96,6 +96,7 @@ export const API_ENDPOINTS = {
     PLANT: "/reviews/plants/",
     ADMIN: "/reviews/admin/",
   },
+  DEMO_CLOCK: "/demo/clock/",
   NOTIFICATIONS: {
     LIST: "/notifications/",
     READ_ALL: "/notifications/read-all/",
