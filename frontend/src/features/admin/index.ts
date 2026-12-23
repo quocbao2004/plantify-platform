@@ -1,5 +1,6 @@
 export * from "./components/AdminLayout";
 export * from "./pages/AdminDashboardPage";
+export * from "./pages/AdminConsultationsPage";
 export * from "./pages/AdminCustomersPage";
 export * from "./pages/AdminOrdersPage";
 export * from "./pages/AdminPlantsPage";

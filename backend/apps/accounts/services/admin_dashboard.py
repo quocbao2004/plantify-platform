@@ -1,5 +1,5 @@
 from datetime import timedelta
-from django.db.models import Count, Q, Sum
+from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
@@ -9,7 +9,6 @@ from apps.accounts.constants.dashboard import (
     CATEGORY_INDOOR_REGEX,
     CONSULT_STATUS_NOT_CALLED,
     CONSULT_STATUS_SUPPORTED,
-    CONSULT_TOPIC_TEMPLATE,
     DASHBOARD_DEFAULT_PERIOD,
     DASHBOARD_PERIOD_ALL,
     DASHBOARD_PERIOD_LAST_7_DAYS,
@@ -32,6 +31,8 @@ from apps.accounts.constants.dashboard import (
 )
 from apps.accounts.models import User
 from apps.catalog.models import Plants, PlantsDetail
+from apps.consultations.constants import ConsultationStatus
+from apps.consultations.models import ConsultationRequest
 from apps.orders.models import PurchaseOrder
 from apps.payments.models import Refund
 from apps.rentals.models import RentalOrder
@@ -304,36 +305,46 @@ def _get_recent_orders(
 def _get_recent_consults(
     current_start=None, limit: int = RECENT_CONSULTS_LIMIT
 ) -> list[dict]:
-    """Fetch most recent rental requests formatted as consult items."""
+    """Fetch consultation requests prioritizing PENDING items first."""
     date_filters = {"created_at__gte": current_start} if current_start else {}
-    recent_rentals = (
-        RentalOrder.objects.filter(**date_filters)
-        .select_related("user")
-        .order_by("-created_at")[:limit]
+    recent_requests = (
+        ConsultationRequest.objects.filter(**date_filters)
+        .exclude(status=ConsultationStatus.CANCELLED)
+        .annotate(
+            priority_rank=Case(
+                When(status=ConsultationStatus.PENDING, then=Value(0)),
+                When(status=ConsultationStatus.IN_PROGRESS, then=Value(1)),
+                default=Value(2),
+                output_field=IntegerField(),
+            )
+        )
+        .select_related("plant")
+        .order_by("priority_rank", "-created_at")[:limit]
     )
     recent_consults = []
-    for rental in recent_rentals:
-        customer_name = rental.recipient_name or (
-            rental.user.get_full_name() if rental.user else DEFAULT_CUSTOMER_NAME
-        )
+    for consult in recent_requests:
+        customer_name = consult.customer_name or DEFAULT_CUSTOMER_NAME
         parts = customer_name.strip().split()
         initials = (
             "".join(part[0].upper() for part in parts[:2])
             if parts
             else DEFAULT_CUSTOMER_INITIALS
         )
+        topic_text = consult.get_topic_display()
+        if consult.plant:
+            topic_text = f"{topic_text} • {consult.plant.name}"
 
         recent_consults.append(
             {
-                "id": rental.order_code,
+                "id": consult.request_code,
                 "initials": initials,
                 "customer_name": customer_name,
-                "phone": rental.recipient_phone,
-                "topic": CONSULT_TOPIC_TEMPLATE.format(order_code=rental.order_code),
-                "note": rental.notes or DEFAULT_CONSULT_NOTE,
+                "phone": consult.phone,
+                "topic": topic_text,
+                "note": consult.notes or DEFAULT_CONSULT_NOTE,
                 "status": (
                     CONSULT_STATUS_NOT_CALLED
-                    if rental.status == RentalOrder.RentalStatus.PENDING
+                    if consult.status == ConsultationStatus.PENDING
                     else CONSULT_STATUS_SUPPORTED
                 ),
             }
@@ -355,7 +366,10 @@ def get_admin_dashboard_summary(period: str = DASHBOARD_DEFAULT_PERIOD) -> dict:
     recent_orders = _get_recent_orders(current_start)
     recent_consults = _get_recent_consults(current_start)
 
-    new_consults_count = len(recent_consults) or orders["pending_rental_orders"]
+    consult_date_filters = {"created_at__gte": current_start} if current_start else {}
+    new_consults_count = ConsultationRequest.objects.filter(
+        status=ConsultationStatus.PENDING, **consult_date_filters
+    ).count()
 
     return {
         "period": normalized_period,

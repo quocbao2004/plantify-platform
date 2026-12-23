@@ -7,7 +7,7 @@ import { ModalCommon } from "@/components/common/ModalCommon";
 import { LABELS, SEARCH_SUGGESTIONS } from "@/constants/labels";
 import { APP_ROUTES } from "@/constants";
 import { useState, type FormEvent } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Sprout,
   ShoppingBag,
@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   ReceiptText,
   LayoutDashboard,
+  MessageCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
@@ -31,6 +32,7 @@ const ACCOUNT_MENU = [
   { to: "/account/rentals", label: LABELS.account.NAV.RENTALS, icon: Sprout },
   { to: "/account/orders", label: LABELS.account.NAV.ORDERS, icon: ShoppingBag },
   { to: "/account/transactions", label: LABELS.account.NAV.TRANSACTIONS, icon: ReceiptText },
+  { to: APP_ROUTES.MY_CONSULTS, label: LABELS.navigation.MY_CONSULTS, icon: MessageCircle },
   { to: "/profile", label: LABELS.account.NAV.PROFILE, icon: UserRound },
 ] as const;
 
@@ -39,9 +41,24 @@ export function Header() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const logout = useLogout();
   const navigate = useNavigate();
+  const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
+
+  const searchValue =
+    new URLSearchParams(location.search).get("search")?.trim().toLowerCase() ?? "";
+  const isAccessoriesActive =
+    location.pathname === APP_ROUTES.CATALOG &&
+    searchValue === APP_ROUTES.ACCESSORIES_SEARCH_QUERY;
+  const isPlantsActive =
+    (location.pathname === APP_ROUTES.CATALOG ||
+      location.pathname.startsWith(`${APP_ROUTES.CATALOG}/`)) &&
+    !isAccessoriesActive;
+  const isCareActive =
+    location.pathname === APP_ROUTES.HOME && location.hash === APP_ROUTES.PLANT_CARE_HASH;
+  const isHomeActive = location.pathname === APP_ROUTES.HOME && !isCareActive;
+  const isConsultActive = location.pathname === APP_ROUTES.CONSULT;
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,15 +94,29 @@ export function Header() {
             className="desktop-navigation"
             aria-label={LABELS.navigation.MAIN}
           >
-            <NavLink to="/" end>
+            <LinkCommon to={APP_ROUTES.HOME} aria-current={isHomeActive ? "page" : undefined}>
               {LABELS.navigation.HOME}
-            </NavLink>
-            <NavLink to="/catalog">{LABELS.navigation.PLANTS}</NavLink>
-            <LinkCommon to="/catalog?search=ch%E1%BA%ADu">
+            </LinkCommon>
+            <LinkCommon to={APP_ROUTES.CATALOG} aria-current={isPlantsActive ? "page" : undefined}>
+              {LABELS.navigation.PLANTS}
+            </LinkCommon>
+            <LinkCommon
+              to={APP_ROUTES.CATALOG_ACCESSORIES}
+              aria-current={isAccessoriesActive ? "page" : undefined}
+            >
               {LABELS.navigation.ACCESSORIES}
             </LinkCommon>
-            <LinkCommon href="/#plant-care">
+            <LinkCommon
+              href={APP_ROUTES.PLANT_CARE_ANCHOR}
+              aria-current={isCareActive ? "page" : undefined}
+            >
               {LABELS.navigation.CARE}
+            </LinkCommon>
+            <LinkCommon
+              to={APP_ROUTES.CONSULT}
+              aria-current={isConsultActive ? "page" : undefined}
+            >
+              {LABELS.navigation.CONSULT}
             </LinkCommon>
           </nav>
           <div className="header-actions">
@@ -248,13 +279,29 @@ export function Header() {
             aria-label={LABELS.navigation.MOBILE}
             onClick={() => setMenuOpen(false)}
           >
-            <LinkCommon to="/">{LABELS.navigation.HOME}</LinkCommon>
-            <LinkCommon to="/catalog">{LABELS.navigation.PLANTS}</LinkCommon>
-            <LinkCommon to="/catalog?search=ch%E1%BA%ADu">
+            <LinkCommon to={APP_ROUTES.HOME} aria-current={isHomeActive ? "page" : undefined}>
+              {LABELS.navigation.HOME}
+            </LinkCommon>
+            <LinkCommon to={APP_ROUTES.CATALOG} aria-current={isPlantsActive ? "page" : undefined}>
+              {LABELS.navigation.PLANTS}
+            </LinkCommon>
+            <LinkCommon
+              to={APP_ROUTES.CATALOG_ACCESSORIES}
+              aria-current={isAccessoriesActive ? "page" : undefined}
+            >
               {LABELS.navigation.ACCESSORIES}
             </LinkCommon>
-            <LinkCommon href="/#plant-care">
+            <LinkCommon
+              href={APP_ROUTES.PLANT_CARE_ANCHOR}
+              aria-current={isCareActive ? "page" : undefined}
+            >
               {LABELS.navigation.CARE}
+            </LinkCommon>
+            <LinkCommon
+              to={APP_ROUTES.CONSULT}
+              aria-current={isConsultActive ? "page" : undefined}
+            >
+              {LABELS.navigation.CONSULT}
             </LinkCommon>
             <LinkCommon to="/rentals">{LABELS.navigation.RENTALS}</LinkCommon>
             {isAuthenticated ? (

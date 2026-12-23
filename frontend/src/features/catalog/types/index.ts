@@ -70,6 +70,8 @@ export interface ProductQueryParams {
   care_level?: CareLevel;
   can_rent?: boolean;
   can_sell?: boolean;
+  min_price?: number;
+  max_price?: number;
   sort_by?: "price_asc" | "price_desc" | "newest" | "name" | "popular";
   page?: number;
   page_size?: number;

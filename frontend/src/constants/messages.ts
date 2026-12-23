@@ -157,6 +157,12 @@ export const MESSAGES = {
   PROFILE_OTP_SEND_ERROR: "Không thể gửi mã OTP. Vui lòng thử lại sau.",
   PROFILE_OTP_VERIFIED: "Xác nhận mã OTP thành công. Bạn có thể lưu số điện thoại mới.",
   PROFILE_OTP_VERIFY_ERROR: "Mã OTP không chính xác hoặc đã hết hạn.",
+  CONSULTATION_CREATED: "Đã gửi yêu cầu tư vấn thành công. Nhân viên sẽ sớm liên hệ với bạn.",
+  CONSULTATION_CREATE_ERROR: "Không thể gửi yêu cầu tư vấn. Vui lòng kiểm tra lại thông tin.",
+  CONSULTATION_CANCELLED: "Đã hủy yêu cầu tư vấn.",
+  CONSULTATION_CANCEL_ERROR: "Không thể hủy yêu cầu tư vấn.",
+  CONSULTATION_UPDATED: "Đã cập nhật yêu cầu tư vấn.",
+  CONSULTATION_UPDATE_ERROR: "Không thể cập nhật yêu cầu tư vấn.",
 } as const;
 
 export const VALIDATION_MESSAGES = {

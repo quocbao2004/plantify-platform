@@ -2,6 +2,7 @@ import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { LinkCommon } from "@/components/common/LinkCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { LABELS, PRODUCT_LABELS, STORE_HOTLINE } from "@/constants/labels";
+import { APP_ROUTES } from "@/constants";
 import { MESSAGES } from "@/constants/messages";
 import React, { useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -13,6 +14,7 @@ import {
   Droplets,
   ShieldCheck,
   Sprout,
+  MessageCircle,
 } from "lucide-react";
 import { useProductDetail } from "../hooks/useProductDetail";
 import { Badge, Card } from "@/components/ui";
@@ -274,6 +276,17 @@ export const ProductDetailPage: React.FC = () => {
                 {canRent ? LABELS.catalog.RENT : LABELS.catalog.UNAVAILABLE_FOR_RENT}
               </ButtonCommon>
             )}
+          </div>
+          <div>
+            <LinkCommon
+              to={`${APP_ROUTES.CONSULT}?plant=${encodeURIComponent(product.slug)}`}
+              variant="ghost"
+              size="sm"
+              className="w-full justify-center text-brand hover:bg-brand-sage/40"
+            >
+              <MessageCircle className="w-4 h-4" />
+              {LABELS.catalog.REQUEST_CONSULT}
+            </LinkCommon>
           </div>
         </div>
       </div>

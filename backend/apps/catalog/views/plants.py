@@ -1,9 +1,10 @@
 import os
 import uuid
+from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Min, Q, Sum
 from rest_framework import generics, permissions, status
 from rest_framework.views import APIView
 from rest_framework.parsers import MultiPartParser, FormParser
@@ -96,7 +97,44 @@ class PlantsListCreateView(generics.ListCreateAPIView):
                 pass
             queryset = queryset.filter(category_filter)
 
-        if params.get("sort_by") == "popular":
+        # Price range & price sorting
+        min_price_raw = params.get("min_price", "").strip()
+        max_price_raw = params.get("max_price", "").strip()
+        sort_by = params.get("sort_by", "").strip()
+
+        def _parse_decimal(raw_val):
+            if not raw_val:
+                return None
+            try:
+                val = Decimal(raw_val)
+                return val if val >= 0 else None
+            except (InvalidOperation, ValueError):
+                return None
+
+        min_price = _parse_decimal(min_price_raw)
+        max_price = _parse_decimal(max_price_raw)
+
+        if min_price is not None or max_price is not None or sort_by in {"price_asc", "price_desc"}:
+            queryset = queryset.annotate(
+                min_sale_price=Min(
+                    "details__sale_price",
+                    filter=Q(
+                        details__status=PlantsDetail.PlantStatus.AVAILABLE,
+                        details__sale_price__gt=0,
+                    ),
+                )
+            )
+            if min_price is not None:
+                queryset = queryset.filter(min_sale_price__gte=min_price)
+            if max_price is not None:
+                queryset = queryset.filter(min_sale_price__lte=max_price)
+
+        if sort_by == "price_asc":
+            return queryset.order_by("min_sale_price", "-created_at", "id")
+        if sort_by == "price_desc":
+            return queryset.order_by("-min_sale_price", "-created_at", "id")
+
+        if sort_by == "popular":
             order_status = PurchaseOrder.OrderStatus
             purchased = Q(details__purchase_order_details__purchase_order__status__in=[
                 order_status.PAID, order_status.PROCESSING, order_status.DELIVERING, order_status.COMPLETED,

@@ -12,6 +12,7 @@ import { CheckoutPage } from "@/features/checkout";
 import { OrderListPage } from "@/features/orders";
 import { PaymentHistoryPage } from "@/features/payments";
 import { RentalListPage, RentalRequestPage } from "@/features/rentals";
+import { ConsultRequestPage, MyConsultationsPage } from "@/features/consultations";
 import { StaffTasksPage } from "@/features/staff";
 import {
   AccountLayout,
@@ -24,6 +25,7 @@ import {
 import {
   AdminLayout,
   AdminDashboardPage,
+  AdminConsultationsPage,
   AdminCustomersPage,
   AdminOrdersPage,
   AdminPlantsPage,
@@ -63,6 +65,7 @@ export const router = createBrowserRouter([
       { path: "catalog", element: <ProductListPage /> },
       { path: "catalog/:idOrSlug", element: <ProductDetailPage /> },
       { path: "rentals", element: <RentalListPage /> },
+      { path: "consult", element: <ConsultRequestPage /> },
       { path: "qr/:assetCode", element: <PublicPlantAssetPage /> },
       // Mở từ email: vào được cả khi đang đăng nhập tài khoản khác.
       { path: "reset-password", element: <ResetPasswordPage /> },
@@ -86,6 +89,7 @@ export const router = createBrowserRouter([
           { path: "orders", element: <LegacyOrdersRedirect /> },
           { path: "payments/history", element: <LegacyPaymentsRedirect /> },
           { path: "rentals/new", element: <RentalRequestPage /> },
+          { path: "consults", element: <MyConsultationsPage /> },
           {
             element: <AccountLayout />,
             children: [
@@ -117,6 +121,7 @@ export const router = createBrowserRouter([
             element: <AdminLayout />,
             children: [
               { index: true, element: <AdminDashboardPage /> },
+              { path: "consults", element: <AdminConsultationsPage /> },
               { path: "accounts", element: <AdminCustomersPage /> },
               { path: "customers", element: <Navigate to="/admin/accounts" replace /> },
               { path: "orders", element: <AdminOrdersPage /> },

@@ -22,6 +22,7 @@ api_v1_patterns = [
     path("notifications/", include("apps.notifications.urls", namespace="notifications")),
     path("reviews/", include("apps.reviews.urls", namespace="reviews")),
     path("", include("apps.common.urls", namespace="common")),
+    path("consultations/", include("apps.consultations.urls", namespace="consultations")),
 ]
 
 urlpatterns = [
