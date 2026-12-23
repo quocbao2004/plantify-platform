@@ -79,6 +79,8 @@ export const API_ENDPOINTS = {
   },
   RENTALS: {
     ORDERS: "/rentals/orders/",
+    OVERVIEW: "/rentals/me/overview/",
+    ADMIN_INBOX: "/rentals/admin/inbox/",
     QUOTE: "/rentals/orders/quote/",
     ORDER_PREVIEW: "/rentals/orders/preview/",
     CONTRACTS: "/rentals/contracts/",
@@ -104,6 +106,7 @@ export const API_ENDPOINTS = {
     PLANT: "/reviews/plants/",
     ADMIN: "/reviews/admin/",
   },
+  DEMO_CLOCK: "/demo/clock/",
   NOTIFICATIONS: {
     LIST: "/notifications/",
     READ_ALL: "/notifications/read-all/",

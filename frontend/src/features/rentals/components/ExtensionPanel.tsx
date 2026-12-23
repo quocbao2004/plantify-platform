@@ -1,3 +1,4 @@
+import { nowDate } from "@/utils/clock";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ButtonCommon, TextareaCommon } from "@/components/common";
@@ -68,7 +69,7 @@ export function ExtensionPanel({ contractId }: { contractId: string }) {
   const latest: RentalExtension | undefined = data.data[0];
   const open = latest && OPEN.includes(latest.status) ? latest : undefined;
   // So theo ngày giờ máy khách (giờ Việt Nam), không theo UTC.
-  const today = new Date().toLocaleDateString("sv-SE");
+  const today = nowDate().toLocaleDateString("sv-SE");
   const canAsk = !open && today <= data.request_deadline;
 
   return (

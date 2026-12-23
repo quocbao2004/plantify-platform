@@ -20,11 +20,21 @@ import {
   Inbox,
   ClipboardCheck,
   ReceiptText,
+  LayoutDashboard,
   MessageCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useLogout } from "@/features/auth/hooks/useAuth";
+
+const ACCOUNT_MENU = [
+  { to: "/account", label: LABELS.account.NAV.OVERVIEW, icon: LayoutDashboard },
+  { to: "/account/rentals", label: LABELS.account.NAV.RENTALS, icon: Sprout },
+  { to: "/account/orders", label: LABELS.account.NAV.ORDERS, icon: ShoppingBag },
+  { to: "/account/transactions", label: LABELS.account.NAV.TRANSACTIONS, icon: ReceiptText },
+  { to: APP_ROUTES.MY_CONSULTS, label: LABELS.navigation.MY_CONSULTS, icon: MessageCircle },
+  { to: "/profile", label: LABELS.account.NAV.PROFILE, icon: UserRound },
+] as const;
 
 export function Header() {
   const user = useAuthStore((state) => state.user);
@@ -181,35 +191,16 @@ export function Header() {
 
                 {/* Main options: Hồ sơ tài khoản, Đơn hàng */}
                 <div className="py-1">
-                  <LinkCommon
-                    to="/profile"
-                    className="flex items-center gap-3 px-4 py-2 text-sm text-surface-700 hover:text-brand hover:bg-brand-sage/50 transition-colors w-full"
-                  >
-                    <UserRound size={16} className="text-surface-500" />
-                    <span>{LABELS.navigation.PROFILE}</span>
-                  </LinkCommon>
-
-                  <LinkCommon
-                    to="/orders"
-                    className="flex items-center gap-3 px-4 py-2 text-sm text-surface-700 hover:text-brand hover:bg-brand-sage/50 transition-colors w-full"
-                  >
-                    <ShoppingBag size={16} className="text-surface-500" />
-                    <span>{LABELS.navigation.ORDERS}</span>
-                  </LinkCommon>
-                  <LinkCommon
-                    to={APP_ROUTES.PAYMENT_HISTORY}
-                    className="flex items-center gap-3 px-4 py-2 text-sm text-surface-700 hover:text-brand hover:bg-brand-sage/50 transition-colors w-full"
-                  >
-                    <ReceiptText size={16} className="text-surface-500" />
-                    <span>{LABELS.paymentHistory.NAV}</span>
-                  </LinkCommon>
-                  <LinkCommon
-                    to={APP_ROUTES.MY_CONSULTS}
-                    className="flex items-center gap-3 px-4 py-2 text-sm text-surface-700 hover:text-brand hover:bg-brand-sage/50 transition-colors w-full"
-                  >
-                    <MessageCircle size={16} className="text-surface-500" />
-                    <span>{LABELS.navigation.MY_CONSULTS}</span>
-                  </LinkCommon>
+                  {ACCOUNT_MENU.map(({ to, label, icon: Icon }) => (
+                    <LinkCommon
+                      key={to}
+                      to={to}
+                      className="flex items-center gap-3 px-4 py-2 text-sm text-surface-700 hover:text-brand hover:bg-brand-sage/50 transition-colors w-full"
+                    >
+                      <Icon size={16} className="text-surface-500" />
+                      <span>{label}</span>
+                    </LinkCommon>
+                  ))}
                   {user && ["DELIVERY", "ADMIN"].includes(user.role) ? (
                     <LinkCommon
                       to={APP_ROUTES.STAFF_TASKS}
@@ -320,11 +311,11 @@ export function Header() {
                     {LABELS.navigation.ADMIN_PANEL}
                   </LinkCommon>
                 ) : null}
-                <LinkCommon to="/profile">
-                  {LABELS.navigation.PROFILE}
-                </LinkCommon>
-                <LinkCommon to="/orders">{LABELS.navigation.ORDERS}</LinkCommon>
-                <LinkCommon to={APP_ROUTES.PAYMENT_HISTORY}>{LABELS.paymentHistory.NAV}</LinkCommon>
+                {ACCOUNT_MENU.map(({ to, label }) => (
+                  <LinkCommon key={to} to={to}>
+                    {label}
+                  </LinkCommon>
+                ))}
                 <ButtonCommon
                   variant="unstyled"
                   type="button"

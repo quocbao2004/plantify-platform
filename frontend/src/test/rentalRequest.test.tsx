@@ -92,6 +92,7 @@ function renderAt(path: string) {
         <Routes>
           <Route path="/rentals/new" element={<RentalRequestPage />} />
           <Route path="/orders" element={<UserRentalList />} />
+          <Route path="/account/rentals" element={<UserRentalList />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

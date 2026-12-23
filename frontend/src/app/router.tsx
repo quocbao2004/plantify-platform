@@ -15,6 +15,14 @@ import { RentalListPage, RentalRequestPage } from "@/features/rentals";
 import { ConsultRequestPage, MyConsultationsPage } from "@/features/consultations";
 import { StaffTasksPage } from "@/features/staff";
 import {
+  AccountLayout,
+  AccountOverviewPage,
+  LegacyOrdersRedirect,
+  LegacyPaymentsRedirect,
+  MyRentalDetailPage,
+  MyRentalsPage,
+} from "@/features/account";
+import {
   AdminLayout,
   AdminDashboardPage,
   AdminConsultationsPage,
@@ -35,6 +43,7 @@ import {
   AdminClosingsPage,
   AdminContractsPage,
   AdminRentalsPage,
+  AdminInboxPage,
 } from "@/features/admin";
 
 const loadContractEditor = async () => ({
@@ -77,11 +86,21 @@ export const router = createBrowserRouter([
         element: <AuthGuard />,
         children: [
           { path: "checkout", element: <CheckoutPage /> },
-          { path: "orders", element: <OrderListPage /> },
-          { path: "payments/history", element: <PaymentHistoryPage /> },
+          { path: "orders", element: <LegacyOrdersRedirect /> },
+          { path: "payments/history", element: <LegacyPaymentsRedirect /> },
           { path: "rentals/new", element: <RentalRequestPage /> },
           { path: "consults", element: <MyConsultationsPage /> },
-          { path: "profile", element: <ProfilePage /> },
+          {
+            element: <AccountLayout />,
+            children: [
+              { path: "account", element: <AccountOverviewPage /> },
+              { path: "account/rentals", element: <MyRentalsPage /> },
+              { path: "account/rentals/:id", element: <MyRentalDetailPage /> },
+              { path: "account/orders", element: <OrderListPage /> },
+              { path: "account/transactions", element: <PaymentHistoryPage /> },
+              { path: "profile", element: <ProfilePage /> },
+            ],
+          },
         ],
       },
 
@@ -119,6 +138,7 @@ export const router = createBrowserRouter([
               { path: "buyouts", element: <AdminBuyoutsPage /> },
               { path: "rental-report", element: <AdminRentalReportPage /> },
               { path: "closings", element: <AdminClosingsPage /> },
+              { path: "inbox", element: <AdminInboxPage /> },
               { path: "rentals", element: <AdminRentalsPage /> },
               { path: "contracts", element: <AdminContractsPage /> },
               // Trình soạn thảo khá nặng nên chỉ tải khi mở các trang này.

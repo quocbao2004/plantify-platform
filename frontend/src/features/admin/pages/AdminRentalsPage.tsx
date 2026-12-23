@@ -1,4 +1,8 @@
+import { NextStepHint } from "../components/RentalNextStep";
+import { rentalNextStep } from "../utils/rentalNextStep";
+import { nowDate } from "@/utils/clock";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
@@ -18,7 +22,7 @@ const T = LABELS.adminRentals;
 const PAGE_SIZE = 20;
 
 /** Đã qua ngày kết thúc mà cây chưa được thu hồi. */
-export function isOverdueRental(row: Pick<AdminRentalOrder, "status" | "end_date">, today = new Date()) {
+export function isOverdueRental(row: Pick<AdminRentalOrder, "status" | "end_date">, today = nowDate()) {
   if (row.status !== "ACTIVE" || !row.end_date) return false;
   const todayKey = [today.getFullYear(), String(today.getMonth() + 1).padStart(2, "0"), String(today.getDate()).padStart(2, "0")].join("-");
   return row.end_date.slice(0, 10) < todayKey;
@@ -33,7 +37,13 @@ export function AdminRentalsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const [viewingId, setViewingId] = useState<string>();
+  // Từ trang Việc cần xử lý: ?open=<id> mở thẳng chi tiết đơn.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [viewingId, setViewing] = useState<string | undefined>(() => searchParams.get("open") ?? undefined);
+  const setViewingId = (id: string | undefined) => {
+    setViewing(id);
+    if (!id && searchParams.has("open")) setSearchParams({}, { replace: true });
+  };
 
   const { data, isLoading, isError, refetch } = useAdminRentals({
     search: search.trim() || undefined,
@@ -118,7 +128,7 @@ export function AdminRentalsPage() {
             <RentalPaymentStatus order={row} />
             {isOverdueRental(row) ? (
               <span className="text-xs font-medium text-red-600">{T.OVERDUE_RECALL}</span>
-            ) : null}
+            ) : <NextStepHint order={row} />}
           </div>
         );
       },
@@ -127,16 +137,19 @@ export function AdminRentalsPage() {
       key: "actions",
       header: LABELS.contracts.COL_ACTIONS,
       align: "right",
-      render: (row) => (
-        <ButtonCommon
-          variant={row.status === "PENDING" ? "secondary" : "outline"}
-          size="sm"
-          className="whitespace-nowrap"
-          onClick={() => setViewingId(row.id)}
-        >
-          {row.status === "PENDING" ? T.REVIEW : LABELS.contracts.VIEW}
-        </ButtonCommon>
-      ),
+      render: (row) => {
+        const mine = rentalNextStep(row).actor === "admin";
+        return (
+          <ButtonCommon
+            variant={mine ? "secondary" : "outline"}
+            size="sm"
+            className="whitespace-nowrap"
+            onClick={() => setViewingId(row.id)}
+          >
+            {mine ? LABELS.rentalNextStep.HANDLE : LABELS.contracts.VIEW}
+          </ButtonCommon>
+        );
+      },
     },
   ];
 

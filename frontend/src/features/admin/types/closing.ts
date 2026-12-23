@@ -71,7 +71,17 @@ export interface DepositSettlement {
   created_at: string;
 }
 
+/** Chuyến nhân viên tới lấy cây khi hết hạn; có trước biên bản thu hồi. */
+export interface RecallTrip {
+  scheduled_date: string | null;
+  status: string;
+  status_display: string;
+  staff_name: string;
+}
+
 export interface ContractClosing {
+  /** Chỉ API của khách trả về. */
+  recall?: RecallTrip | null;
   return_record: RentalReturnRecord | null;
   settlement: DepositSettlement | null;
 }

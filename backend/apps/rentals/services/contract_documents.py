@@ -38,7 +38,6 @@ from apps.rentals.models import (
     RentalOrder,
     RentalOrderDetail,
 )
-from apps.rentals.services.care_scheduler import resolve_care_interval_days
 from apps.rentals.services.vietnamese_text import (
     format_date,
     format_date_long,
@@ -47,7 +46,7 @@ from apps.rentals.services.vietnamese_text import (
 )
 from apps.rentals.utils.rental_periods import format_rental_term
 
-DAYS_PER_WEEK = 7
+CARE_INTERVAL_TEXT = "1 lần/tháng, vào ngày tròn tháng tính từ ngày bắt đầu thuê"
 MAX_INDENT = 8
 INDENT_STEP_PX = 32
 MAX_CELL_SPAN = 20
@@ -81,18 +80,22 @@ class ContractData:
     total_value: Decimal | None = None
     deposit_amount: Decimal | None = None
     lessee_info: dict[str, str] = field(default_factory=dict)
+    # Ngày cửa hàng duyệt yêu cầu và lập hợp đồng, in dưới chữ ký Bên A.
+    approved_date: date | None = None
 
     @classmethod
     def from_contract(cls, contract: RentalContract) -> "ContractData":
         return cls(
             order=contract.rental_order,
             code=contract.contract_code,
-            sign_date=timezone.localdate(contract.signed_date) if contract.signed_date else None,
+            # Bản chưa ký ghi ngày hôm nay: khách ký ngày nào thì bản ký lưu đúng ngày đó.
+            sign_date=timezone.localdate(contract.signed_date) if contract.signed_date else timezone.localdate(),
             start_date=contract.start_date,
             end_date=contract.end_date,
             total_value=contract.total_value,
             deposit_amount=contract.deposit_amount,
             lessee_info=contract.lessee_info,
+            approved_date=timezone.localdate(contract.created_at) if contract.created_at else None,
         )
 
 
@@ -172,9 +175,8 @@ def build_field_values(data: ContractData) -> dict[str, Any]:
     details = _order_details(data)
     start, end = data.start_date, data.end_date
 
-    care_interval = ""
-    if details:
-        care_interval = f"{resolve_care_interval_days(details) // DAYS_PER_WEEK} tuần/lần"
+    # BR-17: mọi hợp đồng có một lượt chăm sóc định kỳ mỗi tháng, ngoài các lượt khách báo cây yếu.
+    care_interval = CARE_INTERVAL_TEXT if details else ""
 
     values: dict[str, Any] = {
         "contract.code": data.code,
@@ -232,6 +234,7 @@ class DocumentRenderer:
     """Turn a validated editor document into safe HTML."""
 
     def __init__(self, data: ContractData):
+        self.data = data
         self.values = build_field_values(data)
         self.details = _order_details(data)
 
@@ -380,12 +383,23 @@ class DocumentRenderer:
             "</tbody></table>"
         )
 
-    @staticmethod
-    def _signatures() -> str:
+    def _signatures(self) -> str:
+        """Tên người ký của hai bên; Bên A kèm ngày duyệt (Bên B có dòng ký điện tử thêm vào khi ký)."""
+        values = self.values
+        lessor = escape(str(values.get("lessor.representative") or "").strip())
+        position = escape(str(values.get("lessor.position") or "").strip())
+        lessee = escape(str(values.get("lessee.name") or "").strip())
+        approved = (
+            f"<br><em>Đã duyệt ngày {format_date(self.data.approved_date)}</em>" if self.data.approved_date else ""
+        )
+        lessor_line = f"<br><br><strong>{lessor}</strong>" if lessor else ""
+        if lessor and position:
+            lessor_line += f"<br>{position}"
+        lessee_line = f"<br><br><strong>{lessee}</strong>" if lessee else ""
         return (
             '<table class="columns signatures"><tbody><tr>'
-            "<td><strong>ĐẠI DIỆN BÊN A</strong><br><em>(Ký, ghi rõ họ tên)</em></td>"
-            "<td><strong>ĐẠI DIỆN BÊN B</strong><br><em>(Ký, ghi rõ họ tên)</em></td>"
+            f"<td><strong>ĐẠI DIỆN BÊN A</strong><br><em>(Ký, ghi rõ họ tên)</em>{lessor_line}{approved}</td>"
+            f"<td><strong>ĐẠI DIỆN BÊN B</strong><br><em>(Ký, ghi rõ họ tên)</em>{lessee_line}</td>"
             "</tr></tbody></table>"
         )
 

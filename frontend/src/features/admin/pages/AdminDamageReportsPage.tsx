@@ -1,3 +1,4 @@
+import { nowDate } from "@/utils/clock";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
@@ -13,6 +14,8 @@ import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { adminDamageApi } from "../api/adminDamageApi";
 import { LoadState } from "../components/contracts/LoadState";
+import { FlowSteps } from "@/features/rentals/components/FlowSteps";
+import { damageSteps } from "@/features/rentals/utils/flowSteps";
 import type { DamageCause, DamageSeverity, DamageStatus, PlantDamageReport } from "../types/damage";
 
 const T = LABELS.adminDamage;
@@ -124,7 +127,7 @@ function ReportSummary({ report }: { report: PlantDamageReport }) {
 
 /** yyyy-mm-dd theo giờ máy; `days` ngày làm việc kể từ hôm nay (bỏ Chủ nhật). */
 function workdayFromToday(days: number): string {
-  const date = new Date();
+  const date = nowDate();
   let left = days;
   while (left > 0) {
     date.setDate(date.getDate() + 1);
@@ -215,6 +218,7 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
           </a>
         ) : null}
         <ReportSummary report={report} />
+        <FlowSteps steps={damageSteps(report)} />
 
         {pending ? (
           <>

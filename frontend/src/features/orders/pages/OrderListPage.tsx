@@ -24,8 +24,6 @@ import { MESSAGES } from "@/constants/messages";
 import { useAuthStore } from "@/stores/authStore";
 import { formatCurrencyVND, formatShortOrderCode } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
-import { UserRentalList } from "@/features/rentals/components/UserRentalList";
-import { rentalsApi } from "@/features/rentals/api/rentalsApi";
 import { DeliveryHistory } from "@/components/common/DeliveryHistory";
 import { DeliveryActions } from "@/components/common/DeliveryActions";
 import { orderApi } from "../api/orderApi";
@@ -41,16 +39,6 @@ import {
 } from "../constants/orders";
 import type { Order } from "../types";
 
-/** Tab đơn mua nào cũng hiện cả đơn thuê, và lọc đơn thuê theo trạng thái nào (không có = mọi trạng thái). */
-const RENTAL_TABS: Partial<Record<UserOrderTabKey, { status?: string; title: string }>> = {
-  [USER_ORDER_TAB_KEYS.ALL]: { title: LABELS.orders.ALL_RENTALS },
-  [USER_ORDER_TAB_KEYS.PENDING]: { status: "PENDING,APPROVED,CONTRACT_SIGNED", title: LABELS.orders.PENDING_RENTALS },
-  [USER_ORDER_TAB_KEYS.PROCESSING]: { status: "PAID", title: LABELS.orders.PROCESSING_RENTALS },
-  [USER_ORDER_TAB_KEYS.DELIVERING]: { status: "PREPARED,HANDOVER", title: LABELS.orders.DELIVERING_RENTALS },
-  [USER_ORDER_TAB_KEYS.COMPLETED]: { status: "COMPLETED", title: LABELS.orders.COMPLETED_RENTALS },
-  [USER_ORDER_TAB_KEYS.CANCELLED]: { status: "CANCELLED", title: LABELS.orders.CANCELLED_RENTALS },
-};
-
 export function OrderListPage() {
   const queryClient = useQueryClient();
   const { state } = useLocation();
@@ -60,17 +48,14 @@ export function OrderListPage() {
   const userId = useAuthStore((auth) => auth.user?.id);
 
   const [activeTab, setActiveTab] = useState<UserOrderTabKey>(
-    params.get("tab") === USER_ORDER_TAB_KEYS.RENTALS
-      ? USER_ORDER_TAB_KEYS.RENTALS
-      : USER_ORDER_TAB_KEYS.ALL,
+    USER_ORDER_TAB_KEYS.ALL,
   );
   const [page, setPage] = useState(1);
   const [cancelTargetOrder, setCancelTargetOrder] = useState<Order | null>(null);
   const [returnTargetOrder, setReturnTargetOrder] = useState<Order | null>(null);
 
   const isReturnsTab = activeTab === USER_ORDER_TAB_KEYS.RETURNS;
-  const isRentalsTab = activeTab === USER_ORDER_TAB_KEYS.RENTALS;
-  const showsOrders = !isReturnsTab && !isRentalsTab;
+  const showsOrders = !isReturnsTab;
   const orderStatusParam =
     activeTab === USER_ORDER_TAB_KEYS.ALL || !showsOrders ? undefined : activeTab;
 
@@ -91,17 +76,6 @@ export function OrderListPage() {
     meta: { silentError: true },
   });
 
-  // "Tất cả", "Hoàn thành", "Đã hủy" gộp cả đơn thuê cùng trạng thái; cùng khóa với UserRentalList nên chỉ gọi API một lần.
-  const rentalTab = RENTAL_TABS[activeTab];
-  const showsRentals = Boolean(rentalTab) && !paymentRef;
-  const tabRentals = useQuery({
-    queryKey: ["user-rentals", userId, 1, rentalTab?.status],
-    queryFn: ({ signal }) => rentalsApi.list(1, signal, rentalTab?.status),
-    enabled: showsRentals,
-    meta: { silentError: true },
-  });
-  const hasTabRentals = showsRentals && Boolean(tabRentals.data?.data.length);
-  const hasOrders = Boolean(orders.data?.data.length);
 
   const resumePayment = useMutation({
     mutationFn: orderApi.resumeVnpay,
@@ -158,7 +132,7 @@ export function OrderListPage() {
           {LABELS.orders.DESCRIPTION}
         </p>
         {paymentRef && (
-          <LinkCommon to="/orders" className="mt-2 inline-block text-sm underline">
+          <LinkCommon to="/account/orders" className="mt-2 inline-block text-sm underline">
             {LABELS.orders.VIEW_ALL_ORDERS}
           </LinkCommon>
         )}
@@ -210,8 +184,6 @@ export function OrderListPage() {
 
       {isReturnsTab ? (
         <UserReturnList />
-      ) : isRentalsTab ? (
-        <UserRentalList />
       ) : (
         <div className="space-y-4">
           {orders.isLoading && <LoadingOverlay />}
@@ -235,7 +207,7 @@ export function OrderListPage() {
             </p>
           )}
 
-          {orders.data?.data.length === 0 && !paymentRef && !hasTabRentals && !(showsRentals && tabRentals.isLoading) && (
+          {orders.data?.data.length === 0 && !paymentRef && (
             <EmptyState
               icon={<ClipboardList className="w-6 h-6 text-surface-400" />}
               title={orderStatusParam ? LABELS.orders.EMPTY_TAB_TITLE : LABELS.orders.EMPTY_TITLE}
@@ -495,14 +467,6 @@ export function OrderListPage() {
               </div>
             )}
         </div>
-      )}
-
-      {showsRentals && rentalTab && (
-        <UserRentalList
-          status={rentalTab.status}
-          hideWhenEmpty
-          title={hasOrders ? rentalTab.title : undefined}
-        />
       )}
 
       {/* Cancel Pending Order Modal */}

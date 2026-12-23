@@ -12,6 +12,7 @@ from apps.rentals.constants.contracts import (
     HEADER_KIND_ERROR,
     LESSEE_FIELD_MAX_LENGTHS,
     ORDER_LOCKED_ERROR,
+    SAMPLE_LESSOR,
     TEMPLATE_KIND_LOCKED_ERROR,
     TemplateKind,
 )
@@ -41,6 +42,21 @@ class DocumentField(serializers.JSONField):
 
 
 class LessorProfileSerializer(serializers.ModelSerializer):
+    # Ô còn trống thì hợp đồng in "......"; ô còn giá trị mẫu thì chưa phải thông tin thật của cửa hàng.
+    missing_fields = serializers.SerializerMethodField()
+    sample_fields = serializers.SerializerMethodField()
+
+    def get_missing_fields(self, profile) -> list[str]:
+        return [name for name in SAMPLE_LESSOR if not (getattr(profile, name) or "").strip()]
+
+    def get_sample_fields(self, profile) -> list[str]:
+        # Tên và số điện thoại mẫu trùng thông tin thật của cửa hàng nên không tính.
+        return [
+            name
+            for name, value in SAMPLE_LESSOR.items()
+            if name not in ("name", "phone") and getattr(profile, name) == value
+        ]
+
     class Meta:
         model = LessorProfile
         fields = [
@@ -53,7 +69,10 @@ class LessorProfileSerializer(serializers.ModelSerializer):
             "email",
             "bank_account",
             "bank_name",
+            "missing_fields",
+            "sample_fields",
         ]
+        read_only_fields = ["missing_fields", "sample_fields"]
 
 
 class LesseeInfoSerializer(serializers.Serializer):

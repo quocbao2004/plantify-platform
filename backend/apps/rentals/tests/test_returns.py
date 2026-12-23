@@ -214,6 +214,12 @@ class ReturnConfirmationTests(RecallTestCase):
         self.assertEqual(record.status, RentalReturn.Status.CONFIRMED)
         self.assertTrue(record.auto_confirmed)
 
+    def test_closing_tells_the_customer_when_the_plants_are_collected(self):
+        recall = self.closing().data["recall"]
+        self.assertIsNotNone(recall)
+        self.assertIn("scheduled_date", recall)
+        self.assertIn("status_display", recall)
+
     def test_another_customer_cannot_see_it(self):
         self.client.force_authenticate(self.other)
         self.assertEqual(self.closing().status_code, 403)

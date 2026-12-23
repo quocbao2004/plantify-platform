@@ -233,3 +233,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Đồng hồ demo (DEMO_MODE)
+backend/.demo_clock.json
+backend/.demo_clock.tmp

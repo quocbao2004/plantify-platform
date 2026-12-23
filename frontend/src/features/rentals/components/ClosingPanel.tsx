@@ -7,11 +7,22 @@ import type { ContractClosing, DepositSettlement, RentalReturnRecord } from "@/f
 import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { rentalsApi } from "../api/rentalsApi";
+import { closingSteps } from "../utils/flowSteps";
+import { FlowSteps } from "./FlowSteps";
 
 const T = LABELS.rentals;
 
 /** Bước 7-8: biên bản thu hồi khách xác nhận, rồi phiếu quyết toán cọc. */
-export function ClosingPanel({ contractId }: { contractId: string }) {
+export function ClosingPanel({
+  contractId,
+  endDate,
+  settling = true,
+}: {
+  contractId: string;
+  endDate?: string;
+  /** Hợp đồng đã sang quyết toán (không còn ACTIVE). */
+  settling?: boolean;
+}) {
   const queryClient = useQueryClient();
   const queryKey = ["rental-closing", contractId];
   const closing = useQuery({ queryKey, queryFn: () => rentalsApi.closing(contractId), meta: { silentError: true } });
@@ -35,12 +46,23 @@ export function ClosingPanel({ contractId }: { contractId: string }) {
 
   const record = closing.data?.return_record;
   const settlement = closing.data?.settlement;
+  if (!closing.data) return null;
+  const steps = <FlowSteps steps={closingSteps(endDate, closing.data, settling)} />;
   if (!record) {
+    if (!settling) {
+      // Đã hết hạn, nhân viên chưa tới lấy cây: chỉ hiện các bước và ngày hẹn.
+      return (
+        <section aria-label={T.CLOSING_TITLE} className="space-y-3 rounded-xl border border-surface-200 bg-white p-4 text-sm">
+          <h3 className="font-semibold text-surface-900">{T.CLOSING_TITLE}</h3>
+          {steps}
+        </section>
+      );
+    }
     // Khách mua lại hết cây (BR-22): không có biên bản thu hồi, chỉ còn quyết toán cọc.
-    if (!closing.data) return null;
     return (
       <section aria-label={T.CLOSING_TITLE} className="space-y-3 rounded-xl border border-surface-200 bg-white p-4 text-sm">
         <h3 className="font-semibold text-surface-900">{T.CLOSING_TITLE}</h3>
+        {steps}
         <p className="text-emerald-700">{T.BUYOUT_ALL_DONE}</p>
         {settlement ? (
           <SettlementSummary contractId={contractId} settlement={settlement} />
@@ -55,6 +77,7 @@ export function ClosingPanel({ contractId }: { contractId: string }) {
   return (
     <section aria-label={T.CLOSING_TITLE} className="space-y-3 rounded-xl border border-surface-200 bg-white p-4 text-sm">
       <h3 className="font-semibold text-surface-900">{T.CLOSING_TITLE}</h3>
+      {steps}
       <ReturnRecord record={record} />
 
       {record.status === "PENDING" ? (

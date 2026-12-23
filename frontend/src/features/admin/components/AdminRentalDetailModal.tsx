@@ -21,6 +21,8 @@ import type { AdminRentalOrderDetail } from "../types";
 import { ContractPreviewModal } from "./contracts/ContractPreviewModal";
 import { AssignPlantsPanel } from "./AssignPlantsPanel";
 import { LoadState } from "./contracts/LoadState";
+import { NextStepCallout, RentalProgress } from "./RentalNextStep";
+import { rentalNextStep } from "../utils/rentalNextStep";
 
 const T = LABELS.adminRentals;
 const MAX_SURVEY_LENGTH = 2000;
@@ -94,6 +96,7 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
     (line) => (order.available_quantities[line.id] ?? line.quantity) < line.quantity,
   );
   const backToView = { onSettled: () => setStep("view") };
+  const nextStep = rentalNextStep(order);
 
   const info: [string, string | undefined][] = [
     [T.LESSEE, lessee.name || order.recipient_name],
@@ -191,6 +194,9 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
         ) : null}
         <RentalPaymentStatus order={order} />
       </div>
+
+      <RentalProgress order={order} />
+      {step === "view" ? <NextStepCallout step={nextStep} /> : null}
 
       <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
         {info
@@ -308,6 +314,12 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
                 <ButtonCommon disabled={hasShortage} onClick={() => setStep("approve")}>
                   <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                   {T.APPROVE}
+                </ButtonCommon>
+              ) : null}
+              {nextStep.action === "shipping" ? (
+                <ButtonCommon onClick={() => navigate("/admin/shipping")}>
+                  <Truck className="h-4 w-4" aria-hidden="true" />
+                  {LABELS.rentalNextStep.ACTIONS.shipping}
                 </ButtonCommon>
               ) : null}
               {order.refund?.status === "PENDING" ? (

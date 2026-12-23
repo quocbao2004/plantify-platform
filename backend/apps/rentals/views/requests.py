@@ -229,3 +229,37 @@ class RentalOrderCancelView(APIView):
             raise ValidationError({"reason": REJECT_REASON_REQUIRED_ERROR})
         order = cancel_rental_order(order, reason)
         return Response({"id": order.id, "status": order.status, "cancel_reason": order.cancel_reason})
+
+
+class CustomerOverviewView(APIView):
+    """Trang tổng quan của khách: việc cần làm (ký, trả tiền, xác nhận...) và các con số tiền."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.rentals.services.customer_overview import customer_overview
+
+        return Response({"success": True, "data": customer_overview(request.user)})
+
+
+class RentalPaymentScheduleView(APIView):
+    """Lịch thanh toán của một đơn thuê của khách: lần đầu, các kỳ tháng, gia hạn, hoàn cọc."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        from apps.rentals.services.payment_schedule import payment_schedule
+
+        order = get_object_or_404(RentalOrder.objects.select_related("contract"), pk=pk, user=request.user)
+        return Response({"success": True, "data": payment_schedule(order)})
+
+
+class AdminInboxView(APIView):
+    """Việc đang chờ quản lý ở mọi chặng thuê, xếp theo mức gấp và hạn."""
+
+    permission_classes = [permissions.IsAuthenticated, IsRentalAdmin]
+
+    def get(self, request):
+        from apps.rentals.services.admin_inbox import admin_inbox
+
+        return Response({"success": True, "data": admin_inbox()})

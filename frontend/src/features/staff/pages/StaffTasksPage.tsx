@@ -1,3 +1,4 @@
+import { nowDate } from "@/utils/clock";
 import React, { useState } from "react";
 import { CalendarCheck, ClipboardList, RefreshCw, Truck } from "lucide-react";
 import { LABELS } from "@/constants/labels";
@@ -33,7 +34,7 @@ const formatDay = (value: Date) => new Intl.DateTimeFormat("vi-VN").format(value
 function notYetDay(value?: string | null): Date | null {
   if (!value) return null;
   const day = new Date(value);
-  const today = new Date();
+  const today = nowDate();
   const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   return startOf(day) > startOf(today) ? day : null;
 }

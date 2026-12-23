@@ -5,12 +5,12 @@ import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { LABELS } from "@/constants/labels";
 import { LESSOR_FIELDS } from "../../constants/contracts";
 import { useLessorProfile, useSaveLessorProfile } from "../../hooks/useAdminContracts";
-import type { LessorProfile } from "../../types";
+import type { LessorProfile, LessorProfileState } from "../../types";
 
 const T = LABELS.contractTemplates;
 
-function LessorProfileForm({ profile, onSaved }: { profile: LessorProfile; onSaved: () => void }) {
-  const [values, setValues] = useState(profile);
+function LessorProfileForm({ profile, onSaved }: { profile: LessorProfileState; onSaved: () => void }) {
+  const [values, setValues] = useState<LessorProfile>(profile);
   const saveProfile = useSaveLessorProfile();
 
   const save = (event: FormEvent) => {
@@ -29,6 +29,15 @@ function LessorProfileForm({ profile, onSaved }: { profile: LessorProfile; onSav
             label={label}
             maxLength={maxLength}
             value={values[name]}
+            helperText={
+              values[name] !== profile[name]
+                ? undefined
+                : profile.sample_fields.includes(name)
+                  ? T.STORE_FIELD_SAMPLE
+                  : profile.missing_fields.includes(name)
+                    ? T.STORE_FIELD_MISSING
+                    : undefined
+            }
             onChange={(event) => setValues({ ...values, [name]: event.target.value })}
           />
         ))}
@@ -53,5 +62,28 @@ export function LessorProfileModal({ open, onClose }: { open: boolean; onClose: 
         <p className="text-sm text-surface-500">{LABELS.common.LOADING_DATA}</p>
       )}
     </ModalCommon>
+  );
+}
+
+/** Dải nhắc trên trang Mẫu hợp đồng khi thông tin Bên A còn trống hoặc còn là dữ liệu mẫu. */
+export function LessorProfileNotice({ onFix }: { onFix: () => void }) {
+  const { data: profile } = useLessorProfile(true);
+  if (!profile) return null;
+  const sample = profile.sample_fields.length;
+  const missing = profile.missing_fields.length;
+  if (!sample && !missing) return null;
+  return (
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+    >
+      <div className="space-y-1">
+        {missing ? <p>{T.STORE_MISSING_WARNING(missing)}</p> : null}
+        {sample ? <p>{T.STORE_SAMPLE_WARNING(sample)}</p> : null}
+      </div>
+      <ButtonCommon size="sm" variant="outline" onClick={onFix}>
+        {T.STORE_FIX}
+      </ButtonCommon>
+    </div>
   );
 }

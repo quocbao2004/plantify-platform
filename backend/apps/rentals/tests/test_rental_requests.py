@@ -141,7 +141,7 @@ class RentalRequestApiTests(RentalApiTestCase):
         html = response.data["body_html"]
         for expected in (
             "Nguyễn Văn B", "079123456789", "Kim tiền", "855.000 đồng", "360.000 đồng",
-            "Trả trước toàn bộ", "2 tuần/lần", "12 Võ Văn Tần",
+            "Trả trước toàn bộ", "1 lần/tháng", "12 Võ Văn Tần",
         ):
             self.assertIn(expected, html)
         self.assertNotIn("☐", html)

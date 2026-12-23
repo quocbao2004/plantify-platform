@@ -9,7 +9,7 @@ import { LABELS } from "@/constants/labels";
 import { cn } from "@/utils/cn";
 import { formatDateOnly } from "@/utils";
 import { ConfirmActionModal } from "../components/contracts/ConfirmActionModal";
-import { LessorProfileModal } from "../components/contracts/LessorProfileModal";
+import { LessorProfileModal, LessorProfileNotice } from "../components/contracts/LessorProfileModal";
 import { LoadState } from "../components/contracts/LoadState";
 import { isTemplateKind, TEMPLATE_KIND_LABELS, TEMPLATE_KINDS } from "../constants/contracts";
 import { useContractTemplates, useDeleteContractTemplate } from "../hooks/useAdminContracts";
@@ -90,6 +90,8 @@ export function AdminContractTemplatesPage() {
           </ButtonCommon>
         </div>
       </div>
+
+      <LessorProfileNotice onFix={() => setIsStoreOpen(true)} />
 
       <div className="flex gap-1 border-b border-surface-200" role="tablist">
         {TEMPLATE_KINDS.map((item) => (

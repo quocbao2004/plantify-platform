@@ -11,6 +11,7 @@ import type {
   ContractTemplatePayload,
   ContractTemplateSummary,
   LessorProfile,
+  LessorProfileState,
   RentalContract,
   RentalContractPayload,
   RentalContractQueryParams,
@@ -75,7 +76,7 @@ export const adminContractsApi = {
   },
 
   getLessorProfile: async () =>
-    (await httpClient.get<LessorProfile>(URLS.LESSOR_PROFILE)).data,
+    (await httpClient.get<LessorProfileState>(URLS.LESSOR_PROFILE)).data,
   saveLessorProfile: async (payload: LessorProfile) =>
-    (await httpClient.put<LessorProfile>(URLS.LESSOR_PROFILE, payload)).data,
+    (await httpClient.put<LessorProfileState>(URLS.LESSOR_PROFILE, payload)).data,
 };

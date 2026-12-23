@@ -12,6 +12,10 @@ export function useAuthDestination() {
     next === "/checkout" ||
     next === "/orders" ||
     next?.startsWith("/orders?") ||
+    next === "/payments/history" ||
+    next === "/account" ||
+    next?.startsWith("/account/") ||
+    next?.startsWith("/account?") ||
     next?.startsWith("/rentals/new?")
   ) {
     return next;

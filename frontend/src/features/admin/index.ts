@@ -60,6 +60,7 @@ export * from "./api/adminStaffApi";
 export * from "./hooks/useAdminMaintenance";
 export * from "./hooks/useAdminStaff";
 export * from "./pages/AdminRentalsPage";
+export * from "./pages/AdminInboxPage";
 export * from "./pages/AdminContractsPage";
 export * from "./constants/contracts";
 export * from "./api/adminContractsApi";

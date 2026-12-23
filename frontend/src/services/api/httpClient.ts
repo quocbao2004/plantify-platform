@@ -100,7 +100,7 @@ httpClient.interceptors.response.use(
         localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
         localStorage.removeItem(STORAGE_KEYS.USER);
         const { pathname, search } = window.location;
-        window.location.href = authReturnLink("/login", ["/checkout", "/orders"].includes(pathname) ? pathname + search : "/");
+        window.location.href = authReturnLink("/login", (["/checkout", "/orders"].includes(pathname) || pathname.startsWith("/account")) ? pathname + search : "/");
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

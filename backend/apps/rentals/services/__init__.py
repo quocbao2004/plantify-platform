@@ -1,10 +1,9 @@
 from .care_scheduler import (
-    CARE_INTERVAL_DAYS,
+    care_visit_dates,
     cancel_future_maintenance_tasks,
     create_issue_maintenance_task,
     ensure_return_shipment_for_expired_contract,
     generate_maintenance_schedule,
-    resolve_contract_care_interval_days,
     run_daily_rental_schedule_cycle,
 )
 from .task_assignment import (
@@ -16,7 +15,7 @@ from .task_assignment import (
 )
 
 __all__ = [
-    "CARE_INTERVAL_DAYS",
+    "care_visit_dates",
     "auto_assign_maintenance_task",
     "auto_assign_pending_workloads",
     "auto_assign_shipment",
@@ -26,6 +25,5 @@ __all__ = [
     "extract_district_from_address",
     "generate_maintenance_schedule",
     "pick_best_staff",
-    "resolve_contract_care_interval_days",
     "run_daily_rental_schedule_cycle",
 ]

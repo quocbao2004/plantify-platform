@@ -33,6 +33,12 @@ export interface LessorProfile {
   bank_name: string;
 }
 
+/** Thông tin cửa hàng kèm các ô còn trống (in "......") và các ô còn giá trị mẫu của bản demo. */
+export interface LessorProfileState extends LessorProfile {
+  missing_fields: (keyof LessorProfile)[];
+  sample_fields: (keyof LessorProfile)[];
+}
+
 export interface LesseeInfo {
   name: string;
   address: string;
