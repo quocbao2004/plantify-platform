@@ -41,6 +41,7 @@ import {
   AdminClosingsPage,
   AdminContractsPage,
   AdminRentalsPage,
+  AdminInboxPage,
 } from "@/features/admin";
 
 const loadContractEditor = async () => ({
@@ -132,6 +133,7 @@ export const router = createBrowserRouter([
               { path: "buyouts", element: <AdminBuyoutsPage /> },
               { path: "rental-report", element: <AdminRentalReportPage /> },
               { path: "closings", element: <AdminClosingsPage /> },
+              { path: "inbox", element: <AdminInboxPage /> },
               { path: "rentals", element: <AdminRentalsPage /> },
               { path: "contracts", element: <AdminContractsPage /> },
               // Trình soạn thảo khá nặng nên chỉ tải khi mở các trang này.

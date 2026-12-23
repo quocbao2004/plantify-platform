@@ -80,18 +80,22 @@ class ContractData:
     total_value: Decimal | None = None
     deposit_amount: Decimal | None = None
     lessee_info: dict[str, str] = field(default_factory=dict)
+    # Ngày cửa hàng duyệt yêu cầu và lập hợp đồng, in dưới chữ ký Bên A.
+    approved_date: date | None = None
 
     @classmethod
     def from_contract(cls, contract: RentalContract) -> "ContractData":
         return cls(
             order=contract.rental_order,
             code=contract.contract_code,
-            sign_date=timezone.localdate(contract.signed_date) if contract.signed_date else None,
+            # Bản chưa ký ghi ngày hôm nay: khách ký ngày nào thì bản ký lưu đúng ngày đó.
+            sign_date=timezone.localdate(contract.signed_date) if contract.signed_date else timezone.localdate(),
             start_date=contract.start_date,
             end_date=contract.end_date,
             total_value=contract.total_value,
             deposit_amount=contract.deposit_amount,
             lessee_info=contract.lessee_info,
+            approved_date=timezone.localdate(contract.created_at) if contract.created_at else None,
         )
 
 
@@ -230,6 +234,7 @@ class DocumentRenderer:
     """Turn a validated editor document into safe HTML."""
 
     def __init__(self, data: ContractData):
+        self.data = data
         self.values = build_field_values(data)
         self.details = _order_details(data)
 
@@ -378,12 +383,23 @@ class DocumentRenderer:
             "</tbody></table>"
         )
 
-    @staticmethod
-    def _signatures() -> str:
+    def _signatures(self) -> str:
+        """Tên người ký của hai bên; Bên A kèm ngày duyệt (Bên B có dòng ký điện tử thêm vào khi ký)."""
+        values = self.values
+        lessor = escape(str(values.get("lessor.representative") or "").strip())
+        position = escape(str(values.get("lessor.position") or "").strip())
+        lessee = escape(str(values.get("lessee.name") or "").strip())
+        approved = (
+            f"<br><em>Đã duyệt ngày {format_date(self.data.approved_date)}</em>" if self.data.approved_date else ""
+        )
+        lessor_line = f"<br><br><strong>{lessor}</strong>" if lessor else ""
+        if lessor and position:
+            lessor_line += f"<br>{position}"
+        lessee_line = f"<br><br><strong>{lessee}</strong>" if lessee else ""
         return (
             '<table class="columns signatures"><tbody><tr>'
-            "<td><strong>ĐẠI DIỆN BÊN A</strong><br><em>(Ký, ghi rõ họ tên)</em></td>"
-            "<td><strong>ĐẠI DIỆN BÊN B</strong><br><em>(Ký, ghi rõ họ tên)</em></td>"
+            f"<td><strong>ĐẠI DIỆN BÊN A</strong><br><em>(Ký, ghi rõ họ tên)</em>{lessor_line}{approved}</td>"
+            f"<td><strong>ĐẠI DIỆN BÊN B</strong><br><em>(Ký, ghi rõ họ tên)</em>{lessee_line}</td>"
             "</tr></tbody></table>"
         )
 

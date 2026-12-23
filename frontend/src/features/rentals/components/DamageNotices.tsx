@@ -5,9 +5,11 @@ import { ButtonCommon, TextareaCommon } from "@/components/common";
 import { LABELS } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
 import type { PlantDamageReport } from "@/features/admin/types";
-import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
+import { formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { rentalsApi } from "../api/rentalsApi";
+import { damageSteps } from "../utils/flowSteps";
+import { FlowSteps } from "./FlowSteps";
 
 const T = LABELS.rentals;
 
@@ -42,20 +44,10 @@ function DamageNotice({ report, contractId }: { report: PlantDamageReport; contr
     new Date(report.complaint_deadline ?? 0).getTime() > nowMs();
 
   return (
-    <article className="space-y-1.5 rounded-lg border border-rose-200 bg-rose-50/60 p-3 text-xs text-rose-900">
-      <p className="font-semibold">{T.DAMAGE_TITLE(report.asset_code, report.plant_name)}</p>
-      {report.status === "PENDING_REVIEW" ? <p>{T.DAMAGE_REVIEWING}</p> : null}
-      {report.cause ? <p>{T.DAMAGE_RESULT(report.cause_display, report.severity_display)}</p> : null}
-      {report.assessment_notes ? <p>{T.DAMAGE_REASON(report.assessment_notes)}</p> : null}
-      {report.status === "REPLACING" && report.replacement_date ? (
-        <p>{T.DAMAGE_REPLACING(report.replacement_asset_code, formatDateOnly(report.replacement_date))}</p>
-      ) : null}
-      {report.replaced_at ? <p>{T.DAMAGE_REPLACED(report.replacement_asset_code)}</p> : null}
-      {report.compensation_status !== "NONE" ? (
-        <p className="font-medium">
-          {T.DAMAGE_BILL(formatCurrencyVND(Number(report.compensation_amount)))} ({report.compensation_status_display})
-        </p>
-      ) : null}
+    <article className="space-y-2.5 rounded-lg border border-rose-200 bg-white p-3 text-xs text-surface-700">
+      <p className="font-semibold text-rose-900">{T.DAMAGE_TITLE(report.asset_code, report.plant_name)}</p>
+      <FlowSteps steps={damageSteps(report)} />
+      {report.assessment_notes ? <p className="text-surface-600">{T.DAMAGE_REASON(report.assessment_notes)}</p> : null}
       {report.complaint ? <p>{T.DAMAGE_COMPLAINED(report.complaint)}</p> : null}
       {report.complaint_response ? <p>{T.DAMAGE_RESPONSE(report.complaint_response)}</p> : null}
 

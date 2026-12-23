@@ -68,7 +68,23 @@ class _CustomerContractView(APIView):
 def _closing(contract: RentalContract) -> dict:
     record = latest_return(contract)
     settlement = DepositSettlement.objects.select_related("refund").filter(contract=contract).first()
+    recall = (
+        ShipPlants.objects.select_related("staff__user")
+        .filter(rental_contract=contract, ship_type=ShipPlants.ShipType.RETURN)
+        .exclude(status=ShipPlants.ShipStatus.CANCELLED)
+        .order_by("-created_at")
+        .first()
+    )
     return {
+        # Chuyến thu hồi: khách biết ngày nào nhân viên tới lấy cây, trước khi có biên bản.
+        "recall": {
+            "scheduled_date": recall.scheduled_date,
+            "status": recall.status,
+            "status_display": recall.get_status_display(),
+            "staff_name": recall.staff.user.full_name if recall.staff_id else "",
+        }
+        if recall
+        else None,
         "return_record": RentalReturnSerializer(record).data if record else None,
         "settlement": DepositSettlementSerializer(settlement).data if settlement else None,
     }

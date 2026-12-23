@@ -252,3 +252,14 @@ class RentalPaymentScheduleView(APIView):
 
         order = get_object_or_404(RentalOrder.objects.select_related("contract"), pk=pk, user=request.user)
         return Response({"success": True, "data": payment_schedule(order)})
+
+
+class AdminInboxView(APIView):
+    """Việc đang chờ quản lý ở mọi chặng thuê, xếp theo mức gấp và hạn."""
+
+    permission_classes = [permissions.IsAuthenticated, IsRentalAdmin]
+
+    def get(self, request):
+        from apps.rentals.services.admin_inbox import admin_inbox
+
+        return Response({"success": True, "data": admin_inbox()})

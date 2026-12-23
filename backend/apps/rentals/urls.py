@@ -52,6 +52,7 @@ from apps.rentals.views import (
     RentalOrderCodView,
     CustomerOverviewView,
     RentalPaymentScheduleView,
+    AdminInboxView,
     RentalOrderPayView,
     RentalOrderAssetsView,
     RentalOrderHandoverConfirmView,
@@ -83,6 +84,7 @@ app_name = "rentals"
 
 urlpatterns = [
     path("me/overview/", CustomerOverviewView.as_view(), name="customer-overview"),
+    path("admin/inbox/", AdminInboxView.as_view(), name="admin-inbox"),
     path("orders/", RentalOrderListCreateView.as_view(), name="rental-order-list"),
     path("orders/<uuid:pk>/", RentalOrderDetailView.as_view(), name="rental-order-detail"),
     path("orders/quote/", RentalQuoteView.as_view(), name="rental-quote"),

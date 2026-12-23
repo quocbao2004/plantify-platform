@@ -5,6 +5,7 @@ import { DeliveryActions } from "@/components/common/DeliveryActions";
 import { DeliveryHistory } from "@/components/common/DeliveryHistory";
 import { LABELS } from "@/constants/labels";
 import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
+import { nowDate } from "@/utils/clock";
 import { rentalStatusOf } from "../constants";
 import type { CustomerRentalOrder } from "../types";
 import { signingTimeLeft } from "../utils/signingDeadline";
@@ -199,8 +200,11 @@ export function RentalCard({ order, onCancel, onViewContract, embedded = false }
             <FirstPaymentPanel order={order} payment={order.first_payment} />
           ) : null}
 
-          {contract && ["SETTLING", "COMPLETED"].includes(contract.status) ? (
-            <ClosingPanel contractId={contract.id} />
+          {/* Hết hạn là hiện ngay các bước thu hồi, để khách biết ngày nhân viên tới lấy cây. */}
+          {contract &&
+          (["SETTLING", "COMPLETED"].includes(contract.status) ||
+            (contract.status === "ACTIVE" && order.end_date <= nowDate().toLocaleDateString("sv-SE"))) ? (
+            <ClosingPanel contractId={contract.id} endDate={order.end_date} settling={contract.status !== "ACTIVE"} />
           ) : null}
 
           <section aria-label={T.PLANTS_TITLE} className="space-y-2">

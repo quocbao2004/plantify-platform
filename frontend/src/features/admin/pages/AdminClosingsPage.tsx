@@ -9,6 +9,8 @@ import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { adminClosingsApi } from "../api/adminClosingsApi";
 import { LoadState } from "../components/contracts/LoadState";
+import { FlowSteps } from "@/features/rentals/components/FlowSteps";
+import { closingSteps } from "@/features/rentals/utils/flowSteps";
 import type { AdminClosing, DepositSettlement, RentalReturnRecord, ReturnStatus, SettlementStatus } from "../types/closing";
 
 const T = LABELS.adminClosings;
@@ -108,6 +110,8 @@ function ClosingCard({
           </BadgeCommon>
         ) : null}
       </div>
+
+      <FlowSteps steps={closingSteps(closing.end_date, closing, true)} />
 
       {closing.buyouts?.length ? (
         <ul className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-800">

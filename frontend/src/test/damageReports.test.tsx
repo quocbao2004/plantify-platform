@@ -188,7 +188,8 @@ describe("Khách xem hư hỏng và khiếu nại", () => {
     vi.mocked(rentalsApi.complainDamage).mockResolvedValue();
     wrap(<DamageNotices contractId="c-1" />);
 
-    expect(await screen.findByText(R.DAMAGE_RESULT("Do khách", "Nặng"))).toBeTruthy();
+    expect(await screen.findByText("Do khách · Nặng")).toBeTruthy();
+    expect(screen.getByText(LABELS.flow.DAMAGE.REPLACE_NOTE("KT-9", "17/12/2026"))).toBeTruthy();
     expect(screen.getByText(R.DAMAGE_REASON("Thân gãy do va đập"))).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: R.DAMAGE_COMPLAIN }));
     fireEvent.change(screen.getByLabelText(R.DAMAGE_COMPLAIN_LABEL), { target: { value: "Cây yếu từ trước" } });

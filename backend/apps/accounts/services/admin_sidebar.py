@@ -1,9 +1,12 @@
 """Số việc đang chờ quản lý xử lý, hiện cạnh từng mục trên sidebar admin."""
 
+from datetime import timedelta
+
 from django.db.models import Q
 from django.utils import timezone
 
 from apps.orders.models import PurchaseOrder, ReturnRequest
+from apps.rentals.services.admin_inbox import CARE_ASSIGN_HORIZON_DAYS, admin_inbox
 from apps.rentals.models import (
     DepositSettlement,
     MaintenanceTask,
@@ -40,14 +43,21 @@ def get_admin_sidebar_counts() -> dict[str, int]:
         | Q(compensation_status=PlantDamageReport.CompensationStatus.DISPUTED)
     )
     return {
+        # Tổng việc đang chờ ở mọi chặng thuê (trang Việc cần xử lý).
+        "inbox": admin_inbox()["total"],
         "orders": PurchaseOrder.objects.filter(status=PurchaseOrder.OrderStatus.PENDING).count(),
         "returns": ReturnRequest.objects.filter(status=ReturnRequest.ReturnStatus.PENDING).count(),
+        # Chuyến của đơn thuê đã giao thì chờ khách xác nhận biên bản, quản lý không phải làm gì.
         "shipping": ShipPlants.objects.filter(
-            status__in=[ShipPlants.ShipStatus.PENDING, ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM]
+            Q(status=ShipPlants.ShipStatus.PENDING)
+            | Q(status=ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM, ship_type=ShipPlants.ShipType.PURCHASE)
         ).count(),
         "rentals": RentalOrder.objects.filter(status=RentalOrder.RentalStatus.PENDING).count(),
+        # Lượt chưa có người trong 7 ngày tới; lượt xa hơn được hệ thống tự phân công khi tới gần.
         "maintenance": MaintenanceTask.objects.filter(
-            status=MaintenanceTask.TaskStatus.SCHEDULED, staff__isnull=True
+            status=MaintenanceTask.TaskStatus.SCHEDULED,
+            staff__isnull=True,
+            scheduled_date__lte=timezone.now() + timedelta(days=CARE_ASSIGN_HORIZON_DAYS),
         ).count(),
         "damage": damage.count(),
         "extensions": RentalExtension.objects.filter(status=RentalExtension.Status.PENDING).count(),

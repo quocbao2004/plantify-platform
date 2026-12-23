@@ -135,3 +135,17 @@ CONTRACT_DELETE_ERROR = "Chỉ xóa được hợp đồng ở trạng thái d�
 CONTRACT_TRANSITION_ERROR = "Không thể chuyển hợp đồng từ “{current}” sang “{target}”."
 CONTRACT_CODE_ERROR = "Không tạo được số hợp đồng. Vui lòng thử lại."
 CONTRACT_CODE_TAKEN_ERROR = "Số hợp đồng này đã được dùng."
+
+# Thông tin mẫu của bên cho thuê cho bản demo: quản lý thay bằng thông tin thật ở trang Mẫu hợp đồng ›
+# Thông tin cửa hàng. Trang quản lý báo các ô vẫn còn giá trị mẫu để không ký nhầm hợp đồng thật.
+SAMPLE_LESSOR = {
+    "name": "K&B Plants",
+    "address": "12 Đường số 3, Phường Tân Định, Quận 1, TP. Hồ Chí Minh",
+    "tax_code": "0319999999",
+    "representative": "Nguyễn Văn An",
+    "position": "Giám đốc",
+    "phone": "1900 6868",
+    "email": "lienhe@kbplants.test",
+    "bank_account": "0123456789",
+    "bank_name": "Vietcombank - Chi nhánh TP. Hồ Chí Minh",
+}

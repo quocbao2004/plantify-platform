@@ -2,6 +2,7 @@ import { NextStepHint } from "../components/RentalNextStep";
 import { rentalNextStep } from "../utils/rentalNextStep";
 import { nowDate } from "@/utils/clock";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
@@ -36,7 +37,13 @@ export function AdminRentalsPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const [viewingId, setViewingId] = useState<string>();
+  // Từ trang Việc cần xử lý: ?open=<id> mở thẳng chi tiết đơn.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [viewingId, setViewing] = useState<string | undefined>(() => searchParams.get("open") ?? undefined);
+  const setViewingId = (id: string | undefined) => {
+    setViewing(id);
+    if (!id && searchParams.has("open")) setSearchParams({}, { replace: true });
+  };
 
   const { data, isLoading, isError, refetch } = useAdminRentals({
     search: search.trim() || undefined,
