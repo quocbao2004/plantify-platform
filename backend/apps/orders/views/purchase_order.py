@@ -1,11 +1,12 @@
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_date
 from rest_framework import generics, permissions, serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.catalog.querysets import variants_with_asset_counts
 from apps.orders.constants import CANCEL_ORDER_ONLY_PENDING_ERROR
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.orders.serializers import PurchaseOrderDetailSerializer, PurchaseOrderSerializer
@@ -15,9 +16,17 @@ from apps.payments.services.vnpay import expire_unpaid_purchase_orders
 from config.exceptions import ConflictError
 
 
+def plant_details_prefetch(lookup):
+    """Biến thể cây của dòng đơn, kèm tên cây, ảnh và số cây vật lý trong 1 lượt."""
+    return Prefetch(
+        lookup,
+        queryset=variants_with_asset_counts().select_related("plant").prefetch_related("media"),
+    )
+
+
 def order_queryset():
     return PurchaseOrder.objects.select_related("user").prefetch_related(
-        "details__plant_detail__plant", "details__plant_detail__media", "transactions",
+        plant_details_prefetch("details__plant_detail"), "transactions",
         "ship_tasks__staff__user", "ship_tasks__events",
     )
 
@@ -113,9 +122,9 @@ class PurchaseOrderDetailView(ExpireUnpaidVnpayOrdersMixin, generics.RetrieveUpd
 class PurchaseOrderDetailItemListCreateView(generics.ListAPIView):
     serializer_class = PurchaseOrderDetailSerializer
     permission_classes = [permissions.IsAuthenticated]
-    queryset = PurchaseOrderDetail.objects.select_related(
-        "purchase_order", "plant_detail__plant",
-    ).prefetch_related("plant_detail__media")
+    queryset = PurchaseOrderDetail.objects.select_related("purchase_order").prefetch_related(
+        plant_details_prefetch("plant_detail"),
+    )
 
     def get_queryset(self):
         queryset = super().get_queryset()

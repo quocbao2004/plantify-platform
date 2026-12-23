@@ -14,7 +14,7 @@ from apps.notifications.services import notify_admins
 from apps.rentals.models.ship_plants import ShipPlants
 from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.constants.handover import USE_HANDOVER_ERROR
-from apps.rentals.serializers.rentals import ShipPlantsSerializer
+from apps.rentals.serializers.rentals import SHIP_PLANTS_PREFETCH, SHIP_PLANTS_SELECT, ShipPlantsSerializer
 from apps.rentals.constants.damage import USE_REPLACEMENT_ERROR
 from apps.rentals.services.damage import is_rental_replacement
 from apps.rentals.services.handover import is_rental_delivery
@@ -46,11 +46,8 @@ class ShipmentListCreateView(generics.ListCreateAPIView):
 
         queryset = (
             ShipPlants.objects.all()
-            .select_related("purchase_order", "rental_contract", "staff__user")
-            .prefetch_related(
-                "purchase_order__details__plant_detail__plant",
-                "rental_contract__rental_order__details__plant_detail__plant",
-            )
+            .select_related(*SHIP_PLANTS_SELECT)
+            .prefetch_related(*SHIP_PLANTS_PREFETCH)
         )
 
         # If normal shipper/staff is logged in, show only their assigned shipments
@@ -121,11 +118,8 @@ class ShipmentDetailView(generics.RetrieveUpdateDestroyAPIView):
         user = self.request.user
         queryset = (
             ShipPlants.objects.all()
-            .select_related("purchase_order", "rental_contract", "staff__user")
-            .prefetch_related(
-                "purchase_order__details__plant_detail__plant",
-                "rental_contract__rental_order__details__plant_detail__plant",
-            )
+            .select_related(*SHIP_PLANTS_SELECT)
+            .prefetch_related(*SHIP_PLANTS_PREFETCH)
         )
         if not (user.is_staff or user.role == UserRole.ADMIN):
             return queryset.filter(staff__user=user)

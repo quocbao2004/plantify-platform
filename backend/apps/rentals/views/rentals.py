@@ -57,6 +57,7 @@ from apps.rentals.services.invoices import ensure_care_allowed
 from apps.rentals.services.rental_requests import submit_request
 from apps.rentals.services.staff_report import PERIOD_TODAY, PERIODS as REPORT_PERIODS, staff_work_report
 from apps.rentals.views.signing import ExpireOverdueOrdersMixin
+from apps.rentals.serializers.rentals import SHIP_PLANTS_PREFETCH, SHIP_PLANTS_SELECT
 
 
 # Cây tại nhà khách và kết quả từng cây của mỗi lượt chăm sóc.
@@ -151,9 +152,12 @@ def _visible_contracts(user):
     return RentalContract.objects.select_related("rental_order__user").prefetch_related(
         "maintenance_tasks__staff__user",
         "maintenance_tasks__items__asset",
+        "rental_order__details__plant_detail__plant",
         "rental_order__assets__asset",
         "rental_order__assets__detail__plant_detail__plant",
         "ship_tasks__staff__user",
+        "ship_tasks__damage_report__asset__plant_detail__plant",
+        "ship_tasks__damage_report__replacement_asset",
     )
 
 
@@ -324,11 +328,7 @@ class ShipPlantsListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        base = ShipPlants.objects.select_related(
-            "purchase_order",
-            "rental_contract__rental_order",
-            "staff__user",
-        )
+        base = ShipPlants.objects.select_related(*SHIP_PLANTS_SELECT).prefetch_related(*SHIP_PLANTS_PREFETCH)
         if _is_admin_user(user):
             return base
         if user.role in STAFF_ROLES:
@@ -348,11 +348,7 @@ class ShipPlantsDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         user = self.request.user
-        base = ShipPlants.objects.select_related(
-            "purchase_order",
-            "rental_contract__rental_order",
-            "staff__user",
-        )
+        base = ShipPlants.objects.select_related(*SHIP_PLANTS_SELECT).prefetch_related(*SHIP_PLANTS_PREFETCH)
         if _is_admin_user(user):
             return base
         if user.role in STAFF_ROLES:

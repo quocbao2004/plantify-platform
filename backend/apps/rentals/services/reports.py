@@ -9,7 +9,7 @@ from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from io import BytesIO
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
@@ -77,7 +77,7 @@ def _money_events(date_from: date, date_to: date):
         transaction_date__gte=start,
         transaction_date__lt=end,
         rental_contract__isnull=False,
-    ).select_related("rental_contract__rental_order")
+    ).select_related("rental_contract__rental_order").prefetch_related("rental_contract__rental_order__details")
     for payment in paid:
         when = payment.transaction_date
         if payment.transaction_type == TType.RENTAL_DEPOSIT:
@@ -146,6 +146,23 @@ def build_report(date_from: date, date_to: date) -> dict:
         .order_by("start_date")
     )
 
+    order_counts = orders.aggregate(
+        total=Count("id"),
+        cancelled=Count("id", filter=Q(status=RentalOrder.RentalStatus.CANCELLED)),
+    )
+    contract_counts = contracts.aggregate(
+        active=Count("id", filter=Q(status=RentalContract.ContractStatus.ACTIVE)),
+        settling=Count("id", filter=Q(status=RentalContract.ContractStatus.SETTLING)),
+        completed=Count("id", filter=Q(status=RentalContract.ContractStatus.COMPLETED)),
+        terminated_for_debt=Count("id", filter=Q(terminated_for_debt_at__isnull=False)),
+    )
+    asset_counts = PlantAsset.objects.aggregate(
+        on_rent=Count("id", filter=Q(status=PlantAsset.AssetStatus.RENTED)),
+        sold=Count("id", filter=Q(status=PlantAsset.AssetStatus.SOLD)),
+    )
+    overdue_totals = overdue.aggregate(count=Count("id"), amount=Sum("amount"))
+    started = list(started)
+
     return {
         "date_from": date_from,
         "date_to": date_to,
@@ -161,17 +178,17 @@ def build_report(date_from: date, date_to: date) -> dict:
             for month, values in by_month.items()
         ],
         "operations": {
-            "new_requests": orders.count(),
-            "cancelled_requests": orders.filter(status=RentalOrder.RentalStatus.CANCELLED).count(),
-            "contracts_started": started.count(),
-            "contracts_active": contracts.filter(status=RentalContract.ContractStatus.ACTIVE).count(),
-            "contracts_settling": contracts.filter(status=RentalContract.ContractStatus.SETTLING).count(),
-            "contracts_completed": contracts.filter(status=RentalContract.ContractStatus.COMPLETED).count(),
-            "contracts_terminated_for_debt": contracts.filter(terminated_for_debt_at__isnull=False).count(),
-            "plants_on_rent": PlantAsset.objects.filter(status=PlantAsset.AssetStatus.RENTED).count(),
-            "plants_sold": PlantAsset.objects.filter(status=PlantAsset.AssetStatus.SOLD).count(),
-            "overdue_invoices": overdue.count(),
-            "overdue_amount": overdue.aggregate(total=Sum("amount"))["total"] or ZERO,
+            "new_requests": order_counts["total"],
+            "cancelled_requests": order_counts["cancelled"],
+            "contracts_started": len(started),
+            "contracts_active": contract_counts["active"],
+            "contracts_settling": contract_counts["settling"],
+            "contracts_completed": contract_counts["completed"],
+            "contracts_terminated_for_debt": contract_counts["terminated_for_debt"],
+            "plants_on_rent": asset_counts["on_rent"],
+            "plants_sold": asset_counts["sold"],
+            "overdue_invoices": overdue_totals["count"],
+            "overdue_amount": overdue_totals["amount"] or ZERO,
         },
         "top_plants": [
             {

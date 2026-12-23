@@ -1,5 +1,6 @@
 from datetime import timedelta
-from django.db.models import Sum
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
 from apps.accounts.constants.dashboard import (
@@ -152,46 +153,56 @@ def _get_revenue_metrics(period: str, now) -> dict:
 def _get_monthly_revenue(now) -> list[dict]:
     """Return completed purchase and rental revenue for the latest calendar months."""
     current_month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    months = []
+    starts = []
     for offset in range(REVENUE_CHART_MONTH_COUNT - 1, -1, -1):
         month_index = current_month.month - 1 - offset
-        year = current_month.year + month_index // 12
-        month = month_index % 12 + 1
-        start = current_month.replace(year=year, month=month)
-        end_year = year + (1 if month == 12 else 0)
-        end_month = 1 if month == 12 else month + 1
-        end = start.replace(year=end_year, month=end_month)
-        purchase = PurchaseOrder.objects.filter(
-            status=PurchaseOrder.OrderStatus.COMPLETED,
-            created_at__gte=start,
-            created_at__lt=end,
-        ).aggregate(total=Sum("total_amount"))["total"] or MIN_REVENUE_AMOUNT
-        rental = RentalOrder.objects.filter(
-            status=RentalOrder.RentalStatus.COMPLETED,
-            created_at__gte=start,
-            created_at__lt=end,
-        ).aggregate(total=Sum("total_rental_amount"))["total"] or MIN_REVENUE_AMOUNT
-        months.append({
-            "month": start.strftime("%Y-%m"),
-            "purchase_revenue": float(purchase),
-            "rental_revenue": float(rental),
-        })
-    return months
+        starts.append(current_month.replace(
+            year=current_month.year + month_index // 12, month=month_index % 12 + 1,
+        ))
+    first, last = starts[0], starts[-1]
+    end = last.replace(year=last.year + (last.month == 12), month=last.month % 12 + 1)
+
+    # Mỗi loại đơn 1 truy vấn gom theo tháng, thay cho 2 truy vấn cho mỗi tháng.
+    def totals_by_month(queryset, field):
+        rows = (
+            queryset.filter(created_at__gte=first, created_at__lt=end)
+            .annotate(month=TruncMonth("created_at", tzinfo=first.tzinfo))
+            .values("month")
+            .annotate(total=Sum(field))
+            .order_by()
+        )
+        return {row["month"].strftime("%Y-%m"): row["total"] or MIN_REVENUE_AMOUNT for row in rows}
+
+    purchase = totals_by_month(
+        PurchaseOrder.objects.filter(status=PurchaseOrder.OrderStatus.COMPLETED), "total_amount",
+    )
+    rental = totals_by_month(
+        RentalOrder.objects.filter(status=RentalOrder.RentalStatus.COMPLETED), "total_rental_amount",
+    )
+    return [
+        {
+            "month": key,
+            "purchase_revenue": float(purchase.get(key, MIN_REVENUE_AMOUNT)),
+            "rental_revenue": float(rental.get(key, MIN_REVENUE_AMOUNT)),
+        }
+        for key in (start.strftime("%Y-%m") for start in starts)
+    ]
 
 
 def _get_order_counts(current_start=None) -> dict:
     """Count total and pending purchase and rental orders in the selected period."""
     date_filters = {"created_at__gte": current_start} if current_start else {}
 
-    total_purchase_orders = PurchaseOrder.objects.filter(**date_filters).count()
-    total_rental_orders = RentalOrder.objects.filter(**date_filters).count()
-
-    pending_purchase_orders = PurchaseOrder.objects.filter(
-        status=PurchaseOrder.OrderStatus.PENDING, **date_filters
-    ).count()
-    pending_rental_orders = RentalOrder.objects.filter(
-        status=RentalOrder.RentalStatus.PENDING, **date_filters
-    ).count()
+    purchase_counts = PurchaseOrder.objects.filter(**date_filters).aggregate(
+        total=Count("id"), pending=Count("id", filter=Q(status=PurchaseOrder.OrderStatus.PENDING)),
+    )
+    rental_counts = RentalOrder.objects.filter(**date_filters).aggregate(
+        total=Count("id"), pending=Count("id", filter=Q(status=RentalOrder.RentalStatus.PENDING)),
+    )
+    total_purchase_orders = purchase_counts["total"]
+    total_rental_orders = rental_counts["total"]
+    pending_purchase_orders = purchase_counts["pending"]
+    pending_rental_orders = rental_counts["pending"]
 
     return {
         "total_purchase_orders": total_purchase_orders,
