@@ -21,9 +21,10 @@ from apps.consultations.models import ConsultationRequest
 def _get_plant_primary_image(plant: Plants | None) -> str | None:
     if plant is None:
         return None
-    detail = plant.details.prefetch_related("media").first()
-    if detail is None:
+    details = list(plant.details.all())
+    if not details:
         return None
+    detail = details[0]
     media_items = list(detail.media.all())
     primary = next((m for m in media_items if m.is_primary), None)
     chosen = primary or (media_items[0] if media_items else None)

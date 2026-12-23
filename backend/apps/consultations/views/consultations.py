@@ -51,6 +51,7 @@ class MyConsultationListView(APIView):
         queryset = (
             ConsultationRequest.objects.filter(user=request.user)
             .select_related("plant")
+            .prefetch_related("plant__details__media")
             .order_by("-created_at")
         )
         status_filter = request.query_params.get("status", "").strip()
@@ -89,9 +90,11 @@ class AdminConsultationListView(APIView):
     permission_classes = [IsAdminOnly]
 
     def get(self, request):
-        queryset = ConsultationRequest.objects.select_related(
-            "user", "plant", "assigned_to"
-        ).order_by("-created_at")
+        queryset = (
+            ConsultationRequest.objects.select_related("user", "plant", "assigned_to")
+            .prefetch_related("plant__details__media")
+            .order_by("-created_at")
+        )
 
         status_filter = request.query_params.get("status", "").strip()
         if status_filter:
