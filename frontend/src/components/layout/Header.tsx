@@ -20,6 +20,7 @@ import {
   Inbox,
   ClipboardCheck,
   ReceiptText,
+  MessageCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
@@ -78,6 +79,7 @@ export function Header() {
             <LinkCommon href="/#plant-care">
               {LABELS.navigation.CARE}
             </LinkCommon>
+            <NavLink to={APP_ROUTES.CONSULT}>{LABELS.navigation.CONSULT}</NavLink>
           </nav>
           <div className="header-actions">
             <ButtonCommon
@@ -173,6 +175,13 @@ export function Header() {
                     <ReceiptText size={16} className="text-surface-500" />
                     <span>{LABELS.paymentHistory.NAV}</span>
                   </LinkCommon>
+                  <LinkCommon
+                    to={APP_ROUTES.MY_CONSULTS}
+                    className="flex items-center gap-3 px-4 py-2 text-sm text-surface-700 hover:text-brand hover:bg-brand-sage/50 transition-colors w-full"
+                  >
+                    <MessageCircle size={16} className="text-surface-500" />
+                    <span>{LABELS.navigation.MY_CONSULTS}</span>
+                  </LinkCommon>
                   {user && ["DELIVERY", "ADMIN"].includes(user.role) ? (
                     <LinkCommon
                       to={APP_ROUTES.STAFF_TASKS}
@@ -259,6 +268,7 @@ export function Header() {
             <LinkCommon href="/#plant-care">
               {LABELS.navigation.CARE}
             </LinkCommon>
+            <LinkCommon to={APP_ROUTES.CONSULT}>{LABELS.navigation.CONSULT}</LinkCommon>
             <LinkCommon to="/rentals">{LABELS.navigation.RENTALS}</LinkCommon>
             {isAuthenticated ? (
               <>

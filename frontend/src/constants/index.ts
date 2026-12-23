@@ -14,6 +14,9 @@ export const APP_ROUTES = {
   CART: "/cart",
   PROFILE: "/profile",
   PAYMENT_HISTORY: "/payments/history",
+  CONSULT: "/consult",
+  MY_CONSULTS: "/consults",
+  ADMIN_CONSULTS: "/admin/consults",
 } as const;
 
 export { LABELS, PRODUCT_LABELS } from "./labels";
@@ -106,11 +109,19 @@ export const API_ENDPOINTS = {
     DEPOSITS: "/payments/deposits/",
     HISTORY: "/payments/history/",
   },
+  CONSULTATIONS: {
+    CREATE: "/consultations/",
+    MINE: "/consultations/mine/",
+    CANCEL: (id: string) => `/consultations/${id}/cancel/`,
+  },
   ADMIN: {
     DASHBOARD: "/accounts/admin/dashboard/",
     SIDEBAR_COUNTS: "/accounts/admin/sidebar-counts/",
     USERS: "/accounts/admin/users/",
     STAFF: "/accounts/admin/staff/",
+    CONSULTATIONS: "/consultations/admin/",
+    CONSULTATIONS_SUMMARY: "/consultations/admin/summary/",
+    CONSULTATION_DETAIL: (id: string) => `/consultations/admin/${id}/`,
     ORDERS: "/orders/purchase-orders/",
     RETURNS: "/orders/admin/returns/",
     SHIPMENTS: "/orders/admin/shipments/",
