@@ -211,12 +211,14 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
     minEndDate && maxEndDate && (endDate < minEndDate || endDate > maxEndDate)
       ? T.END_DATE_INVALID(formatDateOnly(minEndDate), formatDateOnly(maxEndDate))
       : undefined;
+  const deliveryDistrict = findHcmcWardByFullAddress(wardQuery)?.district ?? "";
   const validTerms = validQuantity && validStart && !endDateError;
   const terms = {
     items: lines.map((line) => ({ plant_detail: line.variantId, quantity: Number(line.quantity) })),
     start_date: startDate,
     end_date: endDate,
     payment_plan: paymentPlan,
+    delivery_district: deliveryDistrict,
   };
 
   const quote = useQuery({

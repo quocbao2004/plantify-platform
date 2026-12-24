@@ -57,13 +57,14 @@ class RentalApiTestCase(TestCase):
     def url(name, *args):
         return reverse(f"api_v1:rentals:{name}", args=args)
 
-    def quote(self, *items, months=6, plan="MONTHLY"):
+    def quote(self, *items, months=6, plan="MONTHLY", district="Quận 3"):
         start = timezone.localdate() + timedelta(days=5)
         payload = {
             "items": [{"plant_detail": str(variant.pk), "quantity": qty} for variant, qty in items],
             "start_date": str(start),
             "end_date": str(rental_end_date(start, months)),
             "payment_plan": plan,
+            "delivery_district": district,
         }
         return self.client.post(self.url("rental-quote"), payload, format="json")
 

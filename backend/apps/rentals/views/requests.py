@@ -45,7 +45,13 @@ class RentalQuoteView(APIView):
         serializer = RentalQuoteInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        quote = quote_rental(data["items"], data["start_date"], data["end_date"], data["payment_plan"])
+        quote = quote_rental(
+            data["items"],
+            data["start_date"],
+            data["end_date"],
+            data["payment_plan"],
+            delivery_district=data.get("delivery_district", ""),
+        )
         return Response(RentalQuoteSerializer(quote).data)
 
 

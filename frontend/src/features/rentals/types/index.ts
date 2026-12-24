@@ -32,6 +32,7 @@ export interface RentalQuotePayload {
   start_date: string;
   end_date: string;
   payment_plan: RentalPaymentPlan;
+  delivery_district?: string;
 }
 
 export interface RentalQuote {
