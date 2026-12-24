@@ -39,6 +39,7 @@ import {
 } from "../constants/orders";
 import { AdminOrderDetailModal } from "../components/AdminOrderDetailModal";
 import { AdminOrderStatusModal } from "../components/AdminOrderStatusModal";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 export const AdminOrdersPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -238,7 +239,7 @@ export const AdminOrdersPage: React.FC = () => {
             <div className="flex items-center gap-2.5 min-w-[165px]">
               {firstItem?.primary_image ? (
                 <img
-                  src={firstItem.primary_image}
+                  src={mediaUrl(firstItem.primary_image)}
                   alt={firstItem.plant_name || LABELS.admin.ORDERS_COL_PRODUCT}
                   className="w-9 h-9 rounded-lg object-cover border border-surface-200 shrink-0 bg-surface-50"
                 />

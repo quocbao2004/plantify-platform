@@ -391,7 +391,7 @@ describe("ProofImageUploader", () => {
 
     await waitFor(() => {
       expect(staffTasksApi.uploadImage).toHaveBeenCalledWith(file);
-      expect(onChange).toHaveBeenCalledWith("http://localhost:8001/media/plants/pod.jpg");
+      expect(onChange).toHaveBeenCalledWith("/media/plants/pod.jpg");
     });
   });
 });

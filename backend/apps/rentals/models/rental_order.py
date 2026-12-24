@@ -10,13 +10,13 @@ class RentalOrder(UUIDTimeStampedModel):
     """
     class RentalStatus(models.TextChoices):
         PENDING = "PENDING", "Chờ xác nhận"
-        APPROVED = "APPROVED", "Đã duyệt đơn"
+        APPROVED = "APPROVED", "Đã duyệt"
         CONTRACT_SIGNED = "CONTRACT_SIGNED", "Đã ký hợp đồng"
-        PAID = "PAID", "Đã thanh toán, chờ chuẩn bị cây"
+        PAID = "PAID", "Chờ chuẩn bị cây"
         PREPARED = "PREPARED", "Đã chuẩn bị cây, chờ giao"
-        HANDOVER = "HANDOVER", "Chờ khách xác nhận bàn giao"
-        ACTIVE = "ACTIVE", "Đang trong kỳ thuê"
-        COMPLETED = "COMPLETED", "Đã hoàn thành"
+        HANDOVER = "HANDOVER", "Chờ xác nhận bàn giao"
+        ACTIVE = "ACTIVE", "Đang thuê"
+        COMPLETED = "COMPLETED", "Đã kết thúc"
         CANCELLED = "CANCELLED", "Đã hủy"
 
     user = models.ForeignKey(

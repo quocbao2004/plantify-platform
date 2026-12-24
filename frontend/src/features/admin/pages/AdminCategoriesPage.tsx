@@ -28,6 +28,7 @@ import {
 import { AdminCategory, CreateAdminCategoryPayload } from "../types";
 import { AdminCategoryFormModal } from "../components/AdminCategoryFormModal";
 import { AdminCategoryDeleteModal } from "../components/AdminCategoryDeleteModal";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 export const AdminCategoriesPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -141,7 +142,7 @@ export const AdminCategoriesPage: React.FC = () => {
             <div className="relative w-8 h-8 rounded-lg bg-brand/10 text-brand flex items-center justify-center shrink-0 border border-brand/20 overflow-hidden">
               <FolderTree className="w-4 h-4" />
               {row.image_url && (
-                <img src={row.image_url} alt="" className="absolute inset-0 h-full w-full object-cover"
+                <img src={mediaUrl(row.image_url)} alt="" className="absolute inset-0 h-full w-full object-cover"
                   onError={(event) => { event.currentTarget.style.display = "none"; }} />
               )}
             </div>

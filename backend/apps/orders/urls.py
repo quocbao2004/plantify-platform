@@ -1,9 +1,12 @@
 from django.urls import path
+from apps.payments.services.refunds import ACTIONS as REFUND_ACTIONS
 from apps.orders.views import (
     CustomerCancelOrderView,
     PurchaseOrderListCreateView,
     PurchaseOrderDetailView,
     PurchaseOrderDetailItemListCreateView,
+    CancelRefundAccountView,
+    CancelRefundView,
     ReturnProofUploadView,
     ReturnRequestListCreateView,
     ReturnRequestDetailView,
@@ -40,6 +43,18 @@ urlpatterns = [
     path("return-requests/", ReturnRequestListCreateView.as_view(), name="return-request-list"),
     path("return-requests/upload-proof/", ReturnProofUploadView.as_view(), name="return-proof-upload"),
     path("return-requests/<uuid:pk>/", ReturnRequestDetailView.as_view(), name="return-request-detail"),
+    path(
+        "return-requests/<uuid:pk>/refund-account/", CancelRefundAccountView.as_view(), name="cancel-refund-account"
+    ),
+    *(
+        path(
+            f"admin/returns/<uuid:pk>/refund/{action}/",
+            CancelRefundView.as_view(),
+            {"action": action},
+            name=f"cancel-refund-{action}",
+        )
+        for action in REFUND_ACTIONS
+    ),
     path("admin/returns/", ReturnRequestListCreateView.as_view(), name="admin-return-list"),
     path("admin/returns/<uuid:pk>/", ReturnRequestDetailView.as_view(), name="admin-return-detail"),
 

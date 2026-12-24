@@ -1,3 +1,4 @@
+import type { RefundStatus } from "@/types/refund";
 import type { RentalBuyout } from "./buyout";
 export type ReturnCondition = "GOOD" | "NEEDS_CARE" | "DAMAGED" | "MISSING";
 export type ReturnStatus = "PENDING" | "CONFIRMED" | "DISPUTED" | "RESOLVED";
@@ -56,7 +57,9 @@ export interface DepositSettlement {
   payment_due_date: string | null;
   notes: string;
   refund_code: string;
-  refund_status: string;
+  refund_status: "" | RefundStatus;
+  refund_status_display: string;
+  refund_message: string;
   refund_method: "" | "VNPAY" | "BANK_TRANSFER";
   refund_method_display: string;
   refund_processed_at: string | null;

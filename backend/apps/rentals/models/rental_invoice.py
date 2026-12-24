@@ -9,7 +9,7 @@ class RentalInvoice(UUIDTimeStampedModel):
     """Hóa đơn tiền thuê một kỳ khi khách trả theo tháng (BR-12). Kỳ 1 nằm trong lần thanh toán đầu."""
 
     class Status(models.TextChoices):
-        SCHEDULED = "SCHEDULED", "Chưa phát hành"
+        SCHEDULED = "SCHEDULED", "Sắp phát hành"
         ISSUED = "ISSUED", "Chờ thanh toán"
         PAID = "PAID", "Đã thanh toán"
         CANCELLED = "CANCELLED", "Đã hủy"

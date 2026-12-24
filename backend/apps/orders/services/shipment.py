@@ -1,3 +1,5 @@
+from django.utils import timezone
+
 from apps.orders.models import PurchaseOrder
 from apps.payments.models import Transaction
 from apps.rentals.models.ship_plants import ShipPlants
@@ -40,13 +42,22 @@ def ensure_shipment_for_purchase_order(order: PurchaseOrder) -> ShipPlants:
     return assigned or shipment
 
 
+def _close_shipments(order: PurchaseOrder, **changes) -> None:
+    """Lưu từng vận đơn thay vì update() hàng loạt, vì save() mới ghi mốc vào lịch sử giao hàng."""
+    open_shipments = ShipPlants.objects.filter(purchase_order=order).exclude(
+        status__in=[ShipPlants.ShipStatus.DELIVERED, ShipPlants.ShipStatus.CANCELLED]
+    )
+    for shipment in open_shipments:
+        for field, value in changes.items():
+            setattr(shipment, field, value)
+        shipment.save(update_fields=[*changes, "updated_at"])
+
+
 def cancel_shipments_for_purchase_order(order: PurchaseOrder) -> None:
     """
     Cancel any pending or in-progress ShipPlants records when a PurchaseOrder is cancelled.
     """
-    ShipPlants.objects.filter(purchase_order=order).exclude(
-        status__in=[ShipPlants.ShipStatus.DELIVERED, ShipPlants.ShipStatus.CANCELLED]
-    ).update(status=ShipPlants.ShipStatus.CANCELLED)
+    _close_shipments(order, status=ShipPlants.ShipStatus.CANCELLED)
 
 
 def complete_shipments_for_purchase_order(order: PurchaseOrder) -> None:
@@ -54,14 +65,7 @@ def complete_shipments_for_purchase_order(order: PurchaseOrder) -> None:
     When Admin manually marks a PurchaseOrder as COMPLETED, automatically sync
     all active ShipPlants records to DELIVERED (bypassing POD requirement).
     """
-    from django.utils import timezone
-
-    ShipPlants.objects.filter(purchase_order=order).exclude(
-        status__in=[ShipPlants.ShipStatus.DELIVERED, ShipPlants.ShipStatus.CANCELLED]
-    ).update(
-        status=ShipPlants.ShipStatus.DELIVERED,
-        confirmed_date=timezone.now(),
-    )
+    _close_shipments(order, status=ShipPlants.ShipStatus.DELIVERED, confirmed_date=timezone.now())
 
 
 def sync_delivering_purchase_orders() -> None:

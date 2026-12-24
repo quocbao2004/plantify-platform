@@ -22,12 +22,8 @@ SETTLEMENT_EXISTS_ERROR = "Hợp đồng này đã có phiếu quyết toán."
 SETTLEMENT_NOT_READY_ERROR = "Chưa quyết toán được: {reasons}"
 NOT_REFUNDING_ERROR = "Phiếu quyết toán không có khoản hoàn cọc đang chờ."
 NOT_AWAITING_PAYMENT_ERROR = "Phiếu quyết toán không có khoản nào khách cần trả."
-RECEIPT_REQUIRED_ERROR = "Vui lòng tải lên ảnh biên lai chuyển khoản."
 REFUND_ACCOUNT_LOCKED_ERROR = "Khoản hoàn cọc đã xử lý xong nên không đổi được tài khoản nhận."
-REFUND_ACCOUNT_NUMBER_ERROR = "Số tài khoản chỉ gồm 6 đến 20 chữ số."
 NO_DEPOSIT_PAYMENT_ERROR = "Không tìm thấy giao dịch VNPay đã trả cọc. Vui lòng chuyển khoản tay."
-VNPAY_REFUND_FAILED_ERROR = "VNPay chưa hoàn được tiền ({code}: {message}). Có thể chuyển khoản tay và tải biên lai lên."
-VNPAY_REFUND_UNREACHABLE_ERROR = "Không kết nối được VNPay để hoàn tiền. Vui lòng thử lại hoặc chuyển khoản tay."
 
 BLOCK_NO_RETURN = "chưa có biên bản thu hồi"
 BLOCK_RETURN_PENDING = "khách chưa xác nhận biên bản thu hồi"
@@ -41,14 +37,3 @@ REFUND_REASON = (
     " − mua lại cây {buyout:,.0f}"
 )
 REPLACEMENT_CANCELLED_NOTE = "Hủy đổi cây vì hợp đồng đã thu hồi."
-
-# Ý nghĩa mã trả về của API hoàn tiền VNPay.
-VNPAY_REFUND_MESSAGES = {
-    "02": "Sai mã kết nối (TmnCode)",
-    "03": "Dữ liệu gửi sang sai định dạng",
-    "91": "Không tìm thấy giao dịch cần hoàn",
-    "94": "Giao dịch này đã có yêu cầu hoàn đang xử lý",
-    "95": "Giao dịch gốc không thành công nên không hoàn được",
-    "97": "Sai chữ ký",
-    "99": "Lỗi khác",
-}

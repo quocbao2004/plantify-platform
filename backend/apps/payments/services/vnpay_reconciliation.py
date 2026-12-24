@@ -43,18 +43,23 @@ def query_vnpay(payment, ip_address):
         return json.loads(response.read(65537))
 
 
-def reconcile_result(payment, data):
+def is_trusted_answer(payment, data):
+    """Câu trả lời querydr đúng chữ ký và đúng giao dịch đã hỏi."""
     if not isinstance(data, dict):
-        return "97"
+        return False
     signature = data.get("vnp_SecureHash", "")
     signed = "|".join(str(data[field]) if data.get(field) is not None else "" for field in RESPONSE_FIELDS)
     if not isinstance(signature, str) or not signature.isascii() or not hmac.compare_digest(sign_vnpay(signed), signature.lower()):
-        return "97"
-    if (
-        data.get("vnp_Command") != "querydr"
-        or data.get("vnp_TmnCode") != settings.VNPAY_TMN_CODE
-        or data.get("vnp_TxnRef") != payment.transaction_code
-    ):
+        return False
+    return (
+        data.get("vnp_Command") == "querydr"
+        and data.get("vnp_TmnCode") == settings.VNPAY_TMN_CODE
+        and data.get("vnp_TxnRef") == payment.transaction_code
+    )
+
+
+def reconcile_result(payment, data):
+    if not is_trusted_answer(payment, data):
         return "97"
 
     response_code = data.get("vnp_ResponseCode")

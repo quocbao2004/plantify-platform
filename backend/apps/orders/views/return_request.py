@@ -9,6 +9,8 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions.admin import IsAdminOnly
+from apps.chat.limits import client_address
 from apps.orders.constants.returns import (
     RETURN_PROOF_ALLOWED_EXTENSIONS,
     RETURN_PROOF_INVALID_EXT_ERROR,
@@ -20,6 +22,12 @@ from apps.orders.constants.returns import (
 from apps.orders.models import ReturnRequest
 from apps.orders.serializers import ReturnRequestSerializer
 from apps.orders.serializers.return_request import return_proof_url
+from apps.orders.services.cancel_request import (
+    notify_cancel_requested,
+    run_cancel_refund,
+    save_cancel_refund_account,
+)
+from apps.payments.serializers.refunds import RefundAccountSerializer, RefundActionSerializer
 
 
 class ReturnRequestListCreateView(generics.ListCreateAPIView):
@@ -32,13 +40,13 @@ class ReturnRequestListCreateView(generics.ListCreateAPIView):
             queryset = (
                 ReturnRequest.objects.all()
                 .select_related("user", "order", "order_detail__plant_detail__plant")
-                .prefetch_related("order_detail__plant_detail__media")
+                .prefetch_related("order_detail__plant_detail__media", "order__transactions__refunds")
             )
         else:
             queryset = (
                 ReturnRequest.objects.filter(user=user)
                 .select_related("user", "order", "order_detail__plant_detail__plant")
-                .prefetch_related("order_detail__plant_detail__media")
+                .prefetch_related("order_detail__plant_detail__media", "order__transactions__refunds")
             )
 
         # Search filter
@@ -76,7 +84,9 @@ class ReturnRequestListCreateView(generics.ListCreateAPIView):
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        return_request = serializer.save(user=self.request.user)
+        if return_request.request_type == ReturnRequest.ReturnType.CANCEL_ORDER:
+            notify_cancel_requested(return_request)
 
 
 class ReturnRequestDetailView(generics.RetrieveUpdateAPIView):
@@ -99,6 +109,41 @@ class ReturnRequestDetailView(generics.RetrieveUpdateAPIView):
         return super().update(request, *args, **kwargs)
 
 
+class CancelRefundView(APIView):
+    """action: vnpay, check, confirm, failed hoặc manual (xem payments.services.refunds)."""
+
+    permission_classes = [IsAdminOnly]
+
+    def post(self, request, pk, action):
+        data = RefundActionSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        cancel_request = generics.get_object_or_404(ReturnRequest.objects.select_related("order", "user"), pk=pk)
+        address = client_address(request.META)
+        run_cancel_refund(
+            cancel_request,
+            action,
+            user=request.user,
+            ip_address="127.0.0.1" if address == "unknown" else address,
+            **data.validated_data,
+        )
+        return Response(ReturnRequestSerializer(ReturnRequest.objects.get(pk=pk), context={"request": request}).data)
+
+
+class CancelRefundAccountView(APIView):
+    """Tài khoản nhận tiền do chính khách khai, admin không nhập hộ."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def put(self, request, pk):
+        cancel_request = generics.get_object_or_404(
+            ReturnRequest.objects.select_related("order"), pk=pk, user=request.user
+        )
+        data = RefundAccountSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        save_cancel_refund_account(cancel_request, **data.validated_data)
+        return Response(ReturnRequestSerializer(ReturnRequest.objects.get(pk=pk), context={"request": request}).data)
+
+
 class ReturnProofUploadView(APIView):
     """Khách tải ảnh bằng chứng trước khi gửi yêu cầu đổi trả."""
 
@@ -117,4 +162,4 @@ class ReturnProofUploadView(APIView):
 
         filename = f"{uuid.uuid4().hex}{ext}"
         default_storage.save(f"{RETURN_PROOF_UPLOAD_PREFIX}/{filename}", file_obj)
-        return Response({"url": return_proof_url(request, filename)}, status=status.HTTP_201_CREATED)
+        return Response({"url": return_proof_url(filename)}, status=status.HTTP_201_CREATED)

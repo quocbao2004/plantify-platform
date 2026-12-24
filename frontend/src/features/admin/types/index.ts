@@ -1,3 +1,4 @@
+import type { RefundInfo } from "@/types/refund";
 import { UserRole } from "@/types";
 
 export interface AdminUser {
@@ -87,6 +88,8 @@ export interface AdminOrder {
   shipper_name?: string;
   shipper_phone?: string;
   notes?: string;
+  /** Yêu cầu hủy đơn mới nhất của khách. */
+  cancel_request?: { id: string; status: AdminReturnStatus } | null;
   items_count?: number;
   details?: AdminOrderDetailItem[];
   created_at: string;
@@ -263,12 +266,16 @@ export type AdminReturnStatus =
 export type AdminReturnType =
   | "EXCHANGE"
   | "REFUND"
-  | "CARE_SUPPORT";
+  | "CARE_SUPPORT"
+  | "CANCEL_ORDER";
 
 export type AdminReturnReason =
   | "DAMAGED_TRANSIT"
   | "WRONG_ITEM"
   | "DISEASE_14D"
+  | "CHANGED_MIND"
+  | "ORDERED_WRONG"
+  | "WAITED_TOO_LONG"
   | "NOT_AS_DESCRIBED"
   | "OTHER";
 
@@ -298,6 +305,8 @@ export interface AdminReturnRequest {
   proof_images?: string[];
   admin_notes?: string;
   resolution_action?: string;
+  /** Khoản hoàn của yêu cầu hủy đơn đã duyệt. */
+  refund?: RefundInfo | null;
   created_at: string;
   updated_at: string;
 }

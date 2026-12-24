@@ -13,7 +13,7 @@ class PlantDamageReport(UUIDTimeStampedModel):
     """Biên bản đánh giá hư hỏng (6b, mục 4.6): một cây hư hại và cách xử lý."""
 
     class Status(models.TextChoices):
-        PENDING_REVIEW = "PENDING_REVIEW", "Chờ quản lý đánh giá"
+        PENDING_REVIEW = "PENDING_REVIEW", "Chờ đánh giá"
         REPLACING = "REPLACING", "Đang đổi cây"
         RESOLVED = "RESOLVED", "Đã xử lý"
 

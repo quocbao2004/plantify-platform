@@ -16,6 +16,7 @@ import { formatDateTime } from "@/utils";
 import { consultationsApi } from "../api/consultationsApi";
 import { CONSULTATION_STATUS_BADGE } from "../constants";
 import type { ConsultationRequestItem } from "../types";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.consultations;
 
@@ -136,7 +137,7 @@ export const MyConsultationsPage: React.FC = () => {
                       <div className="w-10 h-10 rounded-lg overflow-hidden bg-white border border-surface-200 flex items-center justify-center">
                         {item.plant_image ? (
                           <img
-                            src={item.plant_image}
+                            src={mediaUrl(item.plant_image)}
                             alt={item.plant_name}
                             className="w-full h-full object-cover"
                           />

@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 
 from apps.catalog.querysets import variants_with_asset_counts
 from apps.orders.constants import CANCEL_ORDER_ONLY_PENDING_ERROR
+from apps.orders.constants.returns import CANCEL_REQUEST_PENDING_ERROR
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.orders.serializers import PurchaseOrderDetailSerializer, PurchaseOrderSerializer
 from apps.orders.services.checkout import update_order_status
@@ -26,8 +27,8 @@ def plant_details_prefetch(lookup):
 
 def order_queryset():
     return PurchaseOrder.objects.select_related("user").prefetch_related(
-        plant_details_prefetch("details__plant_detail"), "transactions",
-        "ship_tasks__staff__user", "ship_tasks__events",
+        plant_details_prefetch("details__plant_detail"), "transactions__refunds",
+        "ship_tasks__staff__user", "ship_tasks__events", "return_requests",
     )
 
 
@@ -72,7 +73,8 @@ class PurchaseOrderListCreateView(ExpireUnpaidVnpayOrdersMixin, generics.ListAPI
 
         order_status = params.get("status", "").strip().upper()
         if order_status and order_status != "ALL":
-            queryset = queryset.filter(status=order_status)
+            # Nhận nhiều trạng thái cách nhau bằng dấu phẩy, ví dụ PAID,PROCESSING.
+            queryset = queryset.filter(status__in=order_status.split(","))
 
         date_from = parse_date(params.get("date_from", "").strip())
         if date_from is not None:
@@ -106,6 +108,8 @@ class PurchaseOrderDetailView(ExpireUnpaidVnpayOrdersMixin, generics.RetrieveUpd
         if order.checkout_key is not None:
             if set(serializer.validated_data) - {"status", "notes"}:
                 raise serializers.ValidationError("Chỉ có thể cập nhật trạng thái và ghi chú của đơn checkout.")
+            if new_status == PurchaseOrder.OrderStatus.DELIVERING and order.has_pending_cancel_request():
+                raise ConflictError(CANCEL_REQUEST_PENDING_ERROR)
             if new_status != order.status and not update_order_status(order.pk, new_status):
                 raise ConflictError("Không thể chuyển đơn sang trạng thái này.")
         serializer.save()

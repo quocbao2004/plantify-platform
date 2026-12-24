@@ -5,12 +5,19 @@ REVIEW_INVITE = "Hãy đánh giá cây bạn đã nhận để giúp những kh�
 ORDER_NEW = "Đơn mua mới {}".format
 ORDER_STATUS = lambda code, status: f"Đơn hàng {code}: {status}"  # noqa: E731
 
+CANCEL_REQUEST_NEW = "Khách yêu cầu hủy đơn {}".format
+CANCEL_REQUEST_REJECTED = "Yêu cầu hủy đơn {} bị từ chối, cửa hàng tiếp tục chuẩn bị đơn".format
+CANCEL_REQUEST_REFUNDED = "Đã hoàn tiền đơn hàng {}".format
+CANCEL_REFUND_ACCOUNT_NEEDED = "Cần tài khoản ngân hàng để hoàn tiền đơn hàng {}".format
+CANCEL_REFUND_ACCOUNT_NEEDED_BODY = "VNPay chưa hoàn được tiền. Vui lòng nhập tài khoản nhận để cửa hàng chuyển khoản."
+CANCEL_REFUND_ACCOUNT_UPDATED = "Khách đã gửi tài khoản nhận hoàn tiền đơn hàng {}".format
+
 RENTAL_NEW = "Yêu cầu thuê cây mới {}".format
 RENTAL_STATUS = lambda code, status: f"Đơn thuê {code}: {status}"  # noqa: E731
 RENTAL_STATUS_BODY = {
     "APPROVED": "Cửa hàng đã duyệt yêu cầu và đang lập hợp đồng.",
     "CONTRACT_SIGNED": "Hợp đồng đã ký. Vui lòng thanh toán cọc và kỳ đầu qua VNPay.",
-    "PAID": "Đã nhận thanh toán. Cửa hàng đang chuẩn bị cây.",
+    "PAID": "Cửa hàng đang chuẩn bị cây để giao cho bạn.",
     "HANDOVER": "Cây đã được giao. Vui lòng kiểm tra và xác nhận biên bản bàn giao.",
     "ACTIVE": "Hợp đồng bắt đầu có hiệu lực. Lịch chăm sóc định kỳ đã được lập.",
     "COMPLETED": "Hợp đồng đã thanh lý.",

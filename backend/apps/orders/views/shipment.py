@@ -383,6 +383,11 @@ class ShipmentSubmitPODView(APIView):
         input_ser = _ShipmentPODInputSerializer(data=request.data)
         input_ser.is_valid(raise_exception=True)
         validated = input_ser.validated_data
+        if not shipment.cod_amount and validated.get("cod_collected"):
+            return Response(
+                {"error": {"message": "Khách đã thanh toán trước, không được thu thêm tiền khi giao."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         shipment.status = ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM
         shipment.delivered_date = timezone.now()

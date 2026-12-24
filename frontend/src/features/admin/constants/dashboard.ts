@@ -1,5 +1,5 @@
 import { LABELS } from "@/constants/labels";
-import type { BadgeVariant } from "@/components/common/BadgeCommon";
+import { ADMIN_ORDER_STATUS_CONFIG, type StatusConfig } from "./orders";
 
 export const ADMIN_DASHBOARD_PERIOD = {
   ALL: "all",
@@ -21,46 +21,10 @@ export const ADMIN_DASHBOARD_PERIOD_OPTIONS = [
   { value: ADMIN_DASHBOARD_PERIOD.THIS_MONTH, label: LABELS.admin.PERIOD_THIS_MONTH },
 ] as const;
 
-export const DASHBOARD_ORDER_STATUS_MAP: Record<
-  string,
-  { label: string; variant: BadgeVariant; dotColor: string }
-> = {
-  pending: {
-    label: LABELS.admin.STATUS_PENDING,
-    variant: "warning",
-    dotColor: "bg-amber-500",
-  },
-  pending_payment: {
-    label: LABELS.admin.STATUS_PENDING,
-    variant: "warning",
-    dotColor: "bg-amber-500",
-  },
-  paid: {
-    label: LABELS.admin.STATUS_DONE,
-    variant: "success",
-    dotColor: "bg-emerald-500",
-  },
-  delivering: {
-    label: LABELS.admin.STATUS_DELIVERING,
-    variant: "info",
-    dotColor: "bg-blue-500",
-  },
-  done: {
-    label: LABELS.admin.STATUS_DONE,
-    variant: "success",
-    dotColor: "bg-emerald-500",
-  },
-  completed: {
-    label: LABELS.admin.STATUS_DONE,
-    variant: "success",
-    dotColor: "bg-emerald-500",
-  },
-  cancelled: {
-    label: LABELS.admin.STATUS_CANCELLED,
-    variant: "error",
-    dotColor: "bg-rose-500",
-  },
-};
+/** Dashboard trả mã trạng thái viết thường; nhãn và màu lấy chung với trang Đơn hàng. */
+export const DASHBOARD_ORDER_STATUS_MAP: Record<string, StatusConfig> = Object.fromEntries(
+  Object.entries(ADMIN_ORDER_STATUS_CONFIG).map(([status, config]) => [status.toLowerCase(), config]),
+);
 
 export const CONSULT_STATUS = {
   NOT_CALLED: "not_called",

@@ -18,6 +18,7 @@ import { ASSET_HEALTH_LABELS, ASSET_STATUS_CONFIG } from "../constants/assets";
 import { useAdminAssetHistory } from "../hooks/useAdminAssets";
 import type { AssetHistoryKind } from "../types";
 import { LoadState } from "./contracts/LoadState";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.adminAssets;
 
@@ -116,9 +117,9 @@ export function AdminAssetHistoryModal({
                     {event.detail ? <p className="mt-0.5 text-xs text-surface-600">{event.detail}</p> : null}
                     {event.status ? <p className="mt-0.5 text-xs text-surface-500">{T.CONTRACT_STATUS(event.status)}</p> : null}
                     {event.photo ? (
-                      <a href={event.photo} target="_blank" rel="noreferrer" className="mt-2 inline-block">
+                      <a href={mediaUrl(event.photo)} target="_blank" rel="noreferrer" className="mt-2 inline-block">
                         <img
-                          src={event.photo}
+                          src={mediaUrl(event.photo)}
                           alt={T.PHOTO_ALT(event.title)}
                           className="h-20 w-20 rounded-lg border border-surface-200 object-cover"
                           loading="lazy"

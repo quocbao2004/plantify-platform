@@ -15,6 +15,7 @@ import { LoadingOverlay } from "@/components/common/LoadingOverlay";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { BadgeCommon, type BadgeVariant } from "@/components/common/BadgeCommon";
 import { useAdminAssetDetail } from "@/features/admin/hooks/useAdminAssets";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 export const PublicPlantAssetPage: React.FC = () => {
   const { assetCode } = useParams<{ assetCode: string }>();
@@ -103,7 +104,7 @@ export const PublicPlantAssetPage: React.FC = () => {
             <div className="flex items-start gap-4">
               {asset.primary_image ? (
                 <img
-                  src={asset.primary_image}
+                  src={mediaUrl(asset.primary_image)}
                   alt={asset.plant_name}
                   className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-surface-200 shadow-2xs shrink-0"
                 />

@@ -18,7 +18,7 @@ import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
-import { formatCurrencyVND, formatShortOrderCode } from "@/utils";
+import { formatShortOrderCode } from "@/utils";
 import {
   useAdminShipments,
   useAdminShippers,
@@ -30,6 +30,7 @@ import {
   UpdateAdminShipmentPayload,
 } from "../types";
 import {
+  shipmentCod,
   ADMIN_SHIPMENT_STATUS,
   ADMIN_SHIPMENT_STATUS_CONFIG,
   ADMIN_SHIPMENT_FILTER_STATUS_OPTIONS,
@@ -230,20 +231,12 @@ export const AdminShippingPage: React.FC = () => {
         ),
       },
       {
-        key: "cod_amount",
-        header: LABELS.admin.SHIPPING_COL_COD,
+        key: "cod_collected",
+        header: LABELS.admin.SHIPPING_COL_COD_COLLECTED,
         align: "right",
-        render: (row) => {
-          const cod =
-            typeof row.cod_amount === "string"
-              ? parseFloat(row.cod_amount) || 0
-              : row.cod_amount;
-          return (
-            <span className="font-bold text-brand font-mono text-xs">
-              {formatCurrencyVND(cod)}
-            </span>
-          );
-        },
+        render: (row) => (
+          <span className="font-bold text-brand font-mono text-xs">{shipmentCod(row).collectedText}</span>
+        ),
       },
       {
         key: "status",

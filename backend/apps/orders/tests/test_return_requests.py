@@ -121,6 +121,7 @@ class ReturnRequestTests(TestCase):
             self.assertEqual(rejected.status_code, 400)
             uploaded = self.client.post(url, {"file": SimpleUploadedFile("Cây.JPG", b"image")})
         self.assertEqual(uploaded.status_code, 201, uploaded.data)
+        self.assertTrue(uploaded.data["url"].startswith("/media/returns/proofs/"))
         response = self.submit(proof_images=[uploaded.data["url"]])
         self.assertEqual(response.status_code, 201, response.data)
         self.assertEqual(response.data["proof_images"], [uploaded.data["url"]])

@@ -1,0 +1,91 @@
+{
+  "order": {
+    "PENDING": "Chờ xử lý",
+    "PAID": "Đang chuẩn bị",
+    "PROCESSING": "Đang chuẩn bị",
+    "DELIVERING": "Đang giao",
+    "COMPLETED": "Hoàn thành",
+    "CANCELLED": "Đã hủy"
+  },
+  "return": {
+    "PENDING": "Chờ xét duyệt",
+    "APPROVED": "Đã duyệt, đang xử lý",
+    "REJECTED": "Đã từ chối",
+    "COMPLETED": "Hoàn thành",
+    "CANCELLED": "Đã hủy"
+  },
+  "shipment": {
+    "PENDING": "Chưa phân công",
+    "ASSIGNED": "Đã phân công",
+    "SHIPPING": "Đang vận chuyển",
+    "DELIVERED_PENDING_CONFIRM": "Chờ xác nhận",
+    "DELIVERED": "Hoàn thành",
+    "CANCELLED": "Đã hủy"
+  },
+  "rental": {
+    "PENDING": "Chờ xác nhận",
+    "APPROVED": "Đã duyệt",
+    "CONTRACT_SIGNED": "Đã ký hợp đồng",
+    "PAID": "Chờ chuẩn bị cây",
+    "PREPARED": "Đã chuẩn bị cây, chờ giao",
+    "HANDOVER": "Chờ xác nhận bàn giao",
+    "ACTIVE": "Đang thuê",
+    "COMPLETED": "Đã kết thúc",
+    "CANCELLED": "Đã hủy"
+  },
+  "contract": {
+    "DRAFT": "Dự thảo",
+    "ACTIVE": "Đang hiệu lực",
+    "SETTLING": "Đã thu hồi, đang quyết toán",
+    "COMPLETED": "Đã thanh lý",
+    "TERMINATED": "Chấm dứt trước hạn"
+  },
+  "extension": {
+    "PENDING": "Chờ duyệt",
+    "APPROVED": "Chờ thanh toán",
+    "PAID": "Đã gia hạn",
+    "REJECTED": "Đã từ chối",
+    "EXPIRED": "Quá hạn thanh toán"
+  },
+  "invoice": {
+    "SCHEDULED": "Sắp phát hành",
+    "ISSUED": "Chờ thanh toán",
+    "PAID": "Đã thanh toán",
+    "CANCELLED": "Đã hủy"
+  },
+  "buyout": {
+    "PENDING_PAYMENT": "Chờ thanh toán",
+    "COMPLETED": "Đã mua lại",
+    "CANCELLED": "Đã hủy"
+  },
+  "damage": {
+    "PENDING_REVIEW": "Chờ đánh giá",
+    "REPLACING": "Đang đổi cây",
+    "RESOLVED": "Đã xử lý"
+  },
+  "care": {
+    "SCHEDULED": "Đã lên lịch",
+    "IN_PROGRESS": "Đang thực hiện",
+    "COMPLETED": "Hoàn thành",
+    "CANCELLED": "Đã hủy"
+  },
+  "careHealth": {
+    "GOOD": "Cây khỏe mạnh",
+    "NEEDS_CARE": "Cần chăm sóc bổ sung",
+    "DAMAGED": "Hư hại, cần đổi cây"
+  },
+  "asset": {
+    "AVAILABLE": "Trong kho",
+    "RENTED": "Đang cho thuê",
+    "MAINTENANCE": "Đang bảo dưỡng",
+    "RESERVED": "Đã đặt trước",
+    "RETIRED": "Đã thanh lý",
+    "SOLD": "Đã bán"
+  },
+  "assetHealth": {
+    "EXCELLENT": "Sinh trưởng tốt",
+    "FAIR": "Bình thường",
+    "NEEDS_CARE": "Cần chăm sóc",
+    "DAMAGED": "Hư hại"
+  }
+}

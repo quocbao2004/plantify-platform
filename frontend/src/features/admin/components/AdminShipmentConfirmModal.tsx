@@ -6,9 +6,9 @@ import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { LinkCommon } from "@/components/common/LinkCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { TextareaCommon } from "@/components/common/TextareaCommon";
-import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { AdminShipment, UpdateAdminShipmentPayload } from "../types";
-import { ADMIN_SHIPMENT_STATUS } from "../constants/shipping";
+import { ADMIN_SHIPMENT_STATUS, shipmentCod } from "../constants/shipping";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface AdminShipmentConfirmModalProps {
   shipment: AdminShipment | null;
@@ -29,15 +29,7 @@ export const AdminShipmentConfirmModal: React.FC<AdminShipmentConfirmModalProps>
 
   if (!shipment) return null;
 
-  const codAmountNumber =
-    typeof shipment.cod_amount === "string"
-      ? parseFloat(shipment.cod_amount) || 0
-      : shipment.cod_amount;
-
-  const codCollectedNumber =
-    typeof shipment.cod_collected === "string"
-      ? parseFloat(shipment.cod_collected) || 0
-      : shipment.cod_collected;
+  const cod = shipmentCod(shipment);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,13 +91,13 @@ export const AdminShipmentConfirmModal: React.FC<AdminShipmentConfirmModalProps>
 
           {shipment.proof_image ? (
             <LinkCommon
-              href={shipment.proof_image}
+              href={mediaUrl(shipment.proof_image)}
               target="_blank"
               rel="noopener noreferrer"
               className="block relative aspect-video rounded-lg overflow-hidden border border-surface-200 group"
             >
               <img
-                src={shipment.proof_image}
+                src={mediaUrl(shipment.proof_image)}
                 alt=""
                 className="w-full h-full object-cover transition-transform group-hover:scale-105"
               />
@@ -122,15 +114,20 @@ export const AdminShipmentConfirmModal: React.FC<AdminShipmentConfirmModalProps>
           <div className="flex justify-between items-center">
             <span className="text-emerald-700">{LABELS.admin.SHIPPING_LABEL_COD_EXPECTED}</span>
             <span className="font-mono font-semibold text-emerald-900">
-              {formatCurrencyVND(codAmountNumber)}
+              {cod.expectedText}
             </span>
           </div>
-          <div className="flex justify-between items-center border-t border-emerald-200/60 pt-1.5">
-            <span className="text-emerald-800 font-bold">{LABELS.admin.SHIPPING_LABEL_COD_COLLECTED}</span>
-            <span className="font-mono font-bold text-emerald-900 text-sm">
-              {formatCurrencyVND(codCollectedNumber || codAmountNumber)}
-            </span>
-          </div>
+          {cod.showCollected ? (
+            <div className="flex justify-between items-center border-t border-emerald-200/60 pt-1.5">
+              <span className="text-emerald-800 font-bold">{LABELS.admin.SHIPPING_LABEL_COD_COLLECTED}</span>
+              <span className={`font-mono font-bold text-sm ${cod.isMismatch ? "text-red-700" : "text-emerald-900"}`}>
+                {cod.collectedText}
+              </span>
+            </div>
+          ) : null}
+          {cod.isMismatch ? (
+            <p role="alert" className="text-red-700">{LABELS.admin.SHIPPING_COD_MISMATCH(cod.expectedText)}</p>
+          ) : null}
         </div>
 
         {/* Shipper Notes if any */}

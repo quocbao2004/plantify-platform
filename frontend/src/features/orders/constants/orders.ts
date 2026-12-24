@@ -1,6 +1,7 @@
 import type { BadgeVariant } from "@/components/common/BadgeCommon";
 import { LABELS } from "@/constants/labels";
 import type {
+  CancelRequestReason,
   OrderStatus,
   ReturnRequestReason,
   ReturnRequestStatus,
@@ -48,7 +49,7 @@ export const USER_ORDER_STATUS_CONFIG: Record<
   PROCESSING: {
     label: LABELS.orders.STATUS_PROCESSING,
     variant: "info",
-    dotColor: "bg-blue-500",
+    dotColor: "bg-sky-500",
   },
   DELIVERING: {
     label: LABELS.orders.STATUS_DELIVERING,
@@ -117,6 +118,13 @@ export const USER_RETURN_REASON_OPTIONS: readonly {
   { value: "NOT_AS_DESCRIBED", label: LABELS.orders.RETURN_REASON_NOT_AS_DESCRIBED },
   { value: "OTHER", label: LABELS.orders.RETURN_REASON_OTHER },
 ] as const;
+
+export const USER_CANCEL_REASON_OPTIONS: { value: CancelRequestReason; label: string }[] = [
+  { value: "CHANGED_MIND", label: LABELS.orders.CANCEL_REQUEST.REASON_CHANGED_MIND },
+  { value: "ORDERED_WRONG", label: LABELS.orders.CANCEL_REQUEST.REASON_ORDERED_WRONG },
+  { value: "WAITED_TOO_LONG", label: LABELS.orders.CANCEL_REQUEST.REASON_WAITED_TOO_LONG },
+  { value: "OTHER", label: LABELS.orders.RETURN_REASON_OTHER },
+];
 
 export const USER_RETURN_MAX_PROOF_IMAGES = 4;
 export const USER_RETURN_PROOF_ACCEPT = "image/jpeg,image/png,image/webp,image/gif";

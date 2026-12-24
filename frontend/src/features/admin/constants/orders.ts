@@ -1,6 +1,7 @@
 import { LABELS } from "@/constants/labels";
+import { PREPARING_STATUSES } from "@/constants/orderStatus";
 import { BadgeVariant } from "@/components/common/BadgeCommon";
-import { AdminOrderStatus } from "../types";
+import type { AdminOrder, AdminOrderStatus } from "../types";
 
 export interface StatusConfig {
   label: string;
@@ -42,7 +43,7 @@ export const ADMIN_ORDER_STATUS_CONFIG: Record<AdminOrderStatus, StatusConfig> =
   PROCESSING: {
     label: LABELS.admin.ORDERS_STATUS_PROCESSING,
     variant: "info",
-    dotColor: "bg-blue-500",
+    dotColor: "bg-sky-500",
   },
   DELIVERING: {
     label: LABELS.admin.ORDERS_STATUS_DELIVERING,
@@ -64,26 +65,38 @@ export const ADMIN_ORDER_STATUS_CONFIG: Record<AdminOrderStatus, StatusConfig> =
 export const ADMIN_ORDER_FILTER_OPTIONS = [
   { value: "ALL", label: LABELS.admin.ORDERS_FILTER_ALL },
   { value: "PENDING", label: LABELS.admin.ORDERS_STATUS_PENDING },
-  { value: "PAID", label: LABELS.admin.ORDERS_STATUS_PAID },
-  { value: "PROCESSING", label: LABELS.admin.ORDERS_STATUS_PROCESSING },
+  { value: PREPARING_STATUSES, label: LABELS.admin.ORDERS_TAB_PROCESSING },
   { value: "DELIVERING", label: LABELS.admin.ORDERS_STATUS_DELIVERING },
   { value: "COMPLETED", label: LABELS.admin.ORDERS_STATUS_COMPLETED },
   { value: "CANCELLED", label: LABELS.admin.ORDERS_STATUS_CANCELLED },
 ] as const;
 
-export const ADMIN_ORDER_STATUS_SELECT_OPTIONS = [
-  { value: "PENDING", label: LABELS.admin.ORDERS_STATUS_PENDING },
-  { value: "PAID", label: LABELS.admin.ORDERS_STATUS_PAID },
-  { value: "PROCESSING", label: LABELS.admin.ORDERS_STATUS_PROCESSING },
-  { value: "DELIVERING", label: LABELS.admin.ORDERS_STATUS_DELIVERING },
-  { value: "COMPLETED", label: LABELS.admin.ORDERS_STATUS_COMPLETED },
-  { value: "CANCELLED", label: LABELS.admin.ORDERS_STATUS_CANCELLED },
-] as const;
+const NEXT_STATUSES: Record<AdminOrderStatus, readonly AdminOrderStatus[]> = {
+  PENDING: ["PROCESSING", "CANCELLED"],
+  PAID: ["DELIVERING"],
+  PROCESSING: ["DELIVERING", "CANCELLED"],
+  DELIVERING: ["COMPLETED", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+/** Trạng thái hiện tại và các bước chuyển được, khớp với update_order_status ở backend. */
+export function orderStatusOptions({ status, payment, cancel_request }: Pick<AdminOrder, "status" | "payment" | "cancel_request">) {
+  const isVnpay = payment?.method === ADMIN_ORDER_PAYMENT_METHOD.VNPAY;
+  // Đơn VNPay chưa trả tiền thì tự chuyển khi có kết quả thanh toán, đã trả rồi thì không hủy tại đây.
+  const next = NEXT_STATUSES[status].filter(
+    (value) =>
+      (!isVnpay || (status !== "PENDING" && value !== "CANCELLED")) &&
+      // Khách đang chờ duyệt hủy thì chưa được giao.
+      !(value === "DELIVERING" && cancel_request?.status === "PENDING"),
+  );
+  return [status, ...next].map((value) => ({ value, label: ADMIN_ORDER_STATUS_CONFIG[value].label }));
+}
 
 export const ADMIN_ORDER_TABS = [
   { key: "ALL", label: LABELS.admin.ORDERS_TAB_ALL },
   { key: "PENDING", label: LABELS.admin.ORDERS_TAB_PENDING },
-  { key: "PROCESSING", label: LABELS.admin.ORDERS_TAB_PROCESSING },
+  { key: PREPARING_STATUSES, label: LABELS.admin.ORDERS_TAB_PROCESSING },
   { key: "DELIVERING", label: LABELS.admin.ORDERS_TAB_DELIVERING },
   { key: "COMPLETED", label: LABELS.admin.ORDERS_TAB_COMPLETED },
   { key: "CANCELLED", label: LABELS.admin.ORDERS_TAB_CANCELLED },

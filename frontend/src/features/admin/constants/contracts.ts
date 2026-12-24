@@ -1,6 +1,7 @@
 import type { JSONContent } from "@tiptap/react";
 import type { BadgeVariant } from "@/components/common/BadgeCommon";
 import { LABELS } from "@/constants/labels";
+import S from "@/constants/statusLabels.json";
 import type {
   ContractFieldType,
   ContractStatus,
@@ -13,11 +14,11 @@ export const CONTRACT_STATUS_CONFIG: Record<
   ContractStatus,
   { label: string; variant: BadgeVariant }
 > = {
-  DRAFT: { label: "Dự thảo", variant: "warning" },
-  ACTIVE: { label: "Đang hiệu lực", variant: "success" },
-  SETTLING: { label: "Đã thu hồi, đang quyết toán", variant: "info" },
-  COMPLETED: { label: "Đã thanh lý", variant: "neutral" },
-  TERMINATED: { label: "Chấm dứt trước hạn", variant: "error" },
+  DRAFT: { label: S.contract.DRAFT, variant: "warning" },
+  ACTIVE: { label: S.contract.ACTIVE, variant: "success" },
+  SETTLING: { label: S.contract.SETTLING, variant: "info" },
+  COMPLETED: { label: S.contract.COMPLETED, variant: "neutral" },
+  TERMINATED: { label: S.contract.TERMINATED, variant: "error" },
 };
 
 export const CONTRACT_STATUS_OPTIONS = [

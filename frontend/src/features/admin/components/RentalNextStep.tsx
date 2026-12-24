@@ -1,4 +1,5 @@
-import { ArrowRight, Check, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
+import { StepBarCommon } from "@/components/common/StepBarCommon";
 import { LABELS } from "@/constants/labels";
 import { cn, formatDateOnly, formatDateTime } from "@/utils";
 import type { AdminRentalOrder } from "../types";
@@ -28,35 +29,15 @@ const ACTOR_TEXT: Record<NextStepActor, string> = {
   done: "text-surface-500",
 };
 
-/** Thanh các chặng của đơn thuê: đã qua, đang ở, còn lại. */
+/** Thanh các chặng của đơn thuê phía quản lý. */
 export function RentalProgress({ order }: { order: AdminRentalOrder }) {
-  const current = RENTAL_STAGES.indexOf(rentalStage(order));
-  const cancelled = order.status === "CANCELLED";
   return (
-    <ol className="flex flex-wrap items-center gap-x-1 gap-y-2 text-xs" aria-label={T.HEADING}>
-      {RENTAL_STAGES.map((stage, index) => {
-        const done = index < current || order.status === "COMPLETED";
-        const active = index === current && !done;
-        return (
-          <li key={stage} className="flex items-center gap-1" aria-current={active ? "step" : undefined}>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-2 py-0.5",
-                done && "bg-brand/10 text-brand",
-                active && (cancelled ? "bg-red-50 font-semibold text-red-700" : "bg-brand font-semibold text-white"),
-                !done && !active && "text-surface-400",
-              )}
-            >
-              {done ? <Check className="h-3 w-3" aria-hidden="true" /> : null}
-              {stage === "finish" && cancelled ? LABELS.rentalNextStep.STEPS.CANCELLED.title : T.STAGES[stage]}
-            </span>
-            {index < RENTAL_STAGES.length - 1 ? (
-              <ArrowRight className="h-3 w-3 text-surface-300" aria-hidden="true" />
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
+    <StepBarCommon
+      label={T.HEADING}
+      steps={RENTAL_STAGES.map((stage) => ({ key: stage, label: T.STAGES[stage] }))}
+      current={order.status === "COMPLETED" ? RENTAL_STAGES.length : RENTAL_STAGES.indexOf(rentalStage(order))}
+      cancelledLabel={order.status === "CANCELLED" ? T.STEPS.CANCELLED.title : undefined}
+    />
   );
 }
 

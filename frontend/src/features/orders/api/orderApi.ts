@@ -1,7 +1,8 @@
 import { API_ENDPOINTS } from "@/constants";
 import { httpClient } from "@/services/api";
 import type { CheckoutPayload } from "@/features/checkout/types";
-import type { CreateReturnRequestPayload, Order, UserReturnRequest } from "../types";
+import type { RefundAccount } from "@/types/refund";
+import type { CreateCancelRequestPayload, CreateReturnRequestPayload, Order, UserReturnRequest } from "../types";
 
 interface Page<T> {
   data: T[];
@@ -29,12 +30,16 @@ export const orderApi = {
     const { data } = await httpClient.get<Page<UserReturnRequest>>(API_ENDPOINTS.ORDERS.RETURNS, { params: { page, mine: true }, signal });
     return data;
   },
-  async createReturn(payload: CreateReturnRequestPayload) {
+  async createReturn(payload: CreateReturnRequestPayload | CreateCancelRequestPayload) {
     const { data } = await httpClient.post<UserReturnRequest>(API_ENDPOINTS.ORDERS.RETURNS, payload);
     return data;
   },
   async cancelReturn(returnId: string) {
     const { data } = await httpClient.patch<UserReturnRequest>(API_ENDPOINTS.ORDERS.RETURN_DETAIL(returnId), { status: "CANCELLED" });
+    return data;
+  },
+  async saveRefundAccount(returnId: string, account: RefundAccount) {
+    const { data } = await httpClient.put<UserReturnRequest>(API_ENDPOINTS.ORDERS.REFUND_ACCOUNT(returnId), account);
     return data;
   },
   async uploadReturnProof(file: File) {

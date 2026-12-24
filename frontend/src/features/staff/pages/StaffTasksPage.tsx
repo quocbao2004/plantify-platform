@@ -7,10 +7,9 @@ import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { LoadingOverlay } from "@/components/common/LoadingOverlay";
 import { EmptyState } from "@/components/common/EmptyState";
-import { ADMIN_SHIPMENT_STATUS_CONFIG } from "@/features/admin/constants/shipping";
+import { ADMIN_SHIPMENT_STATUS_CONFIG, shipmentCod } from "@/features/admin/constants/shipping";
 import { MAINTENANCE_STATUS_CONFIG } from "@/features/admin/constants/maintenance";
 import { AdminMaintenanceTask, AdminShipment } from "@/features/admin/types";
-import { formatCurrencyVND } from "@/utils";
 import {
   useAcceptShipment,
   useCompleteMaintenance,
@@ -187,7 +186,7 @@ export const StaffTasksPage: React.FC = () => {
                     </p>
                   ) : null}
                   <div className="flex items-center justify-between text-xs text-surface-500 pt-2 border-t border-surface-100">
-                    <span>COD: <strong className="text-brand">{formatCurrencyVND(Number(s.cod_amount) || 0)}</strong></span>
+                    <span>COD: <strong className="text-brand">{shipmentCod(s).expectedText}</strong></span>
                     <div className="flex items-center gap-2">
                       {s.status === "ASSIGNED" && !s.is_accepted && (
                         <ButtonCommon size="sm" variant="primary" disabled={isAccepting} onClick={() => acceptShipment(s.id)}>

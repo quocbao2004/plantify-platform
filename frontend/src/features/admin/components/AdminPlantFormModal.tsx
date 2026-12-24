@@ -35,6 +35,7 @@ import {
   variantRowsToPayload,
   type VariantRow,
 } from "./AdminPlantVariantsEditor";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface AdminPlantFormModalProps {
   plant: AdminPlant | null; // null means create mode, object means edit mode
@@ -132,7 +133,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
 
     try {
       const res = await adminPlantsApi.uploadImage(file);
-      const imageUrl = res.url || res.relative_url || "";
+      const imageUrl = res.relative_url || res.url || "";
       setFormData((prev) => ({ ...prev, primary_image: imageUrl }));
     } catch (err: any) {
       const msg = err?.response?.data?.error || MESSAGES.IMAGE_UPLOAD_FAILED;
@@ -407,7 +408,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
               {formData.primary_image ? (
                 <div className="relative w-28 h-28 rounded-lg overflow-hidden border border-surface-200 bg-surface-50 group">
                   <img
-                    src={formData.primary_image}
+                    src={mediaUrl(formData.primary_image)}
                     alt="Preview"
                     className="w-full h-full object-cover"
                     onError={() => setUploadError(MESSAGES.IMAGE_URL_INVALID)}
@@ -433,7 +434,7 @@ export const AdminPlantFormModal: React.FC<AdminPlantFormModalProps> = ({
                 <div className="relative flex items-center gap-4 p-3 rounded-xl border border-emerald-200 bg-emerald-50/40">
                   <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-surface-200 bg-surface-100 shrink-0 shadow-2xs">
                     <img
-                      src={formData.primary_image}
+                      src={mediaUrl(formData.primary_image)}
                       alt="Plant Preview"
                       className="w-full h-full object-cover"
                     />

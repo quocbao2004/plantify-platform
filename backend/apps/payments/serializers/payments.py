@@ -21,7 +21,8 @@ class RefundSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        # Trạng thái chỉ đổi qua payments.services.refunds, nơi đòi biên lai hoặc xác nhận của VNPay.
+        read_only_fields = ["id", "status", "processed_by", "processed_at", "created_at", "updated_at"]
 
 
 class TransactionSerializer(serializers.ModelSerializer):

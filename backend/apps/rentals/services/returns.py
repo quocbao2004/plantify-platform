@@ -9,13 +9,10 @@ from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
 from apps.payments.models import Refund, Transaction
-from apps.payments.providers.vnpay import vnpay_enabled
-from apps.payments.services.vnpay_refund import VNPayRefundUnavailable, request_vnpay_refund
+from apps.payments.services.refunds import clean_account_number, run_refund_action
 from apps.rentals.services.invoices import rent_owed as invoice_rent_owed
-from apps.rentals.constants.payments import VNPAY_UNAVAILABLE_ERROR
 from apps.rentals.constants.returns import (
     REFUND_ACCOUNT_LOCKED_ERROR,
-    REFUND_ACCOUNT_NUMBER_ERROR,
     BLOCK_COMPENSATION_OPEN,
     BLOCK_DAMAGE_REVIEW,
     BLOCK_NO_RETURN,
@@ -33,7 +30,6 @@ from apps.rentals.constants.returns import (
     RECALL_PHOTO_ERROR,
     RECALL_PLANTS_ERROR,
     RECALL_TOO_EARLY_ERROR,
-    RECEIPT_REQUIRED_ERROR,
     REFUND_REASON,
     REFUND_WITHIN_WORKDAYS,
     REPLACEMENT_CANCELLED_NOTE,
@@ -42,9 +38,6 @@ from apps.rentals.constants.returns import (
     SETTLEMENT_EXISTS_ERROR,
     SETTLEMENT_NOT_READY_ERROR,
     SHORTFALL_PAYMENT_DAYS,
-    VNPAY_REFUND_FAILED_ERROR,
-    VNPAY_REFUND_MESSAGES,
-    VNPAY_REFUND_UNREACHABLE_ERROR,
 )
 from apps.rentals.models import (
     DepositSettlement,
@@ -395,65 +388,29 @@ def create_settlement(contract: RentalContract, *, user, notes: str = "") -> Dep
     return settlement
 
 
-def _lock_refunding(settlement: DepositSettlement):
-    contract = settlement.contract
-    order = RentalOrder.objects.select_for_update().get(pk=contract.rental_order_id)
-    contract = RentalContract.objects.select_for_update().get(pk=contract.pk)
-    settlement = DepositSettlement.objects.select_for_update().get(pk=settlement.pk)
-    refund = Refund.objects.select_for_update().filter(pk=settlement.refund_id).first()
-    if settlement.status != SettlementStatus.REFUNDING or refund is None or refund.status != Refund.RefundStatus.PENDING:
-        raise ConflictError(NOT_REFUNDING_ERROR)
-    return settlement, refund, order, contract
+def run_settlement_refund(settlement: DepositSettlement, action: str, **options) -> None:
+    """BR-08: hoàn cọc qua VNPay hoặc chuyển khoản; tiền về thật rồi hợp đồng mới đóng."""
+    contract_id, order_id = settlement.contract_id, settlement.contract.rental_order_id
 
+    def lock() -> Refund:
+        # Giữ khóa trong lúc gọi VNPay để hai lần bấm không gửi hai lệnh hoàn.
+        RentalOrder.objects.select_for_update().get(pk=order_id)
+        RentalContract.objects.select_for_update().get(pk=contract_id)
+        locked = DepositSettlement.objects.select_for_update().get(pk=settlement.pk)
+        refund = Refund.objects.select_for_update().filter(pk=locked.refund_id).first()
+        if locked.status != SettlementStatus.REFUNDING or refund is None:
+            raise ConflictError(NOT_REFUNDING_ERROR)
+        return refund
 
-def _finish_refund(refund: Refund, *, user, method: str, notes: str = "", receipt: str = "", gateway=None):
-    refund.status = Refund.RefundStatus.COMPLETED
-    refund.method = method
-    refund.processed_by = user
-    refund.processed_at = timezone.now()
-    refund.notes = notes.strip()
-    refund.receipt_image = receipt
-    refund.gateway_response = gateway or {}
-    refund.save(update_fields=[
-        "status", "method", "processed_by", "processed_at", "notes", "receipt_image", "gateway_response", "updated_at"
-    ])
+    def on_change(refund: Refund) -> None:
+        current = DepositSettlement.objects.select_related("contract__rental_order").get(pk=settlement.pk)
+        if refund.status == Refund.RefundStatus.COMPLETED:
+            _close(current, current.contract.rental_order, current.contract)
+        elif refund.status == Refund.RefundStatus.APPROVED:
+            # VNPay không hoàn được khoản này.
+            ask_for_refund_account(current)
 
-
-@transaction.atomic
-def refund_via_vnpay(settlement: DepositSettlement, *, user, ip_address: str) -> DepositSettlement:
-    """BR-08: send the deposit back to the card or account that paid it."""
-    if not vnpay_enabled():
-        raise BusinessRuleError(VNPAY_UNAVAILABLE_ERROR)
-    # Giữ khóa trong lúc gọi VNPay để hai lần bấm không gửi hai lệnh hoàn.
-    settlement, refund, order, contract = _lock_refunding(settlement)
-    payment = refund.transaction
-    if payment.payment_method != Transaction.PaymentMethod.VNPAY or payment.status != Transaction.TransactionStatus.SUCCESS:
-        raise BusinessRuleError(NO_DEPOSIT_PAYMENT_ERROR)
-    try:
-        result = request_vnpay_refund(
-            payment, refund.amount, created_by=getattr(user, "email", "") or "plantify", ip_address=ip_address
-        )
-    except VNPayRefundUnavailable:
-        logger.warning("VNPay refund unreachable for %s", refund.refund_code, exc_info=True)
-        raise BusinessRuleError(VNPAY_REFUND_UNREACHABLE_ERROR)
-    if not result.ok:
-        message = VNPAY_REFUND_MESSAGES.get(result.code) or result.message or VNPAY_REFUND_MESSAGES["99"]
-        raise BusinessRuleError(VNPAY_REFUND_FAILED_ERROR.format(code=result.code, message=message))
-    _finish_refund(refund, user=user, method=Refund.RefundMethod.VNPAY, gateway=result.data)
-    _close(settlement, order, contract)
-    return settlement
-
-
-@transaction.atomic
-def refund_manually(settlement: DepositSettlement, *, user, receipt_image: str, notes: str = "") -> DepositSettlement:
-    """Khi VNPay không hoàn được: quản lý chuyển khoản rồi tải biên lai lên."""
-    receipt_image = (receipt_image or "").strip()
-    if not receipt_image:
-        raise BusinessRuleError(RECEIPT_REQUIRED_ERROR)
-    settlement, refund, order, contract = _lock_refunding(settlement)
-    _finish_refund(refund, user=user, method=Refund.RefundMethod.BANK_TRANSFER, notes=notes, receipt=receipt_image)
-    _close(settlement, order, contract)
-    return settlement
+    run_refund_action(lock, action, on_change=on_change, **options)
 
 
 @transaction.atomic
@@ -464,9 +421,7 @@ def update_refund_account(
     settlement = DepositSettlement.objects.select_for_update().filter(contract=contract).first()
     if settlement is None or settlement.status != SettlementStatus.REFUNDING:
         raise ConflictError(REFUND_ACCOUNT_LOCKED_ERROR)
-    account_number = "".join(account_number.split())
-    if not account_number.isdigit() or not 6 <= len(account_number) <= 20:
-        raise BusinessRuleError(REFUND_ACCOUNT_NUMBER_ERROR)
+    account_number = clean_account_number(account_number)
     settlement.refund_bank_name = bank_name.strip()
     settlement.refund_account_number = account_number
     settlement.refund_account_holder = " ".join(account_holder.split()).upper()

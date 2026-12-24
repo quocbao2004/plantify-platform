@@ -191,3 +191,14 @@ class ShipmentAutoAssignTests(TestCase):
             returned_emails,
             {"shipper-q1@plantify.vn", "shipper-q7@plantify.vn"},
         )
+
+    def test_closing_an_order_records_the_delivery_milestone(self):
+        for new_status, kind in (("COMPLETED", "DELIVERED"), ("CANCELLED", "CANCELLED")):
+            with self.subTest(new_status):
+                order = self._create_processing_checkout_order("12 Lê Lợi, Quận 1, TP. Hồ Chí Minh")
+                self.assertTrue(update_order_status(order.pk, PurchaseOrder.OrderStatus.DELIVERING))
+                self.assertTrue(update_order_status(order.pk, new_status))
+                shipment = ShipPlants.objects.get(purchase_order=order)
+                self.assertEqual(shipment.status, kind)
+                self.assertEqual(shipment.events.filter(kind=kind).count(), 1)
+                self.assertEqual(shipment.confirmed_date is not None, kind == "DELIVERED")

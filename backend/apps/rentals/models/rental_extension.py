@@ -10,10 +10,10 @@ class RentalExtension(UUIDTimeStampedModel):
     """Yêu cầu gia hạn hợp đồng (BR-21): khách gửi, quản lý duyệt, khách trả tiền kỳ mới qua VNPay."""
 
     class Status(models.TextChoices):
-        PENDING = "PENDING", "Chờ duyệt gia hạn"
-        APPROVED = "APPROVED", "Đã duyệt, chờ thanh toán"
+        PENDING = "PENDING", "Chờ duyệt"
+        APPROVED = "APPROVED", "Chờ thanh toán"
         PAID = "PAID", "Đã gia hạn"
-        REJECTED = "REJECTED", "Từ chối gia hạn"
+        REJECTED = "REJECTED", "Đã từ chối"
         EXPIRED = "EXPIRED", "Quá hạn thanh toán"
 
     contract = models.ForeignKey(

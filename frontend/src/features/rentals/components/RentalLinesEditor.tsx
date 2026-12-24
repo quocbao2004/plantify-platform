@@ -10,6 +10,7 @@ import { productsApi } from "@/features/catalog/api/productsApi";
 import type { Product, ProductVariant } from "@/features/catalog/types";
 import { MAX_RENTAL_LINES, MAX_RENTAL_QUANTITY } from "../constants";
 import type { RentalQuote } from "../types";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.rentals;
 
@@ -61,7 +62,7 @@ export function RentalLinesEditor({ lines, onChange, quoteItems }: RentalLinesEd
               className="flex flex-wrap items-start gap-3 rounded-xl border border-surface-200 p-3 sm:flex-nowrap"
             >
               {line.image ? (
-                <img src={line.image} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-surface-200 object-cover" />
+                <img src={mediaUrl(line.image)} alt="" className="h-14 w-14 shrink-0 rounded-lg border border-surface-200 object-cover" />
               ) : (
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-brand">
                   <Sprout className="h-5 w-5" aria-hidden="true" />
@@ -164,7 +165,7 @@ function RentalPlantPicker({ chosen, onPick }: RentalPlantPickerProps) {
           {rows.map(({ product, variants }) => (
             <li key={product.id} className="flex items-start gap-3 py-3">
               {product.primary_image ? (
-                <img src={product.primary_image} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-surface-200 object-cover" />
+                <img src={mediaUrl(product.primary_image)} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-surface-200 object-cover" />
               ) : (
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-surface-200 bg-surface-50 text-brand">
                   <Sprout className="h-5 w-5" aria-hidden="true" />

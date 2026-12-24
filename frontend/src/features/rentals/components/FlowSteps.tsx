@@ -26,7 +26,7 @@ export function FlowSteps({ steps, label = T.HEADING }: { steps: FlowStep[]; lab
               className={cn(
                 "relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
                 step.state === "done" && "bg-brand text-white",
-                step.state === "current" && "bg-amber-100 text-amber-800 ring-2 ring-amber-300",
+                step.state === "current" && "bg-brand/10 text-brand ring-2 ring-brand/50",
                 step.state === "upcoming" && "bg-surface-100 text-surface-500",
                 skipped && "bg-surface-50 text-surface-300",
               )}
@@ -46,7 +46,7 @@ export function FlowSteps({ steps, label = T.HEADING }: { steps: FlowStep[]; lab
                 <span
                   className={cn(
                     "ml-2 rounded-full px-1.5 py-px text-[10px] font-medium no-underline",
-                    step.state === "current" ? "bg-amber-100 text-amber-800" : "bg-surface-100 text-surface-500",
+                    step.state === "current" ? "bg-brand/10 text-brand" : "bg-surface-100 text-surface-500",
                   )}
                 >
                   {skipped ? T.SKIPPED : T.ROLES[step.role]}

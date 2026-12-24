@@ -9,10 +9,10 @@ class PurchaseOrder(UUIDTimeStampedModel):
     """
     class OrderStatus(models.TextChoices):
         PENDING = "PENDING", "Chờ xử lý"
-        PAID = "PAID", "Đã thanh toán"
-        PROCESSING = "PROCESSING", "Đang xử lý đóng gói"
-        DELIVERING = "DELIVERING", "Đang giao hàng"
-        COMPLETED = "COMPLETED", "Đã hoàn thành"
+        PAID = "PAID", "Đang chuẩn bị"
+        PROCESSING = "PROCESSING", "Đang chuẩn bị"
+        DELIVERING = "DELIVERING", "Đang giao"
+        COMPLETED = "COMPLETED", "Hoàn thành"
         CANCELLED = "CANCELLED", "Đã hủy"
 
     user = models.ForeignKey(
@@ -55,6 +55,12 @@ class PurchaseOrder(UUIDTimeStampedModel):
         constraints = [
             models.UniqueConstraint(fields=["user", "checkout_key"], name="unique_user_checkout_key"),
         ]
+
+    def pending_cancel_requests(self):
+        return self.return_requests.filter(request_type="CANCEL_ORDER", status="PENDING")
+
+    def has_pending_cancel_request(self):
+        return self.pending_cancel_requests().exists()
 
     def __str__(self):
         return f"{self.order_code} - {self.recipient_name} ({self.get_status_display()})"

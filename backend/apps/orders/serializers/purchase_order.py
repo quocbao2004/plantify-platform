@@ -1,10 +1,12 @@
 from rest_framework import serializers
 from django.utils import timezone
-from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
+from apps.orders.models import PurchaseOrder, PurchaseOrderDetail, ReturnRequest
+from apps.orders.services.cancel_request import cancel_refund
 from apps.catalog.serializers import PlantsDetailSerializer
 from apps.catalog.serializers.plants import primary_media_url
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import vnpay_enabled
+from apps.payments.serializers.refunds import refund_summary
 from apps.payments.services.vnpay import purchase_deadline, purchase_payment
 from apps.rentals.serializers.shipment_history import shipment_history
 
@@ -50,6 +52,8 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
     shipper_name = serializers.SerializerMethodField()
     shipper_phone = serializers.SerializerMethodField()
     delivery_history = serializers.SerializerMethodField()
+    cancel_request = serializers.SerializerMethodField()
+    can_request_cancel = serializers.SerializerMethodField()
 
     def get_payment(self, order):
         payment = purchase_payment(order)
@@ -90,6 +94,8 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "shipper_name",
             "shipper_phone",
             "delivery_history",
+            "cancel_request",
+            "can_request_cancel",
             "notes",
             "items_count",
             "details",
@@ -97,6 +103,34 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "order_code", "created_at", "updated_at"]
+
+    def _cancel_request(self, obj):
+        """Yêu cầu hủy đơn mới nhất mà khách chưa rút lại."""
+        requests = [
+            item for item in obj.return_requests.all()
+            if item.request_type == ReturnRequest.ReturnType.CANCEL_ORDER
+            and item.status != ReturnRequest.ReturnStatus.CANCELLED
+        ]
+        return max(requests, key=lambda item: item.created_at, default=None)
+
+    def get_cancel_request(self, obj):
+        item = self._cancel_request(obj)
+        return item and {
+            "id": str(item.pk),
+            "status": item.status,
+            "reason_display": item.get_reason_display(),
+            "refund_amount": str(item.refund_amount),
+            "admin_notes": item.admin_notes,
+            "refund": refund_summary(cancel_refund(item, obj)),
+        }
+
+    def get_can_request_cancel(self, obj):
+        item = self._cancel_request(obj)
+        return (
+            obj.checkout_key is not None
+            and obj.status in (PurchaseOrder.OrderStatus.PAID, PurchaseOrder.OrderStatus.PROCESSING)
+            and (item is None or item.status != ReturnRequest.ReturnStatus.PENDING)
+        )
 
     def get_items_count(self, obj):
         if hasattr(obj, "details"):

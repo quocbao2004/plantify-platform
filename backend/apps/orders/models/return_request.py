@@ -14,20 +14,24 @@ class ReturnRequest(UUIDTimeStampedModel):
         EXCHANGE = "EXCHANGE", "Đổi cây mới"
         REFUND = "REFUND", "Hoàn tiền"
         CARE_SUPPORT = "CARE_SUPPORT", "Hỗ trợ chăm sóc & phục hồi"
+        CANCEL_ORDER = "CANCEL_ORDER", "Hủy đơn hàng"
 
     class ReturnReason(models.TextChoices):
         DAMAGED_TRANSIT = "DAMAGED_TRANSIT", "Gãy cành / Hư hỏng do vận chuyển"
         WRONG_ITEM = "WRONG_ITEM", "Giao sai cây hoặc sai kích thước"
         DISEASE_14D = "DISEASE_14D", "Cây chết / ủ bệnh trong 14 ngày bảo hành"
         NOT_AS_DESCRIBED = "NOT_AS_DESCRIBED", "Cây khác xa so với mô tả / hình ảnh"
+        CHANGED_MIND = "CHANGED_MIND", "Đổi ý, không muốn mua nữa"
+        ORDERED_WRONG = "ORDERED_WRONG", "Đặt nhầm cây, số lượng hoặc địa chỉ"
+        WAITED_TOO_LONG = "WAITED_TOO_LONG", "Chờ giao quá lâu"
         OTHER = "OTHER", "Lý do khác"
 
     class ReturnStatus(models.TextChoices):
         PENDING = "PENDING", "Chờ xét duyệt"
-        APPROVED = "APPROVED", "Đã duyệt - Đang xử lý"
-        REJECTED = "REJECTED", "Từ chối yêu cầu"
-        COMPLETED = "COMPLETED", "Đã hoàn tất"
-        CANCELLED = "CANCELLED", "Khách đã hủy"
+        APPROVED = "APPROVED", "Đã duyệt, đang xử lý"
+        REJECTED = "REJECTED", "Đã từ chối"
+        COMPLETED = "COMPLETED", "Hoàn thành"
+        CANCELLED = "CANCELLED", "Đã hủy"
 
     return_code = models.CharField(
         max_length=50,
