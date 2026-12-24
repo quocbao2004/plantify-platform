@@ -56,8 +56,9 @@ export function Header() {
       location.pathname.startsWith(`${APP_ROUTES.CATALOG}/`)) &&
     !isAccessoriesActive;
   const isCareActive =
-    location.pathname === APP_ROUTES.HOME && location.hash === APP_ROUTES.PLANT_CARE_HASH;
-  const isHomeActive = location.pathname === APP_ROUTES.HOME && !isCareActive;
+    location.pathname === APP_ROUTES.PLANT_CARE ||
+    (location.pathname === APP_ROUTES.HOME && location.hash === APP_ROUTES.PLANT_CARE_HASH);
+  const isHomeActive = location.pathname === APP_ROUTES.HOME && location.hash !== APP_ROUTES.PLANT_CARE_HASH;
   const isConsultActive = location.pathname === APP_ROUTES.CONSULT;
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
@@ -107,7 +108,7 @@ export function Header() {
               {LABELS.navigation.ACCESSORIES}
             </LinkCommon>
             <LinkCommon
-              href={APP_ROUTES.PLANT_CARE_ANCHOR}
+              to={APP_ROUTES.PLANT_CARE}
               aria-current={isCareActive ? "page" : undefined}
             >
               {LABELS.navigation.CARE}
@@ -292,7 +293,7 @@ export function Header() {
               {LABELS.navigation.ACCESSORIES}
             </LinkCommon>
             <LinkCommon
-              href={APP_ROUTES.PLANT_CARE_ANCHOR}
+              to={APP_ROUTES.PLANT_CARE}
               aria-current={isCareActive ? "page" : undefined}
             >
               {LABELS.navigation.CARE}
