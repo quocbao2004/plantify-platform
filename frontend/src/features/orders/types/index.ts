@@ -31,6 +31,7 @@ export interface Order extends BaseEntity {
     method: string;
     status: "PENDING" | "SUCCESS" | "FAILED" | "CANCELLED";
     can_resume: boolean;
+    can_switch_to_cod?: boolean;
     expired: boolean;
   } | null;
   payment_url?: string;

@@ -2,6 +2,7 @@ from django.urls import path
 from apps.payments.services.refunds import ACTIONS as REFUND_ACTIONS
 from apps.orders.views import (
     CustomerCancelOrderView,
+    CustomerSwitchToCodView,
     PurchaseOrderListCreateView,
     PurchaseOrderDetailView,
     PurchaseOrderDetailItemListCreateView,
@@ -31,6 +32,7 @@ urlpatterns = [
     path("purchase-orders/", PurchaseOrderListCreateView.as_view(), name="purchase-order-list"),
     path("purchase-orders/<uuid:pk>/", PurchaseOrderDetailView.as_view(), name="purchase-order-detail"),
     path("purchase-orders/<uuid:pk>/cancel/", CustomerCancelOrderView.as_view(), name="purchase-order-cancel"),
+    path("purchase-orders/<uuid:pk>/switch-to-cod/", CustomerSwitchToCodView.as_view(), name="purchase-order-switch-cod"),
     path("purchase-orders/<uuid:pk>/delivery/confirm/", PurchaseDeliveryConfirmView.as_view(), name="purchase-delivery-confirm"),
     path("purchase-orders/<uuid:pk>/delivery/support/", DeliverySupportView.as_view(), {"order_kind": "purchase"}, name="purchase-delivery-support"),
     path("purchase-order-details/", PurchaseOrderDetailItemListCreateView.as_view(), name="purchase-order-detail-items"),

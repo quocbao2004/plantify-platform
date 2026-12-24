@@ -1,5 +1,6 @@
 from .purchase_order import (
     CustomerCancelOrderView,
+    CustomerSwitchToCodView,
     PurchaseOrderListCreateView,
     PurchaseOrderDetailView,
     PurchaseOrderDetailItemListCreateView,
@@ -23,6 +24,7 @@ from .shipment import (
 
 __all__ = [
     "CustomerCancelOrderView",
+    "CustomerSwitchToCodView",
     "PurchaseOrderListCreateView",
     "PurchaseOrderDetailView",
     "PurchaseOrderDetailItemListCreateView",

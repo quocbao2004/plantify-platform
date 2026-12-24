@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
+  Banknote,
   ClipboardList,
   RotateCcw,
   Sprout,
@@ -56,6 +57,7 @@ export function OrderListPage() {
   );
   const [page, setPage] = useState(1);
   const [cancelTargetOrder, setCancelTargetOrder] = useState<Order | null>(null);
+  const [switchCodOrder, setSwitchCodOrder] = useState<Order | null>(null);
   const [cancelRequestOrder, setCancelRequestOrder] = useState<Order | null>(null);
   const [returnTargetOrder, setReturnTargetOrder] = useState<Order | null>(null);
 
@@ -93,6 +95,18 @@ export function OrderListPage() {
       void orders.refetch();
     },
     meta: { silentError: true },
+  });
+
+  const switchToCodMutation = useMutation({
+    mutationFn: orderApi.switchToCod,
+    onSuccess: () => {
+      setSwitchCodOrder(null);
+      void queryClient.invalidateQueries({ queryKey: ["orders"] });
+    },
+    meta: {
+      successMessage: MESSAGES.ORDER_SWITCH_COD_SUCCESS,
+      errorMessage: MESSAGES.ORDER_SWITCH_COD_ERROR,
+    },
   });
 
   const cancelOrderMutation = useMutation({
@@ -416,8 +430,20 @@ export function OrderListPage() {
                   )}
 
                   {/* Footer Actions */}
-                  {(order.payment?.can_resume || canCancel || order.can_request_cancel || canReturn) && (
+                  {(order.payment?.can_resume || order.payment?.can_switch_to_cod || canCancel || order.can_request_cancel || canReturn) && (
                     <div className="pt-3 border-t border-surface-100 flex flex-wrap items-center justify-end gap-2">
+                      {order.payment?.can_switch_to_cod && (
+                        <ButtonCommon
+                          size="sm"
+                          variant="outline"
+                          disabled={switchToCodMutation.isPending}
+                          onClick={() => setSwitchCodOrder(order)}
+                        >
+                          <Banknote className="w-3.5 h-3.5" />
+                          {LABELS.orders.SWITCH_COD_ACTION}
+                        </ButtonCommon>
+                      )}
+
                       {order.payment?.can_resume && (
                         <ButtonCommon
                           size="sm"
@@ -533,6 +559,48 @@ export function OrderListPage() {
               }}
             >
               {LABELS.orders.CANCEL_CONFIRM}
+            </ButtonCommon>
+          </div>
+        </div>
+      </ModalCommon>
+
+      <ModalCommon
+        open={Boolean(switchCodOrder)}
+        onClose={() => {
+          if (!switchToCodMutation.isPending) setSwitchCodOrder(null);
+        }}
+        title={LABELS.orders.SWITCH_COD_TITLE}
+        className="max-w-md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-surface-600">
+            {switchCodOrder
+              ? LABELS.orders.SWITCH_COD_CONFIRM_TEXT(
+                  formatShortOrderCode(switchCodOrder.order_code),
+                  formatCurrencyVND(Number(switchCodOrder.total_amount))
+                )
+              : ""}
+          </p>
+          <div className="flex justify-end gap-2">
+            <ButtonCommon
+              variant="outline"
+              size="sm"
+              onClick={() => setSwitchCodOrder(null)}
+              disabled={switchToCodMutation.isPending}
+            >
+              {LABELS.orders.SWITCH_COD_DISMISS}
+            </ButtonCommon>
+            <ButtonCommon
+              variant="primary"
+              size="sm"
+              isLoading={switchToCodMutation.isPending}
+              onClick={() => {
+                if (switchCodOrder) {
+                  switchToCodMutation.mutate(switchCodOrder.id);
+                }
+              }}
+            >
+              {LABELS.orders.SWITCH_COD_CONFIRM}
             </ButtonCommon>
           </div>
         </div>

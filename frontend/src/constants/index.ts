@@ -76,6 +76,7 @@ export const API_ENDPOINTS = {
     CHECKOUT: "/orders/checkout/",
     ORDERS: "/orders/purchase-orders/",
     CANCEL: (id: string) => `/orders/purchase-orders/${id}/cancel/`,
+    SWITCH_TO_COD: (id: string) => `/orders/purchase-orders/${id}/switch-to-cod/`,
     RETURNS: "/orders/return-requests/",
     RETURN_DETAIL: (id: string) => `/orders/return-requests/${id}/`,
     REFUND_ACCOUNT: (id: string) => `/orders/return-requests/${id}/refund-account/`,

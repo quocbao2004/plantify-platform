@@ -209,3 +209,25 @@ class FirstPaymentTests(RentalApiTestCase):
         order.refresh_from_db()
         self.assertEqual(order.status, RentalOrder.RentalStatus.CONTRACT_SIGNED)
         self.assertGreaterEqual(order.payment_deadline, before + timedelta(hours=48))
+
+    def test_choose_cod_after_opening_vnpay_cancels_pending_vnpay(self):
+        order = self.signed_order()
+        pay_res = self.pay(order)
+        self.assertEqual(pay_res.status_code, 200)
+        vnpay_tx = Transaction.objects.get(
+            rental_contract=order.contract,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+        )
+        self.assertEqual(vnpay_tx.status, Transaction.TransactionStatus.PENDING)
+
+        cod_res = self.client.post(self.url("rental-order-cod", order.pk))
+        self.assertEqual(cod_res.status_code, 200)
+        vnpay_tx.refresh_from_db()
+        self.assertEqual(vnpay_tx.status, Transaction.TransactionStatus.CANCELLED)
+        cod_tx = Transaction.objects.get(
+            rental_contract=order.contract,
+            payment_method=Transaction.PaymentMethod.CASH,
+        )
+        self.assertEqual(cod_tx.status, Transaction.TransactionStatus.PENDING)
+        order.refresh_from_db()
+        self.assertEqual(order.status, RentalOrder.RentalStatus.PAID)

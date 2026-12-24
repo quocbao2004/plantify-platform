@@ -116,8 +116,19 @@ def choose_cod(order: RentalOrder) -> RentalOrder:
             raise ConflictError(PAYMENT_DONE_ERROR)
         if order.status != RentalStatus.CONTRACT_SIGNED or not hasattr(order, "contract"):
             raise ConflictError(PAYMENT_NOT_DUE_ERROR)
+        if order.contract.transactions.filter(
+            transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT,
+            status=Transaction.TransactionStatus.SUCCESS,
+        ).exists():
+            raise ConflictError(PAYMENT_DONE_ERROR)
         if order.payment_deadline and order.payment_deadline <= timezone.now():
             raise ConflictError(PAYMENT_EXPIRED_ERROR)
+        # Cancel any open VNPay deposit attempts before switching to COD.
+        order.contract.transactions.filter(
+            transaction_type=Transaction.TransactionType.RENTAL_DEPOSIT,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+            status=Transaction.TransactionStatus.PENDING,
+        ).update(status=Transaction.TransactionStatus.CANCELLED, updated_at=timezone.now())
         Transaction.objects.create(
             user=order.user,
             rental_contract=order.contract,

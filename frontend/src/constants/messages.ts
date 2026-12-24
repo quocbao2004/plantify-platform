@@ -50,6 +50,8 @@ export const MESSAGES = {
   ORDER_DETAIL_FETCH_ERROR: "Không thể lấy thông tin chi tiết đơn hàng. Vui lòng thử lại sau.",
   ORDER_CANCELLED_SUCCESS: "Đã hủy đơn hàng thành công.",
   ORDER_CANCEL_ERROR: "Không thể hủy đơn hàng này. Vui lòng thử lại sau.",
+  ORDER_SWITCH_COD_SUCCESS: "Đã chuyển sang thanh toán khi nhận hàng (COD).",
+  ORDER_SWITCH_COD_ERROR: "Không thể chuyển sang thanh toán COD. Vui lòng thử lại sau.",
   CANCEL_REQUEST_SENT: "Đã gửi yêu cầu hủy đơn, cửa hàng sẽ phản hồi sớm.",
   CANCEL_REQUEST_ERROR: "Không thể gửi yêu cầu hủy đơn. Vui lòng tải lại trang và thử lại.",
   RETURN_CREATED_SUCCESS: "Đã gửi yêu cầu đổi / trả cây thành công.",

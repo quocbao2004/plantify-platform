@@ -71,6 +71,9 @@ class PurchaseOrderSerializer(serializers.ModelSerializer):
             "can_resume": (
                 unpaid_vnpay and not expired and order.status == PurchaseOrder.OrderStatus.PENDING and vnpay_enabled()
             ),
+            "can_switch_to_cod": (
+                unpaid_vnpay and not expired and order.status == PurchaseOrder.OrderStatus.PENDING
+            ),
             "expired": unpaid_vnpay and payment.status == Transaction.TransactionStatus.PENDING and expired,
         }
 

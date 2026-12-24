@@ -163,3 +163,48 @@ class CheckoutTests(TestCase):
         self.assertEqual(order.transactions.get().status, Transaction.TransactionStatus.PENDING)
         self.assertTrue(update_order_status(order.pk, status.COMPLETED))
         self.assertEqual(order.transactions.get().status, Transaction.TransactionStatus.SUCCESS)
+
+    @override_settings(VNPAY_TMN_CODE="TEST", VNPAY_HASH_SECRET="SECRET")
+    def test_customer_switches_unpaid_vnpay_order_to_cod(self):
+        self.payload["payment_method"] = "VNPAY"
+        created = self.place_order()
+        self.assertEqual(created.status_code, 201)
+        order_id = created.data["id"]
+        self.assertEqual(created.data["payment"]["method"], Transaction.PaymentMethod.VNPAY)
+        self.assertTrue(created.data["payment"]["can_switch_to_cod"])
+
+        url = reverse("api_v1:orders:purchase-order-switch-cod", args=[order_id])
+        self.client.force_authenticate(self.other_buyer)
+        self.assertEqual(self.client.post(url).status_code, 404)
+
+        self.client.force_authenticate(self.buyer)
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], PurchaseOrder.OrderStatus.PENDING)
+        self.assertEqual(response.data["payment"]["method"], Transaction.PaymentMethod.CASH)
+        self.assertEqual(response.data["payment"]["status"], Transaction.TransactionStatus.PENDING)
+        self.assertFalse(response.data["payment"]["can_switch_to_cod"])
+
+        order = PurchaseOrder.objects.get(pk=order_id)
+        self.assertEqual(
+            order.transactions.filter(payment_method=Transaction.PaymentMethod.VNPAY).get().status,
+            Transaction.TransactionStatus.CANCELLED,
+        )
+        self.assertEqual(
+            order.transactions.filter(payment_method=Transaction.PaymentMethod.CASH).get().status,
+            Transaction.TransactionStatus.PENDING,
+        )
+        # Switching a COD order again is rejected.
+        self.assertEqual(self.client.post(url).status_code, 409)
+
+    @override_settings(VNPAY_TMN_CODE="TEST", VNPAY_HASH_SECRET="SECRET")
+    def test_cannot_switch_paid_vnpay_order_to_cod(self):
+        self.payload["payment_method"] = "VNPAY"
+        created = self.place_order()
+        order = PurchaseOrder.objects.get(pk=created.data["id"])
+        order.transactions.update(status=Transaction.TransactionStatus.SUCCESS)
+        order.status = PurchaseOrder.OrderStatus.PAID
+        order.save(update_fields=["status"])
+
+        url = reverse("api_v1:orders:purchase-order-switch-cod", args=[order.pk])
+        self.assertEqual(self.client.post(url).status_code, 409)

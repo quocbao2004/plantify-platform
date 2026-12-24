@@ -26,6 +26,10 @@ export const orderApi = {
     const { data } = await httpClient.post<Order>(API_ENDPOINTS.ORDERS.CANCEL(orderId));
     return data;
   },
+  async switchToCod(orderId: string) {
+    const { data } = await httpClient.post<Order>(API_ENDPOINTS.ORDERS.SWITCH_TO_COD(orderId));
+    return data;
+  },
   async listReturns(page: number, signal?: AbortSignal) {
     const { data } = await httpClient.get<Page<UserReturnRequest>>(API_ENDPOINTS.ORDERS.RETURNS, { params: { page, mine: true }, signal });
     return data;
