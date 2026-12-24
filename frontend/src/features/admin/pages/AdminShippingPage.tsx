@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import {
+  CalendarClock,
   Truck,
   Clock,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   Package,
   Sparkles,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { RowActionsCommon } from "@/components/common/RowActionsCommon";
@@ -41,6 +43,7 @@ import { AdminShipmentAssignModal } from "../components/AdminShipmentAssignModal
 import { AdminShipmentConfirmModal } from "../components/AdminShipmentConfirmModal";
 
 export const AdminShippingPage: React.FC = () => {
+  const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [shipperFilter, setShipperFilter] = useState<string>("ALL");
@@ -234,9 +237,15 @@ export const AdminShippingPage: React.FC = () => {
         key: "cod_collected",
         header: LABELS.admin.SHIPPING_COL_COD_COLLECTED,
         align: "right",
-        render: (row) => (
-          <span className="font-bold text-brand font-mono text-xs">{shipmentCod(row).collectedText}</span>
-        ),
+        render: (row) => {
+          const cod = shipmentCod(row);
+          return (
+            <div className="space-y-0.5 whitespace-nowrap">
+              <span className="block font-bold text-brand font-mono text-xs">{cod.collectedText}</span>
+              {cod.pendingText && <span className="block text-[11px] text-amber-700">{cod.pendingText}</span>}
+            </div>
+          );
+        },
       },
       {
         key: "status",
@@ -249,15 +258,22 @@ export const AdminShippingPage: React.FC = () => {
             dotColor: "bg-surface-400",
           };
           return (
-            <BadgeCommon
-              variant={config.variant}
-              size="sm"
-              dot
-              dotColor={config.dotColor}
-            >
-              {row.status === ADMIN_SHIPMENT_STATUS.ASSIGNED && row.is_accepted
-                ? LABELS.admin.SHIPPING_STATUS_ACCEPTED : config.label}
-            </BadgeCommon>
+            <div className="space-y-1">
+              <BadgeCommon
+                variant={config.variant}
+                size="sm"
+                dot
+                dotColor={config.dotColor}
+              >
+                {row.status === ADMIN_SHIPMENT_STATUS.ASSIGNED && row.is_accepted
+                  ? LABELS.admin.SHIPPING_STATUS_ACCEPTED : config.label}
+              </BadgeCommon>
+              {row.redeliver_order ? (
+                <span className="block text-[11px] font-medium text-amber-700">
+                  {LABELS.admin.SHIPPING_NEEDS_REDELIVERY}
+                </span>
+              ) : null}
+            </div>
           );
         },
       },
@@ -282,6 +298,16 @@ export const AdminShippingPage: React.FC = () => {
                   icon: Eye,
                   onClick: () => setSelectedDetail(row),
                 },
+                ...(row.redeliver_order
+                  ? [
+                      {
+                        key: "redeliver",
+                        label: LABELS.admin.SHIPPING_ACTION_REDELIVER,
+                        icon: CalendarClock,
+                        onClick: () => navigate(`/admin/rentals?open=${row.redeliver_order}`),
+                      },
+                    ]
+                  : []),
                 {
                   key: "assign",
                   label: row.status === ADMIN_SHIPMENT_STATUS.ASSIGNED
@@ -303,7 +329,7 @@ export const AdminShippingPage: React.FC = () => {
         },
       },
     ],
-    []
+    [navigate]
   );
 
   return (

@@ -61,6 +61,7 @@ class ShipmentListCreateView(generics.ListCreateAPIView):
                 Q(ship_code__icontains=search)
                 | Q(purchase_order__order_code__icontains=search)
                 | Q(rental_contract__contract_code__icontains=search)
+                | Q(rental_contract__rental_order__order_code__icontains=search)
                 | Q(recipient_name__icontains=search)
                 | Q(recipient_phone__icontains=search)
                 | Q(delivery_address__icontains=search)

@@ -1,4 +1,5 @@
 """Deliveries the customer did not receive: book again, then cancel and refund (BR-25, section 4.7)."""
+import logging
 import secrets
 from datetime import date, timedelta
 
@@ -6,7 +7,10 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
+from apps.notifications import messages as N
+from apps.notifications.services import notify, notify_admins
 from apps.payments.models import Refund, Transaction
+from apps.rentals.constants.assignment import DeliverySlot
 from apps.rentals.constants.delivery_failure import (
     FAILURE_NOT_ALLOWED_ERROR,
     FAILURE_NOTE,
@@ -25,6 +29,8 @@ from apps.rentals.services.first_payment import cancel_cod, first_payment_for
 from apps.rentals.services.handover import HANDOVER_SHIPMENT, _lock
 from apps.rentals.services.rental_requests import to_dong
 from config.exceptions import BusinessRuleError, ConflictError
+
+logger = logging.getLogger("plantify")
 
 RentalStatus = RentalOrder.RentalStatus
 ShipStatus = ShipPlants.ShipStatus
@@ -70,8 +76,13 @@ def order_refund(order: RentalOrder) -> Refund | None:
 
 
 @transaction.atomic
-def report_failed_delivery(shipment: ShipPlants, *, user, reason: str, note: str = "") -> RentalOrder:
-    """The delivery staff could not hand the plants over; the third failure cancels the order."""
+def report_failed_delivery(
+    shipment: ShipPlants, *, user, reason: str, note: str = "", next_date: date | None = None
+) -> RentalOrder:
+    """The delivery staff could not hand the plants over; the shop books again by itself.
+
+    `next_date` is the day the customer asked for. The third failure cancels the order.
+    """
     note = note.strip()
     if reason == FailureReason.OTHER and not note:
         raise BusinessRuleError(FAILURE_NOTE_REQUIRED_ERROR)
@@ -90,9 +101,54 @@ def report_failed_delivery(shipment: ShipPlants, *, user, reason: str, note: str
     if order.failed_deliveries > MAX_REDELIVERIES:
         _cancel_undeliverable(order, user=user)
     else:
-        # Cây vẫn giữ cho đơn; admin hẹn lại ngày giao bằng màn gán cây.
+        # Cây vẫn giữ cho đơn, hệ thống hẹn ngay chuyến mới.
         order.save(update_fields=["failed_deliveries", "last_failure_reason", "updated_at"])
+        rebooked = _rebook(order, shipment, reason=reason, next_date=next_date)
+        day = f"{timezone.localdate(rebooked.scheduled_date):%d/%m/%Y}" if rebooked else ""
+        notify_admins(
+            kind="RENTAL_DELIVERY_FAILED",
+            title=N.RENTAL_DELIVERY_FAILED(code=order.order_code, count=order.failed_deliveries),
+            body=(N.RENTAL_REBOOKED if rebooked else N.RENTAL_REBOOK_NEEDED)(
+                reason=order.last_failure_reason, day=day
+            ),
+            link=f"/admin/rentals?open={order.pk}",
+        )
+        notify(
+            order.user,
+            kind="RENTAL_DELIVERY_FAILED",
+            title=N.RENTAL_DELIVERY_FAILED_CUSTOMER(code=order.order_code),
+            body=(N.RENTAL_REBOOKED_CUSTOMER if rebooked else N.RENTAL_REBOOK_NEEDED_CUSTOMER)(
+                reason=order.last_failure_reason, day=day
+            ),
+            link="/orders?tab=RENTALS",
+        )
     return order
+
+
+def _rebook(order: RentalOrder, failed: ShipPlants, *, reason: str, next_date: date | None) -> ShipPlants | None:
+    """Hẹn chuyến giao lại với đúng cây và buổi cũ; None nếu quản lý phải tự hẹn."""
+    from apps.rentals.services.asset_assignment import assign_assets, slot_of
+
+    # Sai địa chỉ mà giao lại ngay thì lại hỏng, khách mất thêm một lượt và phí: chờ quản lý hỏi lại khách.
+    if reason == FailureReason.WRONG_ADDRESS:
+        return None
+    today = timezone.localdate()
+    planned = timezone.localdate(failed.scheduled_date) if failed.scheduled_date else today
+    day = next_date or min(add_business_days(max(today, planned), 1), latest_delivery_date(order))
+    try:
+        with transaction.atomic():
+            return assign_assets(
+                order,
+                asset_ids=list(order.assets.values_list("asset_id", flat=True)),
+                delivery_date=day,
+                slot=slot_of(failed.scheduled_date) or DeliverySlot.MORNING,
+            )
+    except (BusinessRuleError, ConflictError):
+        # Ngày do khách hẹn không hợp lệ thì báo cho nhân viên sửa; lỗi khác (cây không đạt) để quản lý xử lý.
+        if next_date:
+            raise
+        logger.warning("Could not rebook the delivery of %s", order.order_code, exc_info=True)
+        return None
 
 
 def _cancel_undeliverable(order: RentalOrder, *, user) -> None:

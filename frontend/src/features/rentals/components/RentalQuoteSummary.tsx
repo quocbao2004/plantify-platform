@@ -7,16 +7,25 @@ const T = LABELS.rentals;
 interface RentalQuoteSummaryProps {
   quote: RentalQuote;
   isUpdating: boolean;
+  /** Chưa chọn địa chỉ thì chưa biết phí giao, không được ghi là miễn phí. */
+  hasAddress: boolean;
 }
 
 const money = (value: string) => formatCurrencyVND(Number(value));
 
-export function RentalQuoteSummary({ quote, isUpdating }: RentalQuoteSummaryProps) {
+export function RentalQuoteSummary({ quote, isUpdating, hasAddress }: RentalQuoteSummaryProps) {
   const rows: [string, string][] = [
     [T.MONTHLY, money(quote.monthly_amount)],
     [T.TOTAL_FOR(quote.term), money(quote.total_rental_amount)],
     [T.DEPOSIT, money(quote.deposit_amount)],
-    [T.DELIVERY_FEE, Number(quote.delivery_fee) ? money(quote.delivery_fee) : T.FREE],
+    [
+      T.DELIVERY_FEE,
+      !hasAddress
+        ? T.DELIVERY_FEE_PENDING
+        : Number(quote.delivery_fee)
+          ? money(quote.delivery_fee)
+          : T.FREE,
+    ],
   ];
   // Trả theo tháng thì lần đầu chỉ trả kỳ 1 (BR-09): hiện riêng để các dòng cộng lại khớp tổng.
   if (Number(quote.first_period_amount) !== Number(quote.total_rental_amount)) {
@@ -48,7 +57,7 @@ export function RentalQuoteSummary({ quote, isUpdating }: RentalQuoteSummaryProp
         </div>
       ))}
       <div className="flex justify-between gap-3 border-t border-surface-200 pt-3 font-semibold">
-        <dt>{T.FIRST_PAYMENT}</dt>
+        <dt>{hasAddress ? T.FIRST_PAYMENT : T.FIRST_PAYMENT_WITHOUT_DELIVERY}</dt>
         <dd className="shrink-0 text-brand-dark">{money(quote.first_payment_amount)}</dd>
       </div>
     </dl>

@@ -11,6 +11,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from apps.catalog.constants.choices import PlantServiceType
 from apps.catalog.models import PlantAsset
 from apps.payments.models import Transaction
 from apps.rentals.constants import buyouts as C
@@ -66,6 +67,11 @@ def _monthly_total(order: RentalOrder) -> Decimal:
     return sum((line.rental_price * line.quantity for line in order.details.all()), Decimal("0"))
 
 
+def can_buy(link: RentalOrderAsset) -> bool:
+    """Cây đặt "Chỉ cho thuê" thì không bán, kể cả cho khách đang thuê."""
+    return link.detail.plant_detail.plant.service_type != PlantServiceType.RENT_ONLY
+
+
 def price_for(link: RentalOrderAsset, paid: Decimal, monthly_total: Decimal) -> dict:
     """Giá mua một cây; tiền thuê đã trả chia theo giá thuê tháng của từng cây."""
     variant = link.detail.plant_detail
@@ -102,6 +108,7 @@ def buyout_quote(contract: RentalContract) -> dict:
     for link in links:
         row = price_for(link, paid, monthly)
         row["bought_out"] = link.bought_out_at is not None
+        row["can_buy"] = not row["bought_out"] and can_buy(link)
         plants.append(row)
     return {"plants": plants, "deposit_available": str(deposit_available(contract)), "rent_paid": str(paid)}
 
@@ -130,6 +137,8 @@ def request_buyout(contract: RentalContract, *, user, asset_ids: list, payment_c
         if asset_id not in links:
             code = PlantAsset.objects.filter(pk=asset_id).values_list("asset_code", flat=True).first() or asset_id
             raise BusinessRuleError(C.PLANT_NOT_AVAILABLE_ERROR.format(code=code))
+        if not can_buy(links[asset_id]):
+            raise BusinessRuleError(C.PLANT_RENT_ONLY_ERROR.format(code=links[asset_id].asset.asset_code))
     under_review = contract.damage_reports.filter(asset_id__in=wanted, status__in=OPEN_DAMAGE).select_related("asset")
     if report := under_review.first():
         raise ConflictError(C.PLANT_UNDER_REVIEW_ERROR.format(code=report.asset.asset_code))
@@ -160,6 +169,11 @@ def payable_buyout(buyout: RentalBuyout) -> RentalBuyout:
         raise ConflictError(C.NOT_PAYABLE_ERROR)
     if buyout.contract.status != RentalContract.ContractStatus.ACTIVE:
         raise ConflictError(C.NOT_ACTIVE_ERROR)
+    # Yêu cầu tạo trước khi cây chuyển sang chỉ cho thuê thì không mở thanh toán nữa.
+    links = buyout.contract.rental_order.assets.filter(asset_id__in=[item["asset"] for item in buyout.items])
+    for link in links.select_related("asset", "detail__plant_detail__plant"):
+        if not can_buy(link):
+            raise ConflictError(C.PLANT_RENT_ONLY_ERROR.format(code=link.asset.asset_code))
     return buyout
 
 

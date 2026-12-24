@@ -97,7 +97,7 @@ export const FAILURE_REASONS: { value: FailureReason; label: string }[] = [
 export const useFailDelivery = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ shipmentId, ...payload }: { shipmentId: string; reason: FailureReason; note: string }) =>
+    mutationFn: ({ shipmentId, ...payload }: { shipmentId: string; reason: FailureReason; note: string; next_date?: string }) =>
       staffTasksApi.failDelivery(shipmentId, payload),
     meta: { silentError: true, successMessage: MESSAGES.STAFF_DELIVERY_FAILED },
     onSuccess: () => {

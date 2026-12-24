@@ -376,7 +376,7 @@ class DocumentRenderer:
         return (
             '<table class="grid plants"><thead><tr>'
             "<th>STT</th><th>Tên cây</th><th>Mã cây</th><th>Cỡ</th><th>SL</th>"
-            "<th>Giá thuê/tháng</th><th>Thành tiền/tháng</th><th>Giá bán mỗi cây</th>"
+            "<th>Giá thuê/tháng</th><th>Thành tiền/tháng</th><th>Giá trị mỗi cây</th>"
             f"</tr></thead><tbody>{''.join(rows)}"
             '<tr><td colspan="6" class="right"><strong>Tổng tiền thuê mỗi tháng</strong></td>'
             f'<td class="right"><strong>{format_money(total)}</strong></td><td></td></tr>'

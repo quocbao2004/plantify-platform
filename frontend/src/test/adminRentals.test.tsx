@@ -105,14 +105,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("AdminRentalsPage", () => {
-  it("approves after confirmation, saving unsaved notes first, then shows the contract read-only", async () => {
+  it("approves in one click, saving unsaved notes first, then shows the contract read-only", async () => {
     await openOrder();
     fireEvent.change(screen.getByLabelText(/Ghi chú khảo sát/), {
       target: { value: "Đủ sáng " },
     });
-    fireEvent.click(button("Duyệt đơn"));
-    expect(api.approve).not.toHaveBeenCalled();
-
     api.get.mockResolvedValue({
       ...order,
       status: "APPROVED",
@@ -120,7 +117,7 @@ describe("AdminRentalsPage", () => {
       available_quantities: {},
       contract: { id: "c1", contract_code: "HD-001", status: "DRAFT", sign_deadline: null, signed_date: null },
     });
-    fireEvent.click(button("Xác nhận duyệt"));
+    fireEvent.click(button("Duyệt đơn"));
     fireEvent.click(await screen.findByRole("button", { name: "Xem hợp đồng" }));
     await waitFor(() => expect(adminContractsApi.getDocument).toHaveBeenCalledWith("c1"));
     expect(screen.queryByText("Trang hợp đồng")).not.toBeInTheDocument();
@@ -185,6 +182,8 @@ describe("AdminRentalsPage", () => {
     });
     api.get.mockResolvedValue(paid);
     api.assets.mockResolvedValue({
+      latest_delivery_date: "2027-12-31",
+      redelivery_fee: "0",
       lines: [
         { detail: "d1", plant_name: "Kim tiền", plant_size: "M", quantity: 2, picked: [], free: ["kt-1", "kt-2", "kt-3"].map(asset) },
       ],

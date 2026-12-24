@@ -24,6 +24,13 @@ RENTAL_STATUS_BODY = {
     "CANCELLED": "Đơn thuê đã bị hủy.",
 }
 
+RENTAL_DELIVERY_FAILED = "Đơn thuê {code} giao không thành lần {count}".format
+RENTAL_DELIVERY_FAILED_CUSTOMER = "Đơn thuê {code} chưa giao được".format
+RENTAL_REBOOKED = "{reason}. Hệ thống đã hẹn giao lại ngày {day}.".format
+RENTAL_REBOOK_NEEDED = "{reason}. Cần liên hệ khách và hẹn giao lại.{day}".format
+RENTAL_REBOOKED_CUSTOMER = "Lý do: {reason}. Cửa hàng sẽ giao lại ngày {day}, cây vẫn được giữ cho bạn.".format
+RENTAL_REBOOK_NEEDED_CUSTOMER = "Lý do: {reason}. Cửa hàng sẽ liên hệ để hẹn lại ngày giao, cây vẫn được giữ cho bạn.{day}".format
+
 EXTENSION_NEW = lambda contract, months: f"Yêu cầu gia hạn {months} tháng cho hợp đồng {contract}"  # noqa: E731
 EXTENSION_STATUS = {
     "APPROVED": "Gia hạn hợp đồng {} đã được duyệt, vui lòng thanh toán kỳ mới".format,

@@ -27,6 +27,7 @@ const plant = (code: string, bought = false) => ({
   rent_paid: "427500",
   price: "386250",
   bought_out: bought,
+  can_buy: !bought,
 });
 
 const quote = (overrides: Partial<ContractBuyouts> = {}): ContractBuyouts => ({

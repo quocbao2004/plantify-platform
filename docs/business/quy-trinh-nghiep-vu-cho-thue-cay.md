@@ -93,9 +93,9 @@ Cọc 1 cây = MAX( 1 tháng tiền thuê của cây đó ; 30% giá bán của 
 | +15 | **Chấm dứt hợp đồng**, thu hồi cây, trừ nợ vào cọc |
 
 ### 4.3 Giao nhận
-- **BR-23** Phí giao lần đầu: 150.000đ (nội thành); **miễn phí** khi tiền thuê ≥ 1.000.000đ/tháng. Thu hồi khi hết hạn luôn miễn phí.
+- **BR-23** Phí giao lần đầu tính theo quận/huyện tại TP. Hồ Chí Minh: 20.000đ, 30.000đ hoặc 40.000đ; **miễn phí** khi tiền thuê ≥ 1.000.000đ/tháng. Thu hồi khi hết hạn luôn miễn phí.
 - **BR-24** Lịch giao trong khung 08:00–17:30; khách được chọn khung **sáng / chiều**.
-- **BR-25** Khách vắng mặt / không nhận: hẹn lại tối đa **2 lần**; lần hẹn lại thứ 2 tính phí 100.000đ; lần 3 không giao được → hủy theo mục 4.7.
+- **BR-25** Khách vắng mặt / không nhận: hệ thống tự hẹn giao lại vào ngày làm việc kế tiếp (hoặc ngày khách hẹn), tối đa **2 lần**; sai địa chỉ thì quản lý liên hệ khách rồi hẹn; lần hẹn lại thứ 2 tính phí 100.000đ; lần 3 không giao được → hủy theo mục 4.7.
 
 ### 4.4 Giữ cây & tồn kho
 - **BR-14** Chỉ cây đang rảnh và khỏe (tốt / bình thường) mới được tính là "còn cho thuê".
@@ -137,7 +137,7 @@ Cọc 1 cây = MAX( 1 tháng tiền thuê của cây đó ; 30% giá bán của 
 ### 4.8 Gia hạn, mua lại, thay đổi giữa kỳ
 - **BR-20** Nhắc hết hạn trước **14, 7, 3 ngày**.
 - **BR-21** Gia hạn phải gửi trước **3 ngày**; quản lý duyệt trong 24 giờ; giữ nguyên giá cũ. Không phản hồi → mặc định **thu hồi** (không tự động gia hạn).
-- **BR-22** Mua lại cây đang thuê: `Giá mua = Giá bán − 50% tổng tiền thuê đã trả cho cây đó`, tối thiểu 30% giá bán.
+- **BR-22** Mua lại cây đang thuê: `Giá mua = Giá bán − 50% tổng tiền thuê đã trả cho cây đó`, tối thiểu 30% giá bán. Cây đặt "Chỉ cho thuê" thì không bán, khách đang thuê cũng không mua lại được.
 - **BR-28** Thêm cây giữa kỳ: lập **phụ lục hợp đồng**, tính tiền theo BR-04 đến hết kỳ hiện tại, cọc thêm theo 4.1; ngày kết thúc chung với hợp đồng.
 - **BR-29** Bớt cây giữa kỳ: coi như chấm dứt sớm phần cây đó (mục 4.7).
 - **BR-30** Chuyển địa điểm: báo trước 3 ngày, phí di dời theo mục 1.2.

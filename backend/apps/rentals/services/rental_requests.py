@@ -206,6 +206,8 @@ def preview_request_contract(data: dict[str, Any]) -> dict[str, Any]:
         ContractData(
             order=order,
             details=details,
+            # Bản xem trước ghi ngày hôm nay; khi khách ký, hợp đồng ghi đúng ngày ký.
+            sign_date=timezone.localdate(),
             start_date=order.start_date,
             end_date=order.end_date,
             total_value=quote.total,

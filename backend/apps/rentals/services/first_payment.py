@@ -38,6 +38,25 @@ class FirstPayment:
         return self.deposit + self.rent + self.delivery_fee
 
 
+def _agreed_total(contract: RentalContract) -> Decimal | None:
+    """Số tiền khách đã trả, hoặc đã hẹn trả tiền mặt khi nhận cây; None nếu khách chưa chọn cách trả."""
+    payments = [
+        payment
+        for payment in contract.transactions.all()
+        if payment.transaction_type == Transaction.TransactionType.RENTAL_DEPOSIT
+    ]
+    for payment in payments:
+        if payment.status == Transaction.TransactionStatus.SUCCESS:
+            return payment.amount
+    for payment in payments:
+        if (
+            payment.status == Transaction.TransactionStatus.PENDING
+            and payment.payment_method == Transaction.PaymentMethod.CASH
+        ):
+            return payment.amount
+    return None
+
+
 def first_payment_for(order: RentalOrder) -> FirstPayment:
     """Amounts of the signed contract, at the prices locked when the order was sent (BR-05)."""
     contract = order.contract
@@ -49,6 +68,10 @@ def first_payment_for(order: RentalOrder) -> FirstPayment:
         # Kỳ 1 tính giống báo giá lúc đặt: làm tròn từng dòng sau khi giảm giá.
         rate = discount_rate_for(months, PaymentPlan.MONTHLY)
         rent = sum(to_dong(line.rental_price * line.quantity * (1 - rate)) for line in lines)
+    agreed = _agreed_total(contract)
+    if agreed is not None and agreed >= contract.deposit_amount + rent:
+        # Khách đã chốt số tiền: bảng phí giao có đổi về sau cũng không làm đơn lệch với vận đơn và giao dịch.
+        return FirstPayment(contract.deposit_amount, rent, agreed - contract.deposit_amount - rent)
     district = extract_hcmc_district_from_address(order.delivery_address)
     return FirstPayment(contract.deposit_amount, rent, delivery_fee_for(monthly, district))
 

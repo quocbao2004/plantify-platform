@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.orders.models import PurchaseOrder, ReturnRequest
 from apps.rentals.services.admin_inbox import CARE_ASSIGN_HORIZON_DAYS, admin_inbox
+from apps.rentals.services.asset_assignment import awaiting_redelivery
 from apps.rentals.models import (
     DepositSettlement,
     MaintenanceTask,
@@ -56,7 +57,9 @@ def get_admin_sidebar_counts() -> dict[str, int]:
             Q(status=ShipPlants.ShipStatus.PENDING)
             | Q(status=ShipPlants.ShipStatus.DELIVERED_PENDING_CONFIRM, ship_type=ShipPlants.ShipType.PURCHASE)
         ).count(),
-        "rentals": RentalOrder.objects.filter(status=RentalOrder.RentalStatus.PENDING).count(),
+        # Đơn chờ duyệt và đơn giao không thành đang chờ hẹn lại.
+        "rentals": RentalOrder.objects.filter(status=RentalOrder.RentalStatus.PENDING).count()
+        + awaiting_redelivery().count(),
         # Lượt chưa có người trong 7 ngày tới; lượt xa hơn được hệ thống tự phân công khi tới gần.
         "maintenance": MaintenanceTask.objects.filter(
             status=MaintenanceTask.TaskStatus.SCHEDULED,

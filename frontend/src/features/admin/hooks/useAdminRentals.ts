@@ -11,6 +11,8 @@ export const useAdminRentals = (params: AdminRentalQueryParams) =>
   useQuery({
     queryKey: [...RENTAL_ORDERS_KEY, "list", params],
     queryFn: () => adminRentalsApi.list(params),
+    // Chi tiết luôn tải mới, nên danh sách cũng không giữ số cũ kẻo hai chỗ lệch nhau.
+    staleTime: 0,
     meta: silent,
   });
 

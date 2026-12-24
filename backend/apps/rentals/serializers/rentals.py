@@ -4,6 +4,7 @@ from apps.rentals.models import (
     MaintenanceTask,
     MaintenanceTaskItem,
     PlantDamageReport,
+    RentalOrder,
     ShipPlants,
 )
 from apps.rentals.constants.care import (
@@ -12,6 +13,7 @@ from apps.rentals.constants.care import (
     DAMAGE_SEVERITY_REQUIRED_ERROR,
 )
 from apps.accounts.serializers import StaffSerializer
+from apps.rentals.services.asset_assignment import delivery_shipment
 from apps.rentals.services.care_reports import confirm_deadline
 from apps.rentals.services.task_assignment import care_staff_candidates, pick_care_staff
 
@@ -238,6 +240,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
     shipper_phone = serializers.CharField(source="staff.user.phone", read_only=True, default="")
     order_code = serializers.SerializerMethodField()
     order_total = serializers.SerializerMethodField()
+    redeliver_order = serializers.SerializerMethodField()
     items_count = serializers.SerializerMethodField()
     plant_names = serializers.SerializerMethodField()
     status_display = serializers.CharField(source="get_status_display", read_only=True)
@@ -254,6 +257,7 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
             "rental_contract",
             "order_code",
             "order_total",
+            "redeliver_order",
             "staff",
             "staff_info",
             "staff_name",
@@ -380,8 +384,18 @@ class ShipPlantsSerializer(serializers.ModelSerializer):
         if obj.purchase_order:
             return obj.purchase_order.order_code
         if obj.rental_contract:
-            return obj.rental_contract.contract_code
+            # Cùng mã với trang Đơn thuê để đối chiếu được; mã hợp đồng nằm trong ghi chú vận đơn.
+            return obj.rental_contract.rental_order.order_code
         return ""
+
+    def get_redeliver_order(self, obj) -> str | None:
+        """Mã định danh đơn thuê cần hẹn giao lại vì chuyến này không thành; None nếu không phải làm gì."""
+        if obj.ship_type != ShipPlants.ShipType.DELIVERY or obj.status != ShipPlants.ShipStatus.CANCELLED:
+            return None
+        order = obj.rental_contract.rental_order if obj.rental_contract else None
+        if order is None or order.status != RentalOrder.RentalStatus.PREPARED or delivery_shipment(order):
+            return None
+        return str(order.pk)
 
     def get_order_total(self, obj):
         if obj.purchase_order:

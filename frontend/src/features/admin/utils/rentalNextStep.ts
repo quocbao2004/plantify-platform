@@ -14,6 +14,7 @@ export type NextStepKey =
   | "WAIT_SIGN"
   | "WAIT_PAYMENT"
   | "ASSIGN_PLANTS"
+  | "REDELIVER"
   | "ASSIGN_STAFF"
   | "WAIT_DELIVERY"
   | "DELIVERING"
@@ -78,7 +79,8 @@ export function rentalNextStep(order: AdminRentalOrder): NextStep {
     case "PAID":
       return { key: "ASSIGN_PLANTS", actor: "admin", action: "assign" };
     case "PREPARED":
-      if (!delivery) return { key: "ASSIGN_PLANTS", actor: "admin", action: "assign" };
+      // Giao không thành hoặc khách không nhận: vận đơn cũ đã hủy, phải hẹn chuyến mới.
+      if (!delivery) return { key: "REDELIVER", actor: "admin", action: "assign" };
       if (delivery.status === "PENDING") return { key: "ASSIGN_STAFF", actor: "admin", action: "shipping" };
       if (delivery.status === "SHIPPING") return { key: "DELIVERING", actor: "staff" };
       return { key: "WAIT_DELIVERY", actor: "staff", date: delivery.scheduled_date };

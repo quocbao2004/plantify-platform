@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from apps.catalog.constants.choices import PlantServiceType
 from apps.catalog.models import PlantAsset
 from apps.payments.models import Transaction
 from apps.rentals.models import RentalReturn
@@ -59,6 +60,15 @@ class QuoteTests(BuyoutTestCase):
         RentalContract.objects.filter(pk=self.contract.pk).update(total_value=Decimal("1710000"))
         rows = self.quote().data["plants"]
         self.assertEqual({Decimal(row["price"]) for row in rows}, {Decimal("180000")})
+
+    def test_rent_only_plants_cannot_be_bought(self):
+        plant = self.plants[0].plant_detail.plant
+        plant.service_type = PlantServiceType.RENT_ONLY
+        plant.save(update_fields=["service_type"])
+        self.assertFalse(any(row["can_buy"] for row in self.quote().data["plants"]))
+        response = self.buy([self.plants[0]])
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertFalse(RentalBuyout.objects.exists())
 
     def test_only_the_customer_of_the_contract(self):
         self.assertEqual(self.carer_client.get(self.url("rental-contract-buyout", self.contract.pk)).status_code, 404)

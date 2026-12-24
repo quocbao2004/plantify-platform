@@ -25,7 +25,7 @@ import { useProductDetail } from "@/features/catalog/hooks/useProductDetail";
 import type { Product, ProductVariant } from "@/features/catalog/types";
 import { useAuthStore } from "@/stores/authStore";
 import type { User } from "@/types";
-import { formatDateOnly, todayInputValue } from "@/utils";
+import { formatCurrencyVND, formatDateOnly, todayInputValue } from "@/utils";
 import { getApiErrorMessage, getApiFieldErrors } from "@/utils/apiError";
 import { rentalsApi } from "../api/rentalsApi";
 import { ContractFrame } from "../components/ContractFrame";
@@ -558,6 +558,21 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
                   />
                 </>
               )}
+              {deliveryDistrict && validTerms && !quote.isError && (
+                <p
+                  aria-live="polite"
+                  className="flex justify-between gap-3 rounded-lg bg-surface-50 px-4 py-3 text-sm text-surface-600"
+                >
+                  <span>{T.DELIVERY_FEE_TO(deliveryDistrict)}</span>
+                  <span className="shrink-0 font-semibold text-surface-900">
+                    {!quoteReady
+                      ? T.DELIVERY_FEE_LOADING
+                      : Number(quote.data.delivery_fee)
+                        ? formatCurrencyVND(Number(quote.data.delivery_fee))
+                        : T.FREE}
+                  </span>
+                </p>
+              )}
               <TextFieldCommon label={T.NOTES} maxLength={1000} {...register("notes")} />
             </CardContent>
           </Card>
@@ -586,6 +601,7 @@ function RentalRequestForm({ product, variant, user }: RentalRequestFormProps) {
               <RentalQuoteSummary
                 quote={quote.data}
                 isUpdating={quote.isFetching}
+                hasAddress={Boolean(deliveryDistrict)}
               />
             ) : (
               <p className="text-surface-500">{LABELS.common.LOADING_DATA}</p>

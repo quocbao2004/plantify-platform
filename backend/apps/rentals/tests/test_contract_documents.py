@@ -5,6 +5,7 @@ from importlib import import_module
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.constants.choices import UserRole
@@ -19,7 +20,7 @@ from apps.rentals.models import (
     RentalOrderDetail,
 )
 from apps.rentals.services.contract_documents import DocumentError, validate_document
-from apps.rentals.services.vietnamese_text import format_money_words, number_to_words
+from apps.rentals.services.vietnamese_text import format_date_long, format_money_words, number_to_words
 
 User = get_user_model()
 
@@ -279,7 +280,7 @@ class ContractApiTests(TestCase):
         self.assertIn("......", body(variable("lessee.name")))
         self.assertEqual(
             body(variable("contract.sign_date", format="long")),
-            "<p>ngày ...... tháng ...... năm ......</p>",
+            f"<p>{format_date_long(timezone.localdate())}</p>",
         )
         order = {"rental_order": str(self.order.pk)}
         self.assertEqual(body(variable("contract.monthly_amount"), **order), "<p>600.000 đồng</p>")
