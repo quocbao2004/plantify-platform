@@ -229,7 +229,7 @@ export const AdminMaintenancePage: React.FC = () => {
         </div>
         <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40">
           <span className="text-xs font-semibold text-emerald-700 uppercase flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" /> Đã hoàn thành
+            <CheckCircle2 className="w-3.5 h-3.5" /> {MAINTENANCE_STATUS_CONFIG.COMPLETED.label}
           </span>
           <p className="text-2xl font-bold text-emerald-900 mt-2 font-mono">{stats.completed}</p>
         </div>

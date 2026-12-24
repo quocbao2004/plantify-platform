@@ -11,6 +11,7 @@ import { formatDateOnly, formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { rentalsApi } from "../api/rentalsApi";
 import { DamageNotices } from "./DamageNotices";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.rentals;
 const MAX_TEXT_LENGTH = 1000;
@@ -164,8 +165,8 @@ function CareReport({ task, onChanged }: { task: AdminMaintenanceTask; onChanged
       <ul className="grid gap-2 sm:grid-cols-2">
         {task.items.map((item) => (
           <li key={item.id} className="overflow-hidden rounded-lg border border-surface-200">
-            <a href={item.photo} target="_blank" rel="noreferrer">
-              <img src={item.photo} alt={T.CARE_PHOTO_ALT(item.asset_code)} className="h-32 w-full object-cover" />
+            <a href={mediaUrl(item.photo)} target="_blank" rel="noreferrer">
+              <img src={mediaUrl(item.photo)} alt={T.CARE_PHOTO_ALT(item.asset_code)} className="h-32 w-full object-cover" />
             </a>
             <div className="space-y-0.5 p-2">
               <p className="font-medium text-surface-900">

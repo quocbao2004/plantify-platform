@@ -17,6 +17,7 @@ import { LoadState } from "../components/contracts/LoadState";
 import { FlowSteps } from "@/features/rentals/components/FlowSteps";
 import { damageSteps } from "@/features/rentals/utils/flowSteps";
 import type { DamageCause, DamageSeverity, DamageStatus, PlantDamageReport } from "../types/damage";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.adminDamage;
 const QUERY_KEY = ["admin-damage-reports"];
@@ -213,8 +214,8 @@ function DamageReportModal({ report, onClose }: { report: PlantDamageReport | nu
     <ModalCommon open onClose={onClose} title={T.MODAL_TITLE(report.asset_code)} className="w-full max-w-lg">
       <div className="space-y-4 pt-2 text-sm">
         {report.evidence_photo ? (
-          <a href={report.evidence_photo} target="_blank" rel="noreferrer">
-            <img src={report.evidence_photo} alt={report.asset_code} className="h-48 w-full rounded-lg object-cover" />
+          <a href={mediaUrl(report.evidence_photo)} target="_blank" rel="noreferrer">
+            <img src={mediaUrl(report.evidence_photo)} alt={report.asset_code} className="h-48 w-full rounded-lg object-cover" />
           </a>
         ) : null}
         <ReportSummary report={report} />

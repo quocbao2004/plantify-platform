@@ -35,7 +35,7 @@ CONTRACT_TRANSITIONS = {
     ContractStatus.ACTIVE: (ContractStatus.COMPLETED, ContractStatus.TERMINATED),
 }
 
-# Đơn thuê theo trạng thái hợp đồng. Đơn chỉ sang "Đang trong kỳ thuê" khi bàn giao cây.
+# Đơn thuê theo trạng thái hợp đồng. Đơn chỉ sang "Đang thuê" khi bàn giao cây.
 ORDER_STATUS_BY_CONTRACT_STATUS = {
     ContractStatus.ACTIVE: RentalStatus.CONTRACT_SIGNED,
     ContractStatus.COMPLETED: RentalStatus.COMPLETED,

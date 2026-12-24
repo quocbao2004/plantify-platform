@@ -1,3 +1,4 @@
+import type { RefundActionInput } from "@/types/refund";
 import { httpClient } from "@/services/api";
 import { API_ENDPOINTS } from "@/constants";
 import { PaginatedResponse } from "@/types";
@@ -76,6 +77,9 @@ export const adminReturnsApi = {
     >(`${API_ENDPOINTS.ADMIN.RETURNS}${id}/`);
     return data && "data" in data && data.data ? data.data : (data as AdminReturnRequest);
   },
+
+  refund: async (id: string, { action, ...body }: RefundActionInput) =>
+    (await httpClient.post<AdminReturnRequest>(`${API_ENDPOINTS.ADMIN.RETURNS}${id}/refund/${action}/`, body)).data,
 
   updateReturn: async (
     id: string,

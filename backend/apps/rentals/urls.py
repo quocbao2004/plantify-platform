@@ -1,5 +1,6 @@
 from django.urls import path
 from apps.orders.views.customer_delivery import DeliverySupportView
+from apps.payments.services.refunds import ACTIONS as REFUND_ACTIONS
 from apps.rentals.views import (
     RentalReportExportView,
     RentalReportView,
@@ -70,8 +71,7 @@ from apps.rentals.views import (
     AdminClosingListView,
     AdminReturnResolveView,
     AdminSettlementCreateView,
-    AdminSettlementManualRefundView,
-    AdminSettlementVNPayRefundView,
+    AdminSettlementRefundView,
     ContractClosingView,
     ContractReturnConfirmView,
     ContractReturnDisputeView,
@@ -146,8 +146,15 @@ urlpatterns = [
     path("invoices/<uuid:pk>/pay/", RentalInvoicePayView.as_view(), name="invoice-pay"),
     path("invoices/<uuid:pk>/record-payment/", AdminInvoiceRecordPaymentView.as_view(), name="invoice-record-payment"),
     path("returns/<uuid:pk>/resolve/", AdminReturnResolveView.as_view(), name="return-resolve"),
-    path("settlements/<uuid:pk>/refund/vnpay/", AdminSettlementVNPayRefundView.as_view(), name="settlement-refund-vnpay"),
-    path("settlements/<uuid:pk>/refund/manual/", AdminSettlementManualRefundView.as_view(), name="settlement-refund-manual"),
+    *(
+        path(
+            f"settlements/<uuid:pk>/refund/{action}/",
+            AdminSettlementRefundView.as_view(),
+            {"action": action},
+            name=f"settlement-refund-{action}",
+        )
+        for action in REFUND_ACTIONS
+    ),
     path("contracts/<uuid:pk>/care/", RentalContractCareView.as_view(), name="rental-contract-care"),
     path("contracts/<uuid:pk>/report-issue/", RentalContractReportIssueView.as_view(), name="rental-contract-report-issue"),
     path("contract-fields/", ContractFieldListView.as_view(), name="contract-field-list"),

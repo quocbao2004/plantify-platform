@@ -18,6 +18,7 @@ import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { AdminOrder } from "../types";
 import { ADMIN_ORDER_STATUS_CONFIG } from "../constants/orders";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface AdminOrderDetailModalProps {
   order: AdminOrder | null;
@@ -236,7 +237,7 @@ export const AdminOrderDetailModal: React.FC<AdminOrderDetailModalProps> = ({
                             <div className="flex items-center gap-3">
                               {item.primary_image ? (
                                 <img
-                                  src={item.primary_image}
+                                  src={mediaUrl(item.primary_image)}
                                   alt={item.plant_name || ""}
                                   className="w-10 h-10 rounded-lg object-cover border border-surface-200 shrink-0 bg-surface-50"
                                 />

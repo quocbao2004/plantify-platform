@@ -93,7 +93,7 @@ it("sends a return request for a completed order and shows it in the returns tab
 
   fireEvent.click(await screen.findByRole("button", { name: "Yêu cầu đổi / trả" }));
   fireEvent.change(screen.getByLabelText("Hình thức mong muốn"), { target: { value: "REFUND" } });
-  fireEvent.change(screen.getByLabelText("Số lượng khiếu nại"), { target: { value: "5" } });
+  fireEvent.change(screen.getByLabelText("Số cây cần đổi / trả"), { target: { value: "5" } });
   fireEvent.click(screen.getByRole("button", { name: "Gửi yêu cầu" }));
 
   expect(await screen.findByText("RET-DEMO")).toBeVisible();
@@ -112,7 +112,7 @@ it("cancels a pending return request and hides the refund estimate afterwards", 
   });
   renderPage();
 
-  fireEvent.click(screen.getByRole("button", { name: "Đổi / Trả cây" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hủy / Đổi trả" }));
   expect(await screen.findByText(/Số tiền hoàn dự kiến/)).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Hủy yêu cầu" }));
   const dialog = screen.getByRole("dialog", { name: "Hủy yêu cầu đổi / trả" });
@@ -120,4 +120,25 @@ it("cancels a pending return request and hides the refund estimate afterwards", 
 
   await waitFor(() => expect(screen.queryByText(/Số tiền hoàn dự kiến/)).not.toBeInTheDocument());
   expect(cancel.mock.calls[0][0]).toBe("return-id");
+});
+
+it("shows the delivery history already open from the moment the order is placed", async () => {
+  vi.spyOn(orderApi, "list").mockResolvedValue(page<Order>(
+    { ...order, id: "paid", status: "PAID" },
+    { ...order, id: "arrived", status: "DELIVERING", delivery_history: [{
+      ship_code: "SHIP-1", ship_type: "PURCHASE", ship_type_display: "Giao đơn mua",
+      status: "DELIVERED_PENDING_CONFIRM", status_display: "Chờ xác nhận", scheduled_date: null,
+      events: [{ id: 1, kind: "HANDOVER", label: "Đã gửi biên bản giao", occurred_at: "2026-12-24T08:00:00Z", staff_name: "" }],
+    }] },
+    { ...order, id: "cancelled", status: "CANCELLED" },
+  ));
+  renderPage();
+
+  expect(await screen.findAllByText("Đã đặt hàng")).toHaveLength(3);
+  screen.getAllByText("Lịch sử giao hàng").forEach((title) => expect(title.closest("details")).toHaveAttribute("open"));
+  expect(screen.getByText(/Cửa hàng đang chuẩn bị cây/)).toBeVisible();
+  expect(screen.queryByRole("list", { name: "Tiến trình đơn hàng" })).not.toBeInTheDocument();
+  expect(screen.getByText(/Cây đã được giao tới/)).toBeVisible();
+  expect(screen.getAllByText("Chờ xác nhận")).toHaveLength(2);
+  expect(screen.getByText("Nhân viên đã giao tới")).toBeInTheDocument();
 });

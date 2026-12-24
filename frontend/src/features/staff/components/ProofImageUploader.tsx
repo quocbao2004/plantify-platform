@@ -3,6 +3,7 @@ import { Loader2, Trash2, UploadCloud } from "lucide-react";
 import { MESSAGES } from "@/constants/messages";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { staffTasksApi } from "../api/staffTasksApi";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface ProofImageUploaderProps {
   id: string;
@@ -47,7 +48,7 @@ export const ProofImageUploader: React.FC<ProofImageUploaderProps> = ({
     setUploadingState(true);
     try {
       const res = await staffTasksApi.uploadImage(file);
-      const imageUrl = res.url || res.relative_url || "";
+      const imageUrl = res.relative_url || res.url || "";
       if (!imageUrl) {
         setUploadError(MESSAGES.IMAGE_UPLOAD_FAILED);
         return;
@@ -95,7 +96,7 @@ export const ProofImageUploader: React.FC<ProofImageUploaderProps> = ({
       {value ? (
         <div className="relative rounded-lg border border-surface-200 overflow-hidden bg-surface-50">
           <img
-            src={value}
+            src={mediaUrl(value)}
             alt={label}
             className="w-full h-44 object-cover"
           />

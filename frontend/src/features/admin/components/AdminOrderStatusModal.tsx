@@ -5,12 +5,13 @@ import { ModalCommon } from "@/components/common/ModalCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
+import { LinkCommon } from "@/components/common/LinkCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { AdminOrder, AdminOrderStatus } from "../types";
 import {
   ADMIN_ORDER_STATUS_CONFIG,
-  ADMIN_ORDER_STATUS_SELECT_OPTIONS,
+  orderStatusOptions,
 } from "../constants/orders";
 
 interface AdminOrderStatusModalProps {
@@ -94,11 +95,20 @@ export const AdminOrderStatusModal: React.FC<AdminOrderStatusModalProps> = ({
         <SelectCommon
           id="order-status-select"
           label={LABELS.admin.ORDERS_LABEL_NEW_STATUS}
-          options={ADMIN_ORDER_STATUS_SELECT_OPTIONS}
+          options={orderStatusOptions(order)}
           value={selectedStatus}
           onChange={(e) => setSelectedStatus(e.target.value as AdminOrderStatus)}
           disabled={isLoading}
         />
+
+        {order.cancel_request?.status === "PENDING" && (
+          <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            {LABELS.admin.ORDERS_CANCEL_PENDING}{" "}
+            <LinkCommon to="/admin/returns" className="font-semibold underline">
+              {LABELS.admin.ORDERS_CANCEL_REVIEW}
+            </LinkCommon>
+          </p>
+        )}
 
         {/* Optional Notes */}
         <TextFieldCommon

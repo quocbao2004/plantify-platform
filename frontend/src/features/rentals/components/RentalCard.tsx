@@ -16,6 +16,7 @@ import { ExtensionPanel } from "./ExtensionPanel";
 import { FirstPaymentPanel } from "./FirstPaymentPanel";
 import { HandoverPanel } from "./HandoverPanel";
 import { InvoicePanel } from "./InvoicePanel";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.rentals;
 
@@ -218,7 +219,7 @@ export function RentalCard({ order, onCancel, onViewContract, embedded = false }
                   <div className="flex min-w-0 items-center gap-3">
                     {item.image ? (
                       <img
-                        src={item.image}
+                        src={mediaUrl(item.image)}
                         alt=""
                         className="h-11 w-11 shrink-0 rounded-lg border border-surface-200 object-cover"
                       />

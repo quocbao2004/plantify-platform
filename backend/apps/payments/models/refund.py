@@ -10,9 +10,10 @@ class Refund(UUIDTimeStampedModel):
     """
     class RefundStatus(models.TextChoices):
         PENDING = "PENDING", "Chờ xét duyệt hoàn tiền"
-        APPROVED = "APPROVED", "Đã duyệt hoàn tiền"
+        APPROVED = "APPROVED", "Chờ hoàn tiền"
+        PROCESSING = "PROCESSING", "Đang hoàn tiền"
         REJECTED = "REJECTED", "Từ chối hoàn tiền"
-        COMPLETED = "COMPLETED", "Đã hoàn tất thanh toán tiền"
+        COMPLETED = "COMPLETED", "Đã hoàn tiền"
 
     class RefundMethod(models.TextChoices):
         VNPAY = "VNPAY", "Hoàn qua VNPay"
@@ -57,6 +58,10 @@ class Refund(UUIDTimeStampedModel):
     )
     receipt_image = models.TextField(blank=True, verbose_name="Ảnh biên lai chuyển khoản")
     gateway_response = models.JSONField(default=dict, blank=True, verbose_name="Phản hồi của cổng thanh toán")
+    # Tài khoản khách khai để nhận tiền khi không hoàn được qua VNPay.
+    bank_name = models.CharField(max_length=255, blank=True, verbose_name="Ngân hàng nhận")
+    account_number = models.CharField(max_length=30, blank=True, verbose_name="Số tài khoản nhận")
+    account_holder = models.CharField(max_length=255, blank=True, verbose_name="Chủ tài khoản nhận")
     notes = models.TextField(blank=True, verbose_name="Ghi chú xử lý")
 
     class Meta:

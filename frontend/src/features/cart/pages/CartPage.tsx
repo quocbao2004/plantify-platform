@@ -12,6 +12,7 @@ import { APP_ROUTES, LABELS } from "@/constants";
 import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { MAX_CART_QUANTITY, useCartStore } from "../cartStore";
 import { canBuyCartLine, useCartQuote } from "../hooks/useCartQuote";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 export const CartPage: React.FC = () => {
   const { items, data: quote, isLoading, isError, isFetching, refetch } = useCartQuote();
@@ -83,7 +84,7 @@ export const CartPage: React.FC = () => {
                       <div className="w-24 h-24 shrink-0 rounded-xl border border-surface-200 bg-surface-50 overflow-hidden flex items-center justify-center">
                         {item.primary_image ? (
                           <img
-                            src={item.primary_image}
+                            src={mediaUrl(item.primary_image)}
                             alt={plantLabel}
                             className="w-full h-full object-cover"
                             loading="lazy"
@@ -125,11 +126,6 @@ export const CartPage: React.FC = () => {
                                 <BadgeCommon variant="neutral" size="sm">
                                   {LABELS.cart.SKU_LABEL}: {item.sku}
                                 </BadgeCommon>
-                              )}
-                              {item.slug && isBuyable && item.available_quantity > 0 && (
-                                <span className="text-xs text-surface-500">
-                                  {LABELS.cart.STOCK_AVAILABLE(item.available_quantity)}
-                                </span>
                               )}
                             </div>
 
@@ -208,15 +204,38 @@ export const CartPage: React.FC = () => {
               <CardTitle>{LABELS.cart.SUMMARY_TITLE}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
-              <div className="flex items-center justify-between text-surface-600">
-                <span>{LABELS.cart.TOTAL_ITEMS(totalCount)}</span>
-                <span className="font-semibold text-surface-900">
-                  {formatCurrencyVND(Number(quote.subtotal))}
+              <ul className="max-h-80 space-y-3 overflow-y-auto" aria-label={LABELS.cart.SUMMARY_ITEMS}>
+                {quote.items.map((item) => (
+                  <li key={item.plant_detail} className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words font-medium text-surface-900">
+                        {item.name ?? LABELS.cart.ITEM_UNAVAILABLE}
+                      </p>
+                      {item.size && (
+                        <p className="text-xs text-surface-500">
+                          {LABELS.cart.SIZE_LABEL}: {item.size}
+                        </p>
+                      )}
+                      {item.unit_price !== null && (
+                        <p className="text-xs text-surface-500">
+                          {formatCurrencyVND(Number(item.unit_price))} × {item.quantity}
+                        </p>
+                      )}
+                    </div>
+                    <span className="shrink-0 font-semibold text-surface-900">
+                      {formatCurrencyVND(Number(item.line_total))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between gap-3 border-t border-surface-200 pt-3">
+                <span className="font-medium text-surface-900">
+                  {LABELS.cart.SUMMARY_TOTAL}
+                  <span className="block text-xs font-normal text-surface-500">
+                    {LABELS.cart.TOTAL_ITEMS(totalCount)}
+                  </span>
                 </span>
-              </div>
-              <div className="flex items-center justify-between border-t border-surface-100 pt-3">
-                <span className="font-medium text-surface-900">{LABELS.checkout.SUBTOTAL}</span>
-                <span className="text-lg font-bold text-brand-700">
+                <span className="shrink-0 text-lg font-bold text-brand-700">
                   {formatCurrencyVND(Number(quote.subtotal))}
                 </span>
               </div>

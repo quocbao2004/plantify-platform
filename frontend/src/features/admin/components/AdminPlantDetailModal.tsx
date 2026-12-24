@@ -39,6 +39,7 @@ import {
   ASSET_HEALTHS, ASSET_HEALTH_LABELS, ASSET_HEALTH_TONE,
   ASSET_STATUSES, ASSET_STATUS_CONFIG, ASSETS_PAGE_SIZE,
 } from "../constants/assets";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.adminAssets;
 const ALL_OPTION = { value: "ALL", label: T.ALL };
@@ -150,7 +151,7 @@ export const AdminPlantDetailModal: React.FC<AdminPlantDetailModalProps> = ({
             <div className="flex items-center gap-3.5">
               {plant.primary_image ? (
                 <img
-                  src={plant.primary_image}
+                  src={mediaUrl(plant.primary_image)}
                   alt={plant.name}
                   className="w-14 h-14 rounded-xl object-cover border border-surface-200 shrink-0 bg-white"
                 />

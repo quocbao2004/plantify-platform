@@ -104,7 +104,10 @@ def _sum_net_revenue(start=None, end=None) -> dict:
     total_refunds = (
         Refund.objects.filter(
             status=Refund.RefundStatus.COMPLETED, **date_filters
-        ).aggregate(total=Sum("amount"))["total"]
+        )
+        # Đơn mua đã hủy không nằm trong doanh thu ở trên nên không trừ thêm lần nữa.
+        .exclude(transaction__purchase_order__status=PurchaseOrder.OrderStatus.CANCELLED)
+        .aggregate(total=Sum("amount"))["total"]
         or MIN_REVENUE_AMOUNT
     )
     net_revenue = max(MIN_REVENUE_AMOUNT, gross_revenue - total_refunds)

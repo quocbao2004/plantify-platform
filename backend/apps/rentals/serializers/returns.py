@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.payments.services.refunds import refund_note
 from apps.rentals.models import DepositSettlement, RentalContract, RentalReturn
 
 
@@ -31,6 +32,8 @@ class DepositSettlementSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     refund_code = serializers.CharField(source="refund.refund_code", read_only=True, default="")
     refund_status = serializers.CharField(source="refund.status", read_only=True, default="")
+    refund_status_display = serializers.CharField(source="refund.get_status_display", read_only=True, default="")
+    refund_message = serializers.SerializerMethodField()
     refund_method = serializers.CharField(source="refund.method", read_only=True, default="")
     refund_method_display = serializers.CharField(source="refund.get_method_display", read_only=True, default="")
     refund_processed_at = serializers.DateTimeField(source="refund.processed_at", read_only=True, default=None)
@@ -60,6 +63,8 @@ class DepositSettlementSerializer(serializers.ModelSerializer):
             "notes",
             "refund_code",
             "refund_status",
+            "refund_status_display",
+            "refund_message",
             "refund_method",
             "refund_method_display",
             "refund_processed_at",
@@ -69,6 +74,9 @@ class DepositSettlementSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+    def get_refund_message(self, settlement) -> str:
+        return refund_note(settlement.refund) if settlement.refund_id else ""
 
 
 class AdminClosingSerializer(serializers.ModelSerializer):
@@ -149,14 +157,3 @@ class ReturnResolveSerializer(serializers.Serializer):
 
 class SettlementInputSerializer(serializers.Serializer):
     notes = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
-
-
-class RefundAccountSerializer(serializers.Serializer):
-    bank_name = serializers.CharField(max_length=255)
-    account_number = serializers.CharField(max_length=30)
-    account_holder = serializers.CharField(max_length=255)
-
-
-class ManualRefundSerializer(serializers.Serializer):
-    receipt_image = serializers.CharField(max_length=1000)
-    notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")

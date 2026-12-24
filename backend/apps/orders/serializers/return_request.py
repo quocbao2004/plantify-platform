@@ -6,6 +6,11 @@ from rest_framework import serializers
 
 from apps.orders.constants.returns import (
     ADMIN_RETURN_REVIEW_FIELDS,
+    CANCEL_DUPLICATE_ERROR,
+    CANCEL_ONLY_REASONS,
+    CANCEL_ORDER_NOT_PREPARING_ERROR,
+    CANCEL_REASON_INVALID_ERROR,
+    CANCEL_REFUND_AMOUNT_FIXED_ERROR,
     RETURN_ADMIN_CANNOT_EDIT_CUSTOMER_FIELDS_ERROR,
     RETURN_ADMIN_INVALID_TRANSITION_ERROR,
     RETURN_DETAIL_MISMATCH_ERROR,
@@ -25,14 +30,22 @@ from apps.orders.constants.returns import (
 )
 from apps.catalog.serializers.plants import primary_media_url
 from apps.orders.models import PurchaseOrder, PurchaseOrderDetail, ReturnRequest
+from apps.orders.services.cancel_request import (
+    CANCEL_REQUEST_ORDER_STATUSES,
+    approve_cancel_request,
+    cancel_refund,
+    notify_cancel_rejected,
+    paid_transaction,
+)
+from apps.payments.serializers.refunds import refund_summary
 
 PROOF_FILENAME = re.compile(
     r"[0-9a-f]{32}(?:" + "|".join(re.escape(ext) for ext in RETURN_PROOF_ALLOWED_EXTENSIONS) + ")"
 )
 
 
-def return_proof_url(request, filename):
-    return request.build_absolute_uri(f"{settings.MEDIA_URL}{RETURN_PROOF_UPLOAD_PREFIX}/{filename}")
+def return_proof_url(filename):
+    return f"{settings.MEDIA_URL}{RETURN_PROOF_UPLOAD_PREFIX}/{filename}"
 
 
 class ReturnRequestSerializer(serializers.ModelSerializer):
@@ -53,6 +66,8 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
     proof_images = serializers.ListField(
         child=serializers.CharField(max_length=500), max_length=RETURN_PROOF_MAX_IMAGES, required=False,
     )
+
+    refund = serializers.SerializerMethodField()
 
     class Meta:
         model = ReturnRequest
@@ -82,6 +97,7 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             "proof_images",
             "admin_notes",
             "resolution_action",
+            "refund",
             "created_at",
             "updated_at",
         ]
@@ -92,6 +108,11 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+
+    def get_refund(self, obj) -> dict | None:
+        if obj.request_type != ReturnRequest.ReturnType.CANCEL_ORDER:
+            return None
+        return refund_summary(cancel_refund(obj))
 
     def get_plant_name(self, obj):
         if obj.order_detail and obj.order_detail.plant_detail:
@@ -114,7 +135,7 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
 
     def validate_proof_images(self, urls):
         # Chỉ nhận ảnh do ReturnProofUploadView tạo, vì Admin sẽ mở các đường dẫn này.
-        prefix = return_proof_url(self.context["request"], "")
+        prefix = return_proof_url("")
         for url in urls:
             if not url.startswith(prefix) or not PROOF_FILENAME.fullmatch(url[len(prefix):]):
                 raise serializers.ValidationError(RETURN_PROOF_INVALID_URL_ERROR)
@@ -139,6 +160,10 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
         order = attrs["order"]
         if order.user_id != self.context["request"].user.id:
             raise serializers.ValidationError({"order": RETURN_ORDER_NOT_OWNED_ERROR})
+        if attrs.get("request_type") == ReturnRequest.ReturnType.CANCEL_ORDER:
+            return self._validate_cancel_order(attrs, order)
+        if attrs.get("reason") in CANCEL_ONLY_REASONS:
+            raise serializers.ValidationError({"reason": CANCEL_REASON_INVALID_ERROR})
         if order.status != PurchaseOrder.OrderStatus.COMPLETED:
             raise serializers.ValidationError({"order": RETURN_ORDER_NOT_COMPLETED_ERROR})
 
@@ -168,11 +193,62 @@ class ReturnRequestSerializer(serializers.ModelSerializer):
             attrs["refund_amount"] = order_detail.unit_price * quantity
         return attrs
 
+    def _validate_cancel_order(self, attrs, order):
+        reasons = ReturnRequest.ReturnReason
+        reason = attrs.setdefault("reason", reasons.OTHER)
+        if reason != reasons.OTHER and reason not in CANCEL_ONLY_REASONS:
+            raise serializers.ValidationError({"reason": CANCEL_REASON_INVALID_ERROR})
+        # Khóa đơn để không vừa nhận yêu cầu hủy vừa bắt đầu giao.
+        order = PurchaseOrder.objects.select_for_update().get(pk=order.pk)
+        if order.checkout_key is None or order.status not in CANCEL_REQUEST_ORDER_STATUSES:
+            raise serializers.ValidationError({"order": CANCEL_ORDER_NOT_PREPARING_ERROR})
+        if order.has_pending_cancel_request():
+            raise serializers.ValidationError({"order": CANCEL_DUPLICATE_ERROR})
+        payment = paid_transaction(order)
+        attrs.update(
+            order=order,
+            order_detail=None,
+            quantity=order.details.aggregate(total=Sum("quantity"))["total"] or 1,
+            refund_amount=payment.amount if payment else 0,
+        )
+        return attrs
+
+    def _validate_cancel_review(self, attrs):
+        """Hủy đơn hoàn đúng số đã trả, và đã duyệt thì đơn đã hủy nên không từ chối lại được."""
+        instance = self.instance
+        status = ReturnRequest.ReturnStatus
+        allowed = {
+            status.PENDING: (status.APPROVED, status.REJECTED),
+            # Hoàn tất chỉ khi tiền đã trả xong, xem run_cancel_refund.
+            status.APPROVED: (),
+        }
+        next_status = attrs.get("status", instance.status)
+        if next_status not in (instance.status, *allowed.get(instance.status, ())) or instance.status not in allowed:
+            raise serializers.ValidationError({"status": RETURN_ADMIN_INVALID_TRANSITION_ERROR})
+        if "refund_amount" in attrs:
+            raise serializers.ValidationError({"refund_amount": CANCEL_REFUND_AMOUNT_FIXED_ERROR})
+        attrs.pop("resolution_action", None)
+        return attrs
+
+    def update(self, instance, validated_data):
+        status = ReturnRequest.ReturnStatus
+        new_status = validated_data.get("status", instance.status)
+        if instance.request_type == ReturnRequest.ReturnType.CANCEL_ORDER and new_status != instance.status:
+            user = self.context["request"].user
+            notes = validated_data.get("admin_notes", "")
+            if new_status == status.APPROVED:
+                validated_data["status"] = approve_cancel_request(instance, user=user)
+            elif new_status == status.REJECTED:
+                notify_cancel_rejected(instance, notes)
+        return super().update(instance, validated_data)
+
     def _validate_review(self, attrs):
         if set(self.initial_data) - ADMIN_RETURN_REVIEW_FIELDS:
             raise serializers.ValidationError(RETURN_ADMIN_CANNOT_EDIT_CUSTOMER_FIELDS_ERROR)
 
         instance = self.instance
+        if instance.request_type == ReturnRequest.ReturnType.CANCEL_ORDER:
+            return self._validate_cancel_review(attrs)
         status = ReturnRequest.ReturnStatus
         next_status = attrs.get("status", instance.status)
         allowed = {

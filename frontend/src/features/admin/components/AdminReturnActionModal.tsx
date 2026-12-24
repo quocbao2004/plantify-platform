@@ -8,10 +8,11 @@ import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { TextareaCommon } from "@/components/common/TextareaCommon";
+import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { AdminReturnRequest, AdminReturnStatus, UpdateAdminReturnPayload } from "../types";
 import {
   ADMIN_RETURN_STATUS_CONFIG,
-  ADMIN_RETURN_NEXT_STATUSES,
+  returnNextStatuses,
   ADMIN_RETURN_RESOLUTION_OPTIONS,
 } from "../constants/returns";
 
@@ -70,13 +71,29 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
 
   const nextConfig = ADMIN_RETURN_STATUS_CONFIG[selectedStatus] ?? currentConfig;
 
+  const isCancelOrder = returnRequest.request_type === "CANCEL_ORDER";
+  const paidAmount = Number(returnRequest.refund_amount) || 0;
+  const cancelHint =
+    isCancelOrder && returnRequest.status === "PENDING" && selectedStatus === "APPROVED"
+      ? paidAmount > 0
+        ? LABELS.admin.RETURNS_CANCEL_APPROVE_REFUND(formatCurrencyVND(paidAmount))
+        : LABELS.admin.RETURNS_CANCEL_APPROVE_UNPAID
+      : "";
+
   const statusOptions = [
     returnRequest.status,
-    ...ADMIN_RETURN_NEXT_STATUSES[returnRequest.status],
+    ...returnNextStatuses(returnRequest),
   ].map((value) => ({ value, label: ADMIN_RETURN_STATUS_CONFIG[value].label }));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isCancelOrder) {
+      onConfirm({
+        status: selectedStatus,
+        admin_notes: adminNotes.trim() || undefined,
+      });
+      return;
+    }
     onConfirm({
       status: selectedStatus,
       resolution_action: selectedResolution,
@@ -90,7 +107,7 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
     <ModalCommon
       open={open}
       onClose={onClose}
-      title={LABELS.admin.RETURNS_MODAL_ACTION_TITLE}
+      title={isCancelOrder ? LABELS.admin.RETURNS_CANCEL_TITLE : LABELS.admin.RETURNS_MODAL_ACTION_TITLE}
       className="max-w-md w-full"
     >
       <FormCommon
@@ -144,17 +161,25 @@ export const AdminReturnActionModal: React.FC<AdminReturnActionModalProps> = ({
         />
 
         {/* Resolution Action Selection */}
-        <SelectCommon
-          id="return-resolution-select"
-          label={LABELS.admin.RETURNS_LABEL_RESOLUTION}
-          value={selectedResolution}
-          onChange={(e) => setSelectedResolution(e.target.value)}
-          options={ADMIN_RETURN_RESOLUTION_OPTIONS}
-          className="w-full text-xs"
-        />
+        {!isCancelOrder && (
+          <SelectCommon
+            id="return-resolution-select"
+            label={LABELS.admin.RETURNS_LABEL_RESOLUTION}
+            value={selectedResolution}
+            onChange={(e) => setSelectedResolution(e.target.value)}
+            options={ADMIN_RETURN_RESOLUTION_OPTIONS}
+            className="w-full text-xs"
+          />
+        )}
+
+        {cancelHint && (
+          <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            {cancelHint}
+          </p>
+        )}
 
         {/* Refund Amount (if resolution is refund) */}
-        {selectedResolution === "REFUND_PAYMENT" && (
+        {!isCancelOrder && selectedResolution === "REFUND_PAYMENT" && (
           <TextFieldCommon
             id="return-refund-amount"
             label={LABELS.admin.RETURNS_LABEL_REFUND_AMOUNT}

@@ -15,16 +15,24 @@ import { LinkCommon } from "@/components/common/LinkCommon";
 import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { AdminReturnRequest } from "../types";
 import {
+  ADMIN_RETURN_RESOLUTION_OPTIONS,
   ADMIN_RETURN_STATUS_CONFIG,
+  CANCEL_REFUND_METHOD_OPTIONS,
   ADMIN_RETURN_TYPE_LABELS,
   ADMIN_RETURN_REASON_LABELS,
+  returnNextStatuses,
 } from "../constants/returns";
+import { mediaUrl } from "@/utils/mediaUrl";
+import { adminReturnsApi } from "../api/adminReturnsApi";
+import { RefundPanel } from "./RefundPanel";
 
 interface AdminReturnDetailModalProps {
   returnRequest: AdminReturnRequest | null;
   open: boolean;
   onClose: () => void;
   onRequestAction: (item: AdminReturnRequest) => void;
+  /** Khoản hoàn vừa đổi: tải lại yêu cầu đang xem. */
+  onRefundChanged: (id: string) => void;
 }
 
 export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
@@ -32,6 +40,7 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
   open,
   onClose,
   onRequestAction,
+  onRefundChanged,
 }) => {
   if (!returnRequest) return null;
 
@@ -40,6 +49,8 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
     variant: "default" as const,
     dotColor: "bg-surface-400",
   };
+
+  const isCancelOrder = returnRequest.request_type === "CANCEL_ORDER";
 
   const formattedDate = returnRequest.created_at
     ? new Intl.DateTimeFormat("vi-VN", {
@@ -158,7 +169,7 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
             <div className="flex items-start gap-3">
               {returnRequest.plant_image ? (
                 <img
-                  src={returnRequest.plant_image}
+                  src={mediaUrl(returnRequest.plant_image)}
                   alt={returnRequest.plant_name || ""}
                   className="w-14 h-14 rounded-lg object-cover border border-surface-200 shrink-0"
                 />
@@ -170,7 +181,9 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
 
               <div className="space-y-1 text-xs flex-1 min-w-0">
                 <p className="font-semibold text-surface-900 truncate">
-                  {returnRequest.plant_name || LABELS.admin.STATUS_UNAVAILABLE}
+                  {isCancelOrder
+                    ? LABELS.admin.RETURNS_CANCEL_WHOLE_ORDER
+                    : returnRequest.plant_name || LABELS.admin.STATUS_UNAVAILABLE}
                 </p>
                 {returnRequest.plant_sku && (
                   <p className="text-surface-500 font-mono">
@@ -231,7 +244,7 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
         </div>
 
         {/* Proof Images Gallery */}
-        <div className="p-4 rounded-xl border border-surface-200/80 bg-white space-y-3">
+        {!isCancelOrder && <div className="p-4 rounded-xl border border-surface-200/80 bg-white space-y-3">
           <div className="flex items-center gap-2 pb-2 border-b border-surface-100">
             <ImageIcon className="w-4 h-4 text-brand" />
             <h4 className="text-xs font-bold text-surface-800 uppercase tracking-wider">
@@ -244,13 +257,13 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
               {returnRequest.proof_images.map((imgUrl, idx) => (
                 <LinkCommon
                   key={idx}
-                  href={imgUrl}
+                  href={mediaUrl(imgUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="group relative aspect-square rounded-lg overflow-hidden border border-surface-200 block"
                 >
                   <img
-                    src={imgUrl}
+                    src={mediaUrl(imgUrl)}
                     alt=""
                     className="w-full h-full object-cover transition-transform group-hover:scale-105"
                   />
@@ -262,7 +275,7 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
               {LABELS.admin.RETURNS_EMPTY_PROOF}
             </div>
           )}
-        </div>
+        </div>}
 
         {/* Admin Resolution & Notes if available */}
         {(returnRequest.admin_notes || returnRequest.resolution_action) && (
@@ -273,7 +286,9 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
             {returnRequest.resolution_action && (
               <p className="text-surface-700">
                 <span className="font-semibold">{LABELS.admin.RETURNS_LABEL_RESOLUTION} </span>
-                {returnRequest.resolution_action}
+                {[...ADMIN_RETURN_RESOLUTION_OPTIONS, ...CANCEL_REFUND_METHOD_OPTIONS].find(
+                  (option) => option.value === returnRequest.resolution_action,
+                )?.label ?? returnRequest.resolution_action}
               </p>
             )}
             {returnRequest.admin_notes && (
@@ -285,12 +300,21 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
           </div>
         )}
 
+        {returnRequest.refund && (
+          <RefundPanel
+            id={returnRequest.id}
+            refund={returnRequest.refund}
+            onAction={async (input) => (await adminReturnsApi.refund(returnRequest.id, input)).refund?.status}
+            onSettled={() => onRefundChanged(returnRequest.id)}
+          />
+        )}
+
         {/* Modal Actions */}
         <div className="flex items-center justify-end gap-3 pt-4 border-t border-surface-200">
           <ButtonCommon variant="outline" size="sm" onClick={onClose}>
             {LABELS.admin.RETURNS_ACTION_CLOSE}
           </ButtonCommon>
-          <ButtonCommon
+          {returnNextStatuses(returnRequest).length > 0 && <ButtonCommon
             variant="primary"
             size="sm"
             onClick={() => onRequestAction(returnRequest)}
@@ -298,7 +322,7 @@ export const AdminReturnDetailModal: React.FC<AdminReturnDetailModalProps> = ({
           >
             <Pencil className="w-3.5 h-3.5" />
             <span>{LABELS.admin.RETURNS_ACTION_REVIEW}</span>
-          </ButtonCommon>
+          </ButtonCommon>}
         </div>
       </div>
     </ModalCommon>

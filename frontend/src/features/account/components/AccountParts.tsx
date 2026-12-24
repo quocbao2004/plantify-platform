@@ -9,6 +9,8 @@ import { cn, formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import type { AccountTodo } from "../api/accountApi";
 import { CUSTOMER_STAGES, customerNextStep, customerStage } from "../utils/customerNextStep";
 import { rentalDetailPath, todoLink } from "../utils/todoLink";
+import { mediaUrl } from "@/utils/mediaUrl";
+import { StepBarCommon } from "@/components/common/StepBarCommon";
 
 const T = LABELS.account;
 
@@ -68,39 +70,16 @@ export function TodoItem({ todo }: { todo: AccountTodo }) {
   );
 }
 
-/** Thanh 7 chặng của đơn thuê, mỗi chặng một đoạn. */
+/** Thanh các chặng của đơn thuê phía khách. */
 export function StageBar({ order, showLabels = false }: { order: CustomerRentalOrder; showLabels?: boolean }) {
-  const current = CUSTOMER_STAGES.indexOf(customerStage(order));
-  const finished = order.status === "COMPLETED";
-  const cancelled = order.status === "CANCELLED";
   return (
-    <ol className={cn("grid grid-cols-7 gap-1", showLabels && "gap-1.5")} aria-label={LABELS.account.NEXT.HEADING}>
-      {CUSTOMER_STAGES.map((stage, index) => {
-        // Đơn hủy không biết dừng ở chặng nào: để xám cả thanh, chỉ chặng cuối màu đỏ.
-        const done = !cancelled && (finished || index < current);
-        const active = index === current && !finished;
-        return (
-          <li key={stage} aria-current={active ? "step" : undefined} className="min-w-0">
-            <span
-              className={cn(
-                "block h-1.5 rounded-full",
-                done ? "bg-brand" : active ? (cancelled ? "bg-rose-400" : "bg-brand/50") : "bg-surface-200",
-              )}
-            />
-            {showLabels ? (
-              <span
-                className={cn(
-                  "mt-1.5 block truncate text-[11px]",
-                  active ? "font-semibold text-surface-900" : done ? "text-brand" : "text-surface-400",
-                )}
-              >
-                {stage === "finish" && cancelled ? LABELS.account.NEXT.STEPS.CANCELLED.title : T.STAGES[stage]}
-              </span>
-            ) : null}
-          </li>
-        );
-      })}
-    </ol>
+    <StepBarCommon
+      label={LABELS.account.NEXT.HEADING}
+      steps={CUSTOMER_STAGES.map((stage) => ({ key: stage, label: T.STAGES[stage] }))}
+      current={order.status === "COMPLETED" ? CUSTOMER_STAGES.length : CUSTOMER_STAGES.indexOf(customerStage(order))}
+      cancelledLabel={order.status === "CANCELLED" ? LABELS.account.NEXT.STEPS.CANCELLED.title : undefined}
+      showLabels={showLabels}
+    />
   );
 }
 
@@ -117,7 +96,7 @@ export function RentalRow({ order }: { order: CustomerRentalOrder }) {
     <li className="space-y-3 rounded-2xl border border-surface-200/80 bg-white p-4">
       <div className="flex items-center gap-3">
         {image ? (
-          <img src={image} alt="" className="h-12 w-12 shrink-0 rounded-xl border border-surface-200 object-cover" />
+          <img src={mediaUrl(image)} alt="" className="h-12 w-12 shrink-0 rounded-xl border border-surface-200 object-cover" />
         ) : null}
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium text-surface-900">{T.RENTALS.PLANTS(names, more)}</p>

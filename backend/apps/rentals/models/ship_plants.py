@@ -21,9 +21,9 @@ class ShipPlants(UUIDTimeStampedModel):
         PENDING = "PENDING", "Chưa phân công"
         ASSIGNED = "ASSIGNED", "Đã phân công"
         SHIPPING = "SHIPPING", "Đang vận chuyển"
-        DELIVERED_PENDING_CONFIRM = "DELIVERED_PENDING_CONFIRM", "Chờ Admin xác nhận (POD)"
-        DELIVERED = "DELIVERED", "Giao thành công"
-        CANCELLED = "CANCELLED", "Hủy giao"
+        DELIVERED_PENDING_CONFIRM = "DELIVERED_PENDING_CONFIRM", "Chờ xác nhận"
+        DELIVERED = "DELIVERED", "Hoàn thành"
+        CANCELLED = "CANCELLED", "Đã hủy"
 
     ship_code = models.CharField(
         max_length=50,
@@ -218,7 +218,7 @@ class ShipmentEvent(models.Model):
         SCHEDULED = "SCHEDULED", "Đã cập nhật lịch giao"
         ASSIGNED = "ASSIGNED", "Đã phân công"
         ACCEPTED = "ACCEPTED", "Nhân viên đã nhận đơn"
-        SHIPPING = "SHIPPING", "Đang giao"
+        SHIPPING = "SHIPPING", "Đang vận chuyển"
         HANDOVER = "HANDOVER", "Đã gửi biên bản giao"
         DELIVERED = "DELIVERED", "Giao hoàn tất"
         CANCELLED = "CANCELLED", "Đã hủy vận đơn"

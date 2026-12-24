@@ -43,7 +43,7 @@ class PurchaseOrderAdmin(admin.ModelAdmin):
         else:
             self.message_user(request, "Không có đơn hàng ở trạng thái phù hợp.", messages.WARNING)
 
-    @admin.action(description="Chuyển đơn sang đóng gói", permissions=["change"])
+    @admin.action(description="Xác nhận đơn COD, bắt đầu chuẩn bị", permissions=["change"])
     def start_packing(self, request, queryset):
         self.change_order_status(request, queryset, PurchaseOrder.OrderStatus.PROCESSING)
 

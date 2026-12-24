@@ -15,7 +15,7 @@ _RS = Refund.RefundStatus
 # Nhóm trạng thái dùng chung cho thanh toán và hoàn tiền: (trạng thái giao dịch, trạng thái hoàn tiền).
 STATUS_GROUPS = {
     "SUCCESS": ([_TS.SUCCESS], [_RS.COMPLETED]),
-    "PENDING": ([_TS.PENDING], [_RS.PENDING, _RS.APPROVED]),
+    "PENDING": ([_TS.PENDING], [_RS.PENDING, _RS.APPROVED, _RS.PROCESSING]),
     "FAILED": ([_TS.FAILED, _TS.CANCELLED], [_RS.REJECTED]),
 }
 

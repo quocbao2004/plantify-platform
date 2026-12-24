@@ -32,6 +32,7 @@ import type {
   LightCondition,
   SpaceType,
 } from "../types";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface ConsultFormValues {
   customer_name: string;
@@ -224,7 +225,7 @@ export const ConsultRequestPage: React.FC = () => {
                   <div className="w-12 h-12 rounded-lg overflow-hidden bg-white border border-surface-200 shrink-0 flex items-center justify-center">
                     {selectedPlant.primary_image ? (
                       <img
-                        src={selectedPlant.primary_image}
+                        src={mediaUrl(selectedPlant.primary_image)}
                         alt={selectedPlant.name}
                         className="w-full h-full object-cover"
                       />

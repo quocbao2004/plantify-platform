@@ -33,12 +33,13 @@ vi.mock("@/features/rentals/api/rentalsApi", () => ({
   rentalsApi: { closing: vi.fn(), confirmReturn: vi.fn(), disputeReturn: vi.fn(), paySettlement: vi.fn() },
 }));
 vi.mock("@/features/admin/api/adminClosingsApi", () => ({
-  adminClosingsApi: { list: vi.fn(), resolve: vi.fn(), settle: vi.fn(), refundVNPay: vi.fn(), refundManually: vi.fn() },
+  adminClosingsApi: { list: vi.fn(), resolve: vi.fn(), settle: vi.fn(), refund: vi.fn() },
 }));
 
 const S = LABELS.staff;
 const R = LABELS.rentals;
 const A = LABELS.adminClosings;
+const F = LABELS.refunds;
 
 const record: RentalReturnRecord = {
   id: "r-1",
@@ -93,6 +94,8 @@ const settlement: DepositSettlement = {
   notes: "",
   refund_code: "HC1",
   refund_status: "PENDING",
+  refund_status_display: "",
+  refund_message: "",
   refund_method: "",
   refund_method_display: "",
   refund_processed_at: null,
@@ -268,25 +271,36 @@ describe("Quản lý quyết toán cọc", () => {
 
   it("refunds through VNPay or by a transfer with its receipt", async () => {
     vi.mocked(adminClosingsApi.list).mockResolvedValue([closing({ settlement })]);
-    vi.mocked(adminClosingsApi.refundVNPay).mockResolvedValue(closing());
-    vi.mocked(adminClosingsApi.refundManually).mockResolvedValue(closing());
+    vi.mocked(adminClosingsApi.refund).mockResolvedValue(closing({ settlement }));
     wrap(<AdminClosingsPage />);
 
-    fireEvent.click(await screen.findByRole("button", { name: A.REFUND_VNPAY }));
-    await waitFor(() => expect(adminClosingsApi.refundVNPay).toHaveBeenCalled());
-    expect(vi.mocked(adminClosingsApi.refundVNPay).mock.calls[0][0]).toBe("s-1");
+    fireEvent.click(await screen.findByRole("button", { name: F.VNPAY }));
+    await waitFor(() => expect(adminClosingsApi.refund).toHaveBeenCalled());
+    expect(vi.mocked(adminClosingsApi.refund).mock.calls[0][0]).toEqual({ settlementId: "s-1", action: "vnpay" });
 
-    fireEvent.click(screen.getByRole("button", { name: A.REFUND_MANUAL }));
-    const dialog = screen.getByRole("dialog");
-    const submit = within(dialog).getByRole("button", { name: A.MANUAL_SUBMIT });
+    await waitFor(() => expect(screen.getByRole("button", { name: F.MANUAL })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: F.MANUAL }));
+    const submit = screen.getByRole("button", { name: F.MANUAL_SUBMIT });
     expect(submit).toBeDisabled();
-    fireEvent.click(within(dialog).getByRole("button", { name: A.RECEIPT }));
+    fireEvent.click(screen.getByRole("button", { name: F.RECEIPT }));
     fireEvent.click(submit);
-    await waitFor(() => expect(adminClosingsApi.refundManually).toHaveBeenCalled());
-    expect(vi.mocked(adminClosingsApi.refundManually).mock.calls[0][0]).toEqual({
+    await waitFor(() => expect(adminClosingsApi.refund).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(adminClosingsApi.refund).mock.calls[1][0]).toEqual({
       settlementId: "s-1",
+      action: "manual",
       receipt_image: "https://img.example/refund-receipt.jpg",
       notes: "",
     });
+  });
+
+  it("only lets a refund VNPay is processing be checked", async () => {
+    vi.mocked(adminClosingsApi.list).mockResolvedValue([
+      closing({ settlement: { ...settlement, refund_status: "PROCESSING", refund_status_display: "Đang hoàn tiền" } }),
+    ]);
+    wrap(<AdminClosingsPage />);
+
+    expect(await screen.findByRole("button", { name: F.CHECK })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: F.VNPAY })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: F.MANUAL })).not.toBeInTheDocument();
   });
 });

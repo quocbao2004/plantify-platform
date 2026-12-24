@@ -9,6 +9,7 @@ import {
   Search,
   Leaf,
   AlertTriangle,
+  Banknote,
 } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
@@ -17,7 +18,9 @@ import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { SelectCommon } from "@/components/common/SelectCommon";
 import { TableCommon, type TableColumn } from "@/components/common/TableCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
-import { useAdminReturns, useUpdateAdminReturn } from "../hooks/useAdminReturns";
+import { useQueryClient } from "@tanstack/react-query";
+import { adminReturnsApi } from "../api/adminReturnsApi";
+import { ADMIN_RETURNS_QUERY_KEY, useAdminReturns, useUpdateAdminReturn } from "../hooks/useAdminReturns";
 import {
   AdminReturnRequest,
   UpdateAdminReturnPayload,
@@ -28,11 +31,12 @@ import {
   ADMIN_RETURN_REASON_LABELS,
   ADMIN_RETURN_FILTER_STATUS_OPTIONS,
   ADMIN_RETURN_FILTER_TYPE_OPTIONS,
-  ADMIN_RETURN_NEXT_STATUSES,
+  returnNextStatuses,
   ADMIN_RETURN_TABS,
 } from "../constants/returns";
 import { AdminReturnDetailModal } from "../components/AdminReturnDetailModal";
 import { AdminReturnActionModal } from "../components/AdminReturnActionModal";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 export const AdminReturnsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -58,6 +62,13 @@ export const AdminReturnsPage: React.FC = () => {
     status: effectiveStatus,
     request_type: typeFilter !== "ALL" ? typeFilter : undefined,
   });
+
+  const queryClient = useQueryClient();
+  const refreshAfterRefund = async (id: string) => {
+    void queryClient.invalidateQueries({ queryKey: ADMIN_RETURNS_QUERY_KEY });
+    const latest = await adminReturnsApi.getReturnDetail(id).catch(() => null);
+    if (latest) setSelectedReturnDetail((current) => (current?.id === id ? latest : current));
+  };
 
   const { mutate: updateReturn, isPending: isUpdating } = useUpdateAdminReturn();
 
@@ -115,15 +126,21 @@ export const AdminReturnsPage: React.FC = () => {
         payload,
       },
       {
-        onSuccess: () => {
+        onSuccess: (updated) => {
           setTargetActionReturn(null);
+          // Duyệt hủy đơn đã trả tiền: mở luôn phần hoàn tiền.
+          if (updated.status === "APPROVED" && updated.refund) {
+            setSelectedReturnDetail(updated);
+            return;
+          }
           // If the detail modal was viewing this return, update it too
           if (selectedReturnDetail && selectedReturnDetail.id === targetActionReturn.id) {
             setSelectedReturnDetail((prev) =>
               prev
                 ? {
                     ...prev,
-                    status: payload.status,
+                    // Đơn chưa thu tiền thì duyệt hủy xong là hoàn thành luôn.
+                    status: updated.status,
                     admin_notes: payload.admin_notes || prev.admin_notes,
                     resolution_action: payload.resolution_action || prev.resolution_action,
                     refund_amount: payload.refund_amount ?? prev.refund_amount,
@@ -195,7 +212,7 @@ export const AdminReturnsPage: React.FC = () => {
           <div className="flex items-center gap-2 max-w-[200px]">
             {row.plant_image ? (
               <img
-                src={row.plant_image}
+                src={mediaUrl(row.plant_image)}
                 alt=""
                 className="w-9 h-9 rounded-lg object-cover border border-surface-200 shrink-0"
               />
@@ -206,7 +223,9 @@ export const AdminReturnsPage: React.FC = () => {
             )}
             <div className="min-w-0">
               <p className="text-xs font-semibold text-surface-900 truncate">
-                {row.plant_name || LABELS.admin.STATUS_UNAVAILABLE}
+                {row.request_type === "CANCEL_ORDER"
+                  ? LABELS.admin.RETURNS_CANCEL_WHOLE_ORDER
+                  : row.plant_name || LABELS.admin.STATUS_UNAVAILABLE}
               </p>
               {row.plant_sku && (
                 <p className="text-[10px] text-surface-400 font-mono">
@@ -267,14 +286,17 @@ export const AdminReturnsPage: React.FC = () => {
             dotColor: "bg-surface-400",
           };
           return (
-            <BadgeCommon
-              variant={config.variant}
-              size="sm"
-              dot
-              dotColor={config.dotColor}
-            >
-              {config.label}
-            </BadgeCommon>
+            <div className="space-y-1">
+              <BadgeCommon
+                variant={config.variant}
+                size="sm"
+                dot
+                dotColor={config.dotColor}
+              >
+                {config.label}
+              </BadgeCommon>
+              {row.refund && <p className="text-[11px] text-surface-500">{row.refund.status_display}</p>}
+            </div>
           );
         },
       },
@@ -287,11 +309,14 @@ export const AdminReturnsPage: React.FC = () => {
             label={LABELS.admin.RETURNS_COL_ACTIONS}
             actions={[
               { key: "view", label: LABELS.admin.RETURNS_ACTION_VIEW, icon: Eye, onClick: () => setSelectedReturnDetail(row) },
+              ...(row.status === "APPROVED" && row.refund
+                ? [{ key: "refund", label: LABELS.admin.RETURNS_CANCEL_REFUND, icon: Banknote, onClick: () => setSelectedReturnDetail(row) }]
+                : []),
               {
                 key: "review",
                 label: LABELS.admin.RETURNS_ACTION_REVIEW,
                 icon: Pencil,
-                disabled: ADMIN_RETURN_NEXT_STATUSES[row.status].length === 0,
+                disabled: returnNextStatuses(row).length === 0,
                 onClick: () => setTargetActionReturn(row),
               },
             ]}
@@ -488,6 +513,7 @@ export const AdminReturnsPage: React.FC = () => {
           setSelectedReturnDetail(null);
           setTargetActionReturn(item);
         }}
+        onRefundChanged={(id) => void refreshAfterRefund(id)}
       />
 
       {/* Action / Review Modal */}

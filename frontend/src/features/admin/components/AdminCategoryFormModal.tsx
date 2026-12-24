@@ -9,6 +9,7 @@ import { CheckboxCommon } from "@/components/common/CheckboxCommon";
 import { FormCommon } from "@/components/common/FormCommon";
 import { AdminCategory, CreateAdminCategoryPayload } from "../types";
 import { adminPlantsApi } from "../api/adminPlantsApi";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface AdminCategoryFormModalProps {
   category: AdminCategory | null; // null means create mode, object means edit mode
@@ -79,7 +80,7 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
     setIsUploading(true);
     try {
       const result = await adminPlantsApi.uploadImage(file);
-      const url = result.url || result.relative_url;
+      const url = result.relative_url || result.url;
       if (!url) throw new Error(MESSAGES.IMAGE_UPLOAD_FAILED);
       setFormData((prev) => ({ ...prev, image_url: url }));
       setFailedPreview("");
@@ -209,7 +210,7 @@ export const AdminCategoryFormModal: React.FC<AdminCategoryFormModalProps> = ({
             )}
           </div>
           {formData.image_url?.trim() && failedPreview !== formData.image_url.trim() && (
-            <img src={formData.image_url.trim()} alt={LABELS.admin.CATEGORIES_FORM_IMAGE_PREVIEW}
+            <img src={mediaUrl(formData.image_url.trim())} alt={LABELS.admin.CATEGORIES_FORM_IMAGE_PREVIEW}
               className="h-24 w-24 rounded-lg border border-surface-200 object-cover"
               onError={() => setFailedPreview(formData.image_url?.trim() || "")}
             />

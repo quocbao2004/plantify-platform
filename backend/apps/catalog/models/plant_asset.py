@@ -11,18 +11,18 @@ class PlantAsset(UUIDTimeStampedModel):
     cho việc theo dõi vị trí, tình trạng sinh trưởng và lịch sử bảo dưỡng khi cho thuê.
     """
     class AssetStatus(models.TextChoices):
-        AVAILABLE = "AVAILABLE", "Có sẵn trong kho"
+        AVAILABLE = "AVAILABLE", "Trong kho"
         RENTED = "RENTED", "Đang cho thuê"
         MAINTENANCE = "MAINTENANCE", "Đang bảo dưỡng"
         RESERVED = "RESERVED", "Đã đặt trước"
         RETIRED = "RETIRED", "Đã thanh lý"
-        SOLD = "SOLD", "Đã bán cho khách thuê"
+        SOLD = "SOLD", "Đã bán"
 
     class HealthCondition(models.TextChoices):
         EXCELLENT = "EXCELLENT", "Sinh trưởng tốt"
         FAIR = "FAIR", "Bình thường"
         NEEDS_CARE = "NEEDS_CARE", "Cần chăm sóc"
-        DAMAGED = "DAMAGED", "Hư hại / Héo úa"
+        DAMAGED = "DAMAGED", "Hư hại"
 
     plant_detail = models.ForeignKey(
         PlantsDetail,

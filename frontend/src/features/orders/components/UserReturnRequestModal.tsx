@@ -24,6 +24,7 @@ import type {
   ReturnRequestReason,
   ReturnRequestType,
 } from "../types";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface UserReturnRequestModalProps {
   order: Order | null;
@@ -210,7 +211,7 @@ export const UserReturnRequestModal: React.FC<UserReturnRequestModalProps> = ({
                   className="relative group rounded-lg overflow-hidden border border-surface-200 aspect-square bg-surface-50"
                 >
                   <img
-                    src={url}
+                    src={mediaUrl(url)}
                     alt={`${LABELS.orders.RETURN_PROOF_LABEL} ${idx + 1}`}
                     className="w-full h-full object-cover"
                   />

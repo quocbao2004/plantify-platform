@@ -46,7 +46,11 @@ def get_admin_sidebar_counts() -> dict[str, int]:
         # Tổng việc đang chờ ở mọi chặng thuê (trang Việc cần xử lý).
         "inbox": admin_inbox()["total"],
         "orders": PurchaseOrder.objects.filter(status=PurchaseOrder.OrderStatus.PENDING).count(),
-        "returns": ReturnRequest.objects.filter(status=ReturnRequest.ReturnStatus.PENDING).count(),
+        "returns": ReturnRequest.objects.filter(
+            Q(status=ReturnRequest.ReturnStatus.PENDING)
+            # Đơn đã hủy nhưng chưa trả lại tiền cho khách.
+            | Q(status=ReturnRequest.ReturnStatus.APPROVED, request_type=ReturnRequest.ReturnType.CANCEL_ORDER)
+        ).count(),
         # Chuyến của đơn thuê đã giao thì chờ khách xác nhận biên bản, quản lý không phải làm gì.
         "shipping": ShipPlants.objects.filter(
             Q(status=ShipPlants.ShipStatus.PENDING)

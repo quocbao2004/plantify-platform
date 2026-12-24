@@ -3,6 +3,7 @@ import hmac
 import json
 from dataclasses import dataclass
 from decimal import Decimal
+from socket import gaierror
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 from uuid import uuid4
@@ -31,7 +32,14 @@ KEPT_FIELDS = ("vnp_ResponseCode", "vnp_Message", "vnp_TransactionNo", "vnp_Tran
 
 
 class VNPayRefundUnavailable(Exception):
-    """VNPay could not be reached or answered something that cannot be trusted."""
+    """VNPay could not be reached or answered something that cannot be trusted.
+
+    maybe_received is False only when the request certainly never left for VNPay.
+    """
+
+    def __init__(self, message: str, *, maybe_received: bool = True):
+        super().__init__(message)
+        self.maybe_received = maybe_received
 
 
 @dataclass
@@ -57,7 +65,7 @@ def build_refund_request(payment: Transaction, amount: Decimal, *, created_by: s
         "vnp_CreateBy": created_by[:245] or "plantify",
         "vnp_CreateDate": vnpay_date(timezone.now()),
         "vnp_IpAddr": ip_address or "127.0.0.1",
-        "vnp_OrderInfo": f"Hoan coc giao dich {payment.transaction_code}",
+        "vnp_OrderInfo": f"Hoan tien giao dich {payment.transaction_code}",
     }
     payload["vnp_SecureHash"] = sign_vnpay("|".join(payload[field] for field in REQUEST_FIELDS))
     return payload
@@ -98,6 +106,7 @@ def request_vnpay_refund(payment: Transaction, amount: Decimal, *, created_by: s
     try:
         with urlopen(request, timeout=15) as response:
             data = json.loads(response.read(65537))
-    except (URLError, TimeoutError, ValueError) as error:
-        raise VNPayRefundUnavailable(str(error)) from error
+    except (OSError, ValueError) as error:
+        never_sent = isinstance(error, URLError) and isinstance(error.reason, (gaierror, ConnectionRefusedError))
+        raise VNPayRefundUnavailable(str(error), maybe_received=not never_sent) from error
     return read_refund_response(payment, data)

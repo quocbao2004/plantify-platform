@@ -11,10 +11,12 @@ import {
 import { LABELS } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
 import { useAuthStore } from "@/stores/authStore";
-import { formatCurrencyVND, formatShortOrderCode } from "@/utils";
+import { formatCurrencyVND, formatDateTime, formatShortOrderCode } from "@/utils";
 import { orderApi } from "../api/orderApi";
 import { USER_RETURN_STATUS_CONFIG } from "../constants/orders";
 import type { UserReturnRequest } from "../types";
+import { mediaUrl } from "@/utils/mediaUrl";
+import { CancelRefundAccount } from "./CancelRefundAccount";
 
 export function UserReturnList() {
   const queryClient = useQueryClient();
@@ -33,6 +35,7 @@ export function UserReturnList() {
     onSettled: () => {
       setCancelTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["user-returns"] });
+      void queryClient.invalidateQueries({ queryKey: ["orders"] });
     },
     meta: {
       successMessage: MESSAGES.RETURN_CANCELLED_SUCCESS,
@@ -95,7 +98,7 @@ export function UserReturnList() {
               <div className="flex items-start gap-3">
                 {req.plant_image ? (
                   <img
-                    src={req.plant_image}
+                    src={mediaUrl(req.plant_image)}
                     alt={req.plant_name || LABELS.orders.TAB_RETURNS}
                     className="w-12 h-12 rounded-xl object-cover border border-surface-200 shrink-0"
                   />
@@ -106,9 +109,15 @@ export function UserReturnList() {
                 )}
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-sm font-semibold text-surface-900">
-                    {req.plant_name || req.order_code}
-                    {req.plant_size ? ` (${LABELS.orders.SIZE_PREFIX(req.plant_size)})` : ""}
-                    {` × ${req.quantity}`}
+                    {req.request_type === "CANCEL_ORDER" ? (
+                      LABELS.orders.CANCEL_REQUEST.WHOLE_ORDER(`#${formatShortOrderCode(req.order_code)}`)
+                    ) : (
+                      <>
+                        {req.plant_name || req.order_code}
+                        {req.plant_size ? ` (${LABELS.orders.SIZE_PREFIX(req.plant_size)})` : ""}
+                        {` × ${req.quantity}`}
+                      </>
+                    )}
                   </p>
                   <p className="text-xs text-surface-600">
                     <span className="font-medium">
@@ -127,19 +136,42 @@ export function UserReturnList() {
 
               {!["REJECTED", "CANCELLED"].includes(req.status) && Number(req.refund_amount) > 0 && (
                 <p className="text-xs text-surface-700">
-                  {LABELS.orders.RETURN_REFUND_ESTIMATE_LABEL}:{" "}
+                  {req.request_type === "CANCEL_ORDER"
+                    ? LABELS.orders.CANCEL_REQUEST.REFUND_AMOUNT
+                    : LABELS.orders.RETURN_REFUND_ESTIMATE_LABEL}:{" "}
                   <span className="font-bold text-brand">
                     {formatCurrencyVND(Number(req.refund_amount))}
                   </span>
                 </p>
               )}
 
+              {req.refund && (
+                <p className="text-xs text-surface-600">
+                  {req.refund.status === "COMPLETED" && req.refund.processed_at ? (
+                    <>
+                      {LABELS.refunds.DONE(req.refund.method_display, formatDateTime(req.refund.processed_at))}
+                      {req.refund.receipt_image && (
+                        <>
+                          {" · "}
+                          <a href={mediaUrl(req.refund.receipt_image)} target="_blank" rel="noreferrer" className="underline">
+                            {LABELS.refunds.RECEIPT_LINK}
+                          </a>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    req.refund.status_display
+                  )}
+                </p>
+              )}
+              <CancelRefundAccount requestId={req.id} refund={req.refund} />
+
               {req.proof_images && req.proof_images.length > 0 && (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {req.proof_images.map((img, idx) => (
                     <img
                       key={`${img}-${idx}`}
-                      src={img}
+                      src={mediaUrl(img)}
                       alt={`${LABELS.orders.RETURN_PROOF_LABEL} ${idx + 1}`}
                       className="w-14 h-14 rounded-lg object-cover border border-surface-200"
                     />

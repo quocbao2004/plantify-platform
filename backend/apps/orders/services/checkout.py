@@ -3,6 +3,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from apps.catalog.constants.choices import PlantServiceType
 from apps.catalog.models import PlantsDetail
@@ -161,11 +162,15 @@ def update_order_status(order_id, new_status):
 
     allowed = {
         status.PENDING: (status.PROCESSING, status.CANCELLED),
-        status.PAID: (status.PROCESSING,),
+        # PAID và PROCESSING cùng là bước "Đang chuẩn bị" (VNPay và COD), nên đều sang thẳng đang giao.
+        status.PAID: (status.DELIVERING,),
         status.PROCESSING: (status.DELIVERING, status.CANCELLED),
         status.DELIVERING: (status.COMPLETED, status.CANCELLED),
     }
     if new_status not in allowed.get(order.status, ()):
+        return False
+    # Khách đang chờ duyệt hủy thì chưa được giao.
+    if new_status == status.DELIVERING and order.has_pending_cancel_request():
         return False
 
     if new_status == status.CANCELLED:
@@ -175,6 +180,8 @@ def update_order_status(order_id, new_status):
         payment.status = Transaction.TransactionStatus.CANCELLED
         payment.save(update_fields=["status", "updated_at"])
         cancel_shipments_for_purchase_order(order)
+        # Đơn đã hủy thì yêu cầu hủy còn chờ cũng coi như xong.
+        order.pending_cancel_requests().update(status="COMPLETED", updated_at=timezone.now())
     elif new_status == status.DELIVERING:
         from apps.orders.services.shipment import ensure_shipment_for_purchase_order
 

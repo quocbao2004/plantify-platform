@@ -1,6 +1,7 @@
 import { LABELS } from "@/constants/labels";
 import { BadgeVariant } from "@/components/common/BadgeCommon";
-import { AdminShipmentStatus } from "../types";
+import { formatCurrencyVND } from "@/utils/formatCurrency";
+import { AdminShipment, AdminShipmentStatus } from "../types";
 
 export const ADMIN_SHIPMENT_STATUS = {
   PENDING: "PENDING",
@@ -93,3 +94,21 @@ export const ADMIN_SHIPMENT_FILTER_STATUS_OPTIONS = [
   { value: "COMPLETED", label: LABELS.admin.SHIPPING_STATUS_COMPLETED },
   { value: "FAILED", label: LABELS.admin.SHIPPING_STATUS_FAILED },
 ] as const;
+
+const COD_REPORTED_STATUSES = new Set<AdminShipmentStatus>(["DELIVERED_PENDING_CONFIRM", "DELIVERED", "COMPLETED"]);
+
+/** Tiền mặt của vận đơn, dùng chung cho trang admin và nhân viên để mọi nơi hiện giống nhau. */
+export function shipmentCod(shipment: Pick<AdminShipment, "cod_amount" | "cod_collected" | "ship_type" | "status">) {
+  const amount = Number(shipment.cod_amount) || 0;
+  const collected = Number(shipment.cod_collected) || 0;
+  const noCashLabel =
+    shipment.ship_type === "PURCHASE" ? LABELS.admin.SHIPPING_COD_PREPAID : LABELS.admin.SHIPPING_COD_NONE;
+  const isReported = COD_REPORTED_STATUSES.has(shipment.status);
+  return {
+    expectedText: amount > 0 ? formatCurrencyVND(amount) : noCashLabel,
+    collectedText: formatCurrencyVND(collected),
+    /** Đơn trả trước, không thu gì thì không cần dòng "đã thu". */
+    showCollected: isReported && (amount > 0 || collected > 0),
+    isMismatch: isReported && amount !== collected,
+  };
+}

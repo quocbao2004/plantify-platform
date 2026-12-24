@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
 from apps.payments.models import Refund, Transaction
+from apps.payments.services.vnpay_reconciliation import RESPONSE_FIELDS as QUERY_RESPONSE_FIELDS
 from apps.payments.services.vnpay_refund import RESPONSE_FIELDS
 from apps.rentals.models import (
     DepositSettlement,
@@ -313,7 +314,8 @@ def vnpay_answer(**fields):
         "vnp_TransactionType": "03", "vnp_TransactionStatus": "05", "vnp_OrderInfo": "Hoan coc",
         **fields,
     }
-    data["vnp_SecureHash"] = checksum("|".join(str(data[field]) for field in RESPONSE_FIELDS))
+    signed = QUERY_RESPONSE_FIELDS if data["vnp_Command"] == "querydr" else RESPONSE_FIELDS
+    data["vnp_SecureHash"] = checksum("|".join(str(data.get(field, "")) for field in signed))
     response = MagicMock()
     response.read.return_value = json.dumps(data).encode()
     response.__enter__.return_value = response
@@ -328,6 +330,17 @@ class RefundTests(RecallTestCase):
         self.settle()
         self.refund_url = self.url("settlement-refund-vnpay", self.settlement().pk)
         self.manual_url = self.url("settlement-refund-manual", self.settlement().pk)
+        self.check_url = self.url("settlement-refund-check", self.settlement().pk)
+
+    def check(self, **answer):
+        with patch("apps.payments.services.vnpay_reconciliation.urlopen") as query:
+            query.return_value = vnpay_answer(
+                **{"vnp_Command": "querydr", "vnp_Amount": str(int(self.order.deposit_amount * 100)), **answer}
+            )
+            return self.admin_client.post(self.check_url)
+
+    def refund_status(self):
+        return self.settlement().refund.status
 
     @patch("apps.payments.services.vnpay_refund.urlopen")
     def test_refund_through_vnpay_closes_the_contract(self, urlopen):
@@ -342,6 +355,24 @@ class RefundTests(RecallTestCase):
         self.assertEqual(sent["vnp_TransactionType"], "03")
         self.assertEqual(sent["vnp_Amount"], str(int(self.order.deposit_amount * 100)))
 
+        # VNPay nhận lệnh thì chưa phải là đã hoàn.
+        self.assertEqual(self.settlement().status, SettlementStatus.REFUNDING)
+        self.assertEqual(self.refund_status(), Refund.RefundStatus.PROCESSING)
+        self.assertEqual(self.admin_client.post(self.refund_url).status_code, 409)
+        receipt = {"receipt_image": "https://img.example/bienlai.jpg"}
+        self.assertEqual(self.admin_client.post(self.manual_url, receipt, format="json").status_code, 409)
+
+        # Giao dịch thanh toán gốc thành công không chứng minh là đã hoàn.
+        for answer in (
+            {"vnp_TransactionType": "01", "vnp_TransactionStatus": "00"},
+            {"vnp_TransactionType": "03", "vnp_TransactionStatus": "00", "vnp_Amount": "100"},
+            {"vnp_TransactionType": "03", "vnp_TransactionStatus": "06"},
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(self.check(**answer).status_code, 200)
+                self.assertEqual(self.refund_status(), Refund.RefundStatus.PROCESSING)
+
+        self.assertEqual(self.check(vnp_TransactionStatus="00").status_code, 200)
         settlement = self.settlement()
         self.assertEqual(settlement.status, SettlementStatus.COMPLETED)
         self.assertEqual(settlement.refund.status, Refund.RefundStatus.COMPLETED)
@@ -358,24 +389,48 @@ class RefundTests(RecallTestCase):
         self.assertEqual(self.settlement().status, SettlementStatus.REFUNDING)
 
     @patch("apps.payments.services.vnpay_refund.urlopen")
-    def test_unsigned_error_is_shown_as_a_refusal(self, urlopen):
+    def test_unclear_error_must_be_checked_first(self, urlopen):
         answer = vnpay_answer()
         answer.read.return_value = json.dumps({"vnp_ResponseCode": "99", "vnp_Message": "Unexpected error"}).encode()
         urlopen.return_value = answer
         response = self.admin_client.post(self.refund_url)
-        self.assertEqual(response.status_code, 400)
-        self.assertIn("99", str(response.data))
-        self.assertEqual(self.settlement().status, SettlementStatus.REFUNDING)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("99", response.data["data"]["settlement"]["refund_message"])
+        self.assertEqual(self.refund_status(), Refund.RefundStatus.PROCESSING)
 
     @patch("apps.payments.services.vnpay_refund.urlopen")
     def test_untrusted_or_missing_answer(self, urlopen):
         answer = vnpay_answer()
         answer.read.return_value = json.dumps({"vnp_ResponseCode": "00", "vnp_TxnRef": "RT20261201ABCDEF"}).encode()
         urlopen.return_value = answer
+        self.assertEqual(self.admin_client.post(self.refund_url).status_code, 200)
+        self.assertEqual(self.refund_status(), Refund.RefundStatus.PROCESSING)
+
+        failed_url = self.url("settlement-refund-failed", self.settlement().pk)
+        self.assertEqual(self.admin_client.post(failed_url).status_code, 200)
+        self.assertEqual(self.refund_status(), Refund.RefundStatus.APPROVED)
+        # Mất kết nối giữa chừng: VNPay có thể đã nhận lệnh.
+        urlopen.side_effect = TimeoutError("slow")
+        self.assertEqual(self.admin_client.post(self.refund_url).status_code, 200)
+        self.assertEqual(self.refund_status(), Refund.RefundStatus.PROCESSING)
+        self.admin_client.post(failed_url)
+        # Không kết nối được thì chắc chắn chưa gửi.
+        urlopen.side_effect = URLError(ConnectionRefusedError())
         self.assertEqual(self.admin_client.post(self.refund_url).status_code, 400)
-        urlopen.side_effect = URLError("down")
-        self.assertEqual(self.admin_client.post(self.refund_url).status_code, 400)
-        self.assertEqual(self.settlement().status, SettlementStatus.REFUNDING)
+        self.assertEqual(self.refund_status(), Refund.RefundStatus.APPROVED)
+
+    @patch("apps.payments.services.vnpay_refund.urlopen")
+    def test_rejected_or_hand_checked_refund(self, urlopen):
+        urlopen.return_value = vnpay_answer()
+        self.admin_client.post(self.refund_url)
+        self.assertEqual(self.check(vnp_TransactionStatus="09").status_code, 200)
+        self.assertEqual(self.refund_status(), Refund.RefundStatus.APPROVED)
+
+        self.admin_client.post(self.refund_url)
+        confirm_url = self.url("settlement-refund-confirm", self.settlement().pk)
+        self.assertEqual(self.admin_client.post(confirm_url).status_code, 400)
+        self.assertEqual(self.admin_client.post(confirm_url, {"notes": "15000001"}, format="json").status_code, 200)
+        self.assertEqual(self.settlement().status, SettlementStatus.COMPLETED)
 
     def test_manual_transfer_needs_a_receipt(self):
         self.assertEqual(self.admin_client.post(self.manual_url, {"receipt_image": " "}, format="json").status_code, 400)

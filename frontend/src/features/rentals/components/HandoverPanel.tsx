@@ -8,6 +8,7 @@ import { formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { rentalsApi } from "../api/rentalsApi";
 import type { CustomerRentalOrder, RentalHandover } from "../types";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.rentals;
 const MAX_REASON_LENGTH = 500;
@@ -75,9 +76,9 @@ export function HandoverPanel({ order, handover }: HandoverPanelProps) {
 
       {sharedPhoto ? (
         <div className="space-y-2">
-          <a href={sharedPhoto} target="_blank" rel="noreferrer">
+          <a href={mediaUrl(sharedPhoto)} target="_blank" rel="noreferrer">
             <img
-              src={sharedPhoto}
+              src={mediaUrl(sharedPhoto)}
               alt={T.HANDOVER_GROUP_PHOTO_ALT}
               className="max-h-72 w-full rounded-lg border border-surface-200 object-cover"
             />
@@ -100,9 +101,9 @@ export function HandoverPanel({ order, handover }: HandoverPanelProps) {
           <ul className="grid gap-3 sm:grid-cols-2">
             {handover.items.map((item) => (
               <li key={item.asset} className="overflow-hidden rounded-lg border border-surface-200 bg-white">
-                <a href={item.photo} target="_blank" rel="noreferrer">
+                <a href={mediaUrl(item.photo)} target="_blank" rel="noreferrer">
                   <img
-                    src={item.photo}
+                    src={mediaUrl(item.photo)}
                     alt={T.HANDOVER_PHOTO_ALT(item.asset_code)}
                     className="h-40 w-full object-cover"
                   />

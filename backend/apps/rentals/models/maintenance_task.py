@@ -17,13 +17,13 @@ class MaintenanceTask(UUIDTimeStampedModel):
     class TaskStatus(models.TextChoices):
         SCHEDULED = "SCHEDULED", "Đã lên lịch"
         IN_PROGRESS = "IN_PROGRESS", "Đang thực hiện"
-        COMPLETED = "COMPLETED", "Đã hoàn thành"
+        COMPLETED = "COMPLETED", "Hoàn thành"
         CANCELLED = "CANCELLED", "Đã hủy"
 
     class HealthStatus(models.TextChoices):
         GOOD = "GOOD", "Cây khỏe mạnh"
         NEEDS_CARE = "NEEDS_CARE", "Cần chăm sóc bổ sung"
-        DAMAGED = "DAMAGED", "Hư hại / Cần thay thế"
+        DAMAGED = "DAMAGED", "Hư hại, cần đổi cây"
 
     class CustomerStatus(models.TextChoices):
         PENDING = "PENDING", "Chờ khách xác nhận"

@@ -78,6 +78,7 @@ export const API_ENDPOINTS = {
     CANCEL: (id: string) => `/orders/purchase-orders/${id}/cancel/`,
     RETURNS: "/orders/return-requests/",
     RETURN_DETAIL: (id: string) => `/orders/return-requests/${id}/`,
+    REFUND_ACCOUNT: (id: string) => `/orders/return-requests/${id}/refund-account/`,
     RETURN_UPLOAD_PROOF: "/orders/return-requests/upload-proof/",
     SHIPMENTS: "/orders/shipments/",
   },

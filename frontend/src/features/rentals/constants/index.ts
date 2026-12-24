@@ -51,9 +51,9 @@ export const RENTAL_STATUS_CONFIG: Record<
   CANCELLED: { label: T.STATUS_CANCELLED, variant: "error", dotColor: "bg-rose-500" },
 };
 
-/** Nhãn trạng thái theo đơn: chọn COD thì "đã chốt" chứ chưa phải "đã thanh toán". */
+/** Đơn trả tiền khi nhận cây chưa thu được tiền nên không tô màu "đã xong". */
 export const rentalStatusOf = (order: Pick<CustomerRentalOrder, "status" | "first_payment">) =>
   order.status === "PAID" && order.first_payment?.cod && order.first_payment.status === "PENDING"
-    ? { ...RENTAL_STATUS_CONFIG.PAID, label: T.STATUS_PAID_COD, variant: "info" as const, dotColor: "bg-sky-500" }
+    ? { ...RENTAL_STATUS_CONFIG.PAID, variant: "info" as const, dotColor: "bg-sky-500" }
     : RENTAL_STATUS_CONFIG[order.status];
 

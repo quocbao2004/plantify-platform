@@ -40,6 +40,7 @@ import {
 import { AdminPlantFormModal } from "../components/AdminPlantFormModal";
 import { AdminPlantDetailModal } from "../components/AdminPlantDetailModal";
 import { AdminPlantDeleteModal } from "../components/AdminPlantDeleteModal";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 export const AdminPlantsPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState("");
@@ -165,7 +166,7 @@ export const AdminPlantsPage: React.FC = () => {
           <div className="flex items-center gap-3">
             {row.primary_image ? (
               <img
-                src={row.primary_image}
+                src={mediaUrl(row.primary_image)}
                 alt={row.name}
                 className="w-10 h-10 rounded-lg object-cover border border-surface-200 shrink-0 bg-surface-50"
               />

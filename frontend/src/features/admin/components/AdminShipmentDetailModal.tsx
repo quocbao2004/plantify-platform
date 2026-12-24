@@ -12,9 +12,9 @@ import { ModalCommon } from "@/components/common/ModalCommon";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
 import { BadgeCommon } from "@/components/common/BadgeCommon";
 import { LinkCommon } from "@/components/common/LinkCommon";
-import { formatCurrencyVND } from "@/utils/formatCurrency";
 import { AdminShipment, AdminShipmentStatus } from "../types";
-import { ADMIN_SHIPMENT_STATUS, ADMIN_SHIPMENT_STATUS_CONFIG } from "../constants/shipping";
+import { ADMIN_SHIPMENT_STATUS, ADMIN_SHIPMENT_STATUS_CONFIG, shipmentCod } from "../constants/shipping";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 interface AdminShipmentDetailModalProps {
   shipment: AdminShipment | null;
@@ -46,15 +46,7 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
       }).format(new Date(shipment.created_at))
     : LABELS.admin.STATUS_UNAVAILABLE;
 
-  const codAmountNumber =
-    typeof shipment.cod_amount === "string"
-      ? parseFloat(shipment.cod_amount) || 0
-      : shipment.cod_amount;
-
-  const codCollectedNumber =
-    typeof shipment.cod_collected === "string"
-      ? parseFloat(shipment.cod_collected) || 0
-      : shipment.cod_collected;
+  const cod = shipmentCod(shipment);
 
   const shipperFullName =
     shipment.staff_info?.user?.full_name || shipment.shipper_name || shipment.staff_name || "";
@@ -142,7 +134,7 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
               <div className="flex justify-between items-center">
                 <span className="text-surface-500">{LABELS.admin.SHIPPING_COL_COD}:</span>
                 <span className="font-bold text-brand">
-                  {formatCurrencyVND(codAmountNumber)}
+                  {cod.expectedText}
                 </span>
               </div>
               {Array.isArray(shipment.plant_names) && shipment.plant_names.length > 0 && (
@@ -277,13 +269,13 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
               </span>
               {shipment.proof_image ? (
                 <LinkCommon
-                  href={shipment.proof_image}
+                  href={mediaUrl(shipment.proof_image)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="block relative aspect-video rounded-lg overflow-hidden border border-surface-200 group"
                 >
                   <img
-                    src={shipment.proof_image}
+                    src={mediaUrl(shipment.proof_image)}
                     alt=""
                     className="w-full h-full object-cover transition-transform group-hover:scale-105"
                   />
@@ -308,14 +300,19 @@ export const AdminShipmentDetailModal: React.FC<AdminShipmentDetailModalProps> =
                 </div>
               )}
 
-              {codCollectedNumber > 0 && (
-                <div className="flex justify-between items-center p-2.5 rounded-lg bg-emerald-50 border border-emerald-100 text-xs">
-                  <span className="text-emerald-700 font-medium">
-                    {LABELS.admin.SHIPPING_LABEL_COD_COLLECTED}
-                  </span>
-                  <span className="font-bold text-emerald-800 text-sm">
-                    {formatCurrencyVND(codCollectedNumber)}
-                  </span>
+              {cod.showCollected && (
+                <div
+                  className={`p-2.5 rounded-lg border text-xs space-y-1 ${
+                    cod.isMismatch
+                      ? "bg-red-50 border-red-100 text-red-700"
+                      : "bg-emerald-50 border-emerald-100 text-emerald-800"
+                  }`}
+                >
+                  <div className="flex justify-between items-center">
+                    <span className="font-medium">{LABELS.admin.SHIPPING_LABEL_COD_COLLECTED}</span>
+                    <span className="font-bold text-sm">{cod.collectedText}</span>
+                  </div>
+                  {cod.isMismatch ? <p>{LABELS.admin.SHIPPING_COD_MISMATCH(cod.expectedText)}</p> : null}
                 </div>
               )}
 

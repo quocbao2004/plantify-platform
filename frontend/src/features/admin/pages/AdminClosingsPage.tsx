@@ -4,14 +4,15 @@ import { BadgeCommon, ButtonCommon, ModalCommon, TextareaCommon, TextFieldCommon
 import type { BadgeVariant } from "@/components/common/BadgeCommon";
 import { LABELS } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
-import { ProofImageUploader } from "@/features/staff/components/ProofImageUploader";
 import { formatCurrencyVND, formatDateOnly, formatDateTime } from "@/utils";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { adminClosingsApi } from "../api/adminClosingsApi";
 import { LoadState } from "../components/contracts/LoadState";
+import { RefundPanel } from "../components/RefundPanel";
 import { FlowSteps } from "@/features/rentals/components/FlowSteps";
 import { closingSteps } from "@/features/rentals/utils/flowSteps";
 import type { AdminClosing, DepositSettlement, RentalReturnRecord, ReturnStatus, SettlementStatus } from "../types/closing";
+import { mediaUrl } from "@/utils/mediaUrl";
 
 const T = LABELS.adminClosings;
 const QUERY_KEY = ["admin-closings"];
@@ -32,7 +33,6 @@ const money = (value: string) => formatCurrencyVND(Number(value));
 export function AdminClosingsPage() {
   const [tab, setTab] = useState("open");
   const [settling, setSettling] = useState<AdminClosing | null>(null);
-  const [manual, setManual] = useState<DepositSettlement | null>(null);
   const closings = useQuery({ queryKey: [...QUERY_KEY, tab], queryFn: () => adminClosingsApi.list(tab) });
 
   return (
@@ -66,14 +66,12 @@ export function AdminClosingsPage() {
               key={closing.id}
               closing={closing}
               onSettle={() => setSettling(closing)}
-              onManualRefund={setManual}
             />
           ))}
         </div>
       )}
 
       <SettleModal closing={settling} onClose={() => setSettling(null)} />
-      <ManualRefundModal settlement={manual} onClose={() => setManual(null)} />
     </div>
   );
 }
@@ -81,11 +79,9 @@ export function AdminClosingsPage() {
 function ClosingCard({
   closing,
   onSettle,
-  onManualRefund,
 }: {
   closing: AdminClosing;
   onSettle: () => void;
-  onManualRefund: (settlement: DepositSettlement) => void;
 }) {
   const record = closing.return_record;
   const settlement = closing.settlement;
@@ -134,7 +130,7 @@ function ClosingCard({
       )}
 
       {settlement ? (
-        <SettlementSection settlement={settlement} onManualRefund={() => onManualRefund(settlement)} />
+        <SettlementSection settlement={settlement} />
       ) : closing.blockers.length ? (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
           {T.BLOCKERS(closing.blockers.join("; "))}
@@ -166,8 +162,8 @@ function ReturnSection({ record }: { record: RentalReturnRecord }) {
         {record.items.map((item) => (
           <li key={item.asset} className="flex items-center gap-2">
             {item.photo ? (
-              <a href={item.photo} target="_blank" rel="noreferrer">
-                <img src={item.photo} alt={item.asset_code} className="h-10 w-10 rounded object-cover" />
+              <a href={mediaUrl(item.photo)} target="_blank" rel="noreferrer">
+                <img src={mediaUrl(item.photo)} alt={item.asset_code} className="h-10 w-10 rounded object-cover" />
               </a>
             ) : null}
             <span className={item.condition === "GOOD" ? "" : "font-medium text-amber-800"}>
@@ -238,52 +234,39 @@ function SettlementLines({ settlement }: { settlement: DepositSettlement }) {
   );
 }
 
-function SettlementSection({ settlement, onManualRefund }: { settlement: DepositSettlement; onManualRefund: () => void }) {
+function SettlementSection({ settlement }: { settlement: DepositSettlement }) {
   const queryClient = useQueryClient();
-  const refund = useMutation({
-    mutationFn: adminClosingsApi.refundVNPay,
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
-    meta: { silentError: true, successMessage: MESSAGES.DEPOSIT_REFUNDED },
-  });
+  const status = settlement.refund_status;
 
   return (
     <div className="space-y-2 rounded-lg border border-surface-200 bg-surface-50 p-3">
       <SettlementLines settlement={settlement} />
-      {settlement.status === "REFUNDING" ? (
-        <>
-          {settlement.refund_due_date ? (
-            <p className="text-xs text-surface-600">{T.REFUND_DUE(formatDateOnly(settlement.refund_due_date))}</p>
-          ) : null}
-          {refund.error ? (
-            <p role="alert" className="text-xs text-rose-600">
-              {getApiErrorMessage(refund.error)}
-            </p>
-          ) : null}
-          <div className="flex justify-end gap-2">
-            <ButtonCommon size="sm" variant="outline" onClick={onManualRefund}>
-              {T.REFUND_MANUAL}
-            </ButtonCommon>
-            <ButtonCommon size="sm" isLoading={refund.isPending} onClick={() => refund.mutate(settlement.id)}>
-              {T.REFUND_VNPAY}
-            </ButtonCommon>
-          </div>
-        </>
+      {settlement.status === "REFUNDING" && settlement.refund_due_date ? (
+        <p className="text-xs text-surface-600">{T.REFUND_DUE(formatDateOnly(settlement.refund_due_date))}</p>
       ) : null}
       {settlement.status === "AWAITING_PAYMENT" ? (
         <p className="text-xs text-amber-800">{T.PAYMENT_DUE(formatDateOnly(settlement.payment_due_date))}</p>
       ) : null}
-      {settlement.status === "COMPLETED" && settlement.refund_processed_at ? (
-        <p className="text-xs text-emerald-700">
-          {T.DONE(settlement.refund_method_display, formatDateTime(settlement.refund_processed_at))}
-          {settlement.refund_receipt ? (
-            <>
-              {" · "}
-              <a href={settlement.refund_receipt} target="_blank" rel="noreferrer" className="underline">
-                {T.RECEIPT_LINK}
-              </a>
-            </>
-          ) : null}
-        </p>
+      {status ? (
+        <RefundPanel
+          id={settlement.id}
+          refund={{
+            amount: settlement.refund_amount,
+            status,
+            status_display: settlement.refund_status_display,
+            message: settlement.refund_message,
+            method_display: settlement.refund_method_display,
+            processed_at: settlement.refund_processed_at,
+            receipt_image: settlement.refund_receipt,
+            bank_name: settlement.refund_bank_name ?? "",
+            account_number: settlement.refund_account_number ?? "",
+            account_holder: settlement.refund_account_holder ?? "",
+          }}
+          onAction={async (input) =>
+            (await adminClosingsApi.refund({ settlementId: settlement.id, ...input })).settlement?.refund_status
+          }
+          onSettled={() => void queryClient.invalidateQueries({ queryKey: QUERY_KEY })}
+        />
       ) : null}
     </div>
   );
@@ -328,89 +311,6 @@ function SettleModal({ closing, onClose }: { closing: AdminClosing | null; onClo
               onClick={() => settle.mutate({ contractId: closing.id, notes: notes.trim() })}
             >
               {T.SETTLE}
-            </ButtonCommon>
-          </div>
-        </div>
-      ) : null}
-    </ModalCommon>
-  );
-}
-
-function ManualRefundModal({ settlement, onClose }: { settlement: DepositSettlement | null; onClose: () => void }) {
-  const queryClient = useQueryClient();
-  const [receipt, setReceipt] = useState("");
-  const [notes, setNotes] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const refund = useMutation({
-    mutationFn: adminClosingsApi.refundManually,
-    onSuccess: () => {
-      setReceipt("");
-      setNotes("");
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-      onClose();
-    },
-    meta: { silentError: true, successMessage: MESSAGES.DEPOSIT_REFUNDED },
-  });
-
-  return (
-    <ModalCommon open={Boolean(settlement)} onClose={onClose} title={T.MANUAL_TITLE}>
-      {settlement ? (
-        <div className="space-y-3 text-sm">
-          <p className="text-surface-600">{T.MANUAL_HELP}</p>
-          <p className="font-semibold text-surface-900">
-            {T.REFUND}: {money(settlement.refund_amount)}
-          </p>
-          {settlement.refund_account_number ? (
-            <section
-              aria-label={T.CUSTOMER_ACCOUNT}
-              className="space-y-1 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3"
-            >
-              <p className="font-medium text-emerald-900">{T.CUSTOMER_ACCOUNT}</p>
-              <dl className="space-y-1">
-                <Line label={T.ACCOUNT_BANK} value={settlement.refund_bank_name ?? ""} />
-                <Line label={T.ACCOUNT_NUMBER} value={settlement.refund_account_number} strong />
-                <Line label={T.ACCOUNT_HOLDER} value={settlement.refund_account_holder ?? ""} />
-              </dl>
-              {settlement.refund_account_updated_at ? (
-                <p className="text-xs text-surface-500">
-                  {T.ACCOUNT_UPDATED(formatDateTime(settlement.refund_account_updated_at))}
-                </p>
-              ) : null}
-            </section>
-          ) : (
-            <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800">
-              {T.NO_CUSTOMER_ACCOUNT}
-            </p>
-          )}
-          <ProofImageUploader
-            id="refund-receipt"
-            label={T.RECEIPT}
-            value={receipt}
-            onChange={setReceipt}
-            onUploadingChange={setUploading}
-            disabled={refund.isPending}
-          />
-          <TextFieldCommon
-            id="refund-notes"
-            label={T.MANUAL_NOTES}
-            maxLength={500}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-          {refund.error ? (
-            <p role="alert" className="text-xs text-rose-600">
-              {getApiErrorMessage(refund.error)}
-            </p>
-          ) : null}
-          <div className="flex justify-end">
-            <ButtonCommon
-              disabled={!receipt || uploading}
-              isLoading={refund.isPending}
-              onClick={() =>
-                refund.mutate({ settlementId: settlement.id, receipt_image: receipt, notes: notes.trim() })
-              }
-            >
-              {T.MANUAL_SUBMIT}
             </ButtonCommon>
           </div>
         </div>

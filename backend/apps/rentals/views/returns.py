@@ -5,14 +5,13 @@ from rest_framework.views import APIView
 from apps.accounts.permissions.admin import IsAdminOnly
 from apps.chat.limits import client_address
 from apps.payments.services.rental_payments import start_settlement_payment
+from apps.payments.serializers.refunds import RefundAccountSerializer, RefundActionSerializer
 from apps.rentals.models import DepositSettlement, RentalContract, RentalReturn, ShipPlants
 from apps.rentals.permissions import IsOwnerOfRentalContract
 from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.serializers.returns import (
     AdminClosingSerializer,
     DepositSettlementSerializer,
-    ManualRefundSerializer,
-    RefundAccountSerializer,
     RecallInputSerializer,
     RentalReturnSerializer,
     ReturnDisputeSerializer,
@@ -20,19 +19,16 @@ from apps.rentals.serializers.returns import (
     SettlementInputSerializer,
 )
 from apps.rentals.services.returns import (
-    ask_for_refund_account,
     auto_confirm_returns,
     confirm_return,
     create_return,
     create_settlement,
     dispute_return,
     latest_return,
-    refund_manually,
-    refund_via_vnpay,
     resolve_return_dispute,
+    run_settlement_refund,
     update_refund_account,
 )
-from config.exceptions import BusinessRuleError
 
 
 def _ip(request) -> str:
@@ -194,25 +190,14 @@ class AdminSettlementCreateView(APIView):
         return Response({"success": True, "data": _admin_row(contract.pk)})
 
 
-class AdminSettlementVNPayRefundView(APIView):
+class AdminSettlementRefundView(APIView):
+    """action: vnpay, check, confirm, failed hoặc manual (xem payments.services.refunds)."""
+
     permission_classes = [IsAdminOnly]
 
-    def post(self, request, pk):
-        settlement = generics.get_object_or_404(DepositSettlement.objects.select_related("contract"), pk=pk)
-        try:
-            refund_via_vnpay(settlement, user=request.user, ip_address=_ip(request))
-        except BusinessRuleError:
-            ask_for_refund_account(settlement)
-            raise
-        return Response({"success": True, "data": _admin_row(settlement.contract_id)})
-
-
-class AdminSettlementManualRefundView(APIView):
-    permission_classes = [IsAdminOnly]
-
-    def post(self, request, pk):
-        data = ManualRefundSerializer(data=request.data)
+    def post(self, request, pk, action):
+        data = RefundActionSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         settlement = generics.get_object_or_404(DepositSettlement.objects.select_related("contract"), pk=pk)
-        refund_manually(settlement, user=request.user, **data.validated_data)
+        run_settlement_refund(settlement, action, user=request.user, ip_address=_ip(request), **data.validated_data)
         return Response({"success": True, "data": _admin_row(settlement.contract_id)})

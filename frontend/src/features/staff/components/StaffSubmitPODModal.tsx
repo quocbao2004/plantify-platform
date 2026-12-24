@@ -38,13 +38,14 @@ export const StaffSubmitPODModal: React.FC<StaffSubmitPODModalProps> = ({
   }, [open, shipment]);
 
   if (!shipment) return null;
+  const isPrepaid = !(Number(shipment.cod_amount) > 0);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (isUploading) return;
     onSubmit(shipment.id, {
       proof_image: proofImage.trim(),
-      cod_collected: Math.max(0, Number(codCollected) || 0),
+      cod_collected: isPrepaid ? 0 : Math.max(0, Number(codCollected) || 0),
       shipper_notes: shipperNotes.trim(),
     });
   };
@@ -72,14 +73,21 @@ export const StaffSubmitPODModal: React.FC<StaffSubmitPODModalProps> = ({
           disabled={isLoading}
         />
 
-        <TextFieldCommon
-          id="pod-cod-collected"
-          type="number"
-          min={0}
-          label="Số tiền COD đã thu (VND)"
-          value={codCollected}
-          onChange={(e) => setCodCollected(e.target.value)}
-        />
+        <div className="space-y-1">
+          <TextFieldCommon
+            id="pod-cod-collected"
+            type="number"
+            min={0}
+            label="Số tiền COD đã thu (VND)"
+            value={isPrepaid ? "0" : codCollected}
+            onChange={(e) => setCodCollected(e.target.value)}
+            disabled={isPrepaid}
+            aria-describedby={isPrepaid ? "pod-cod-prepaid" : undefined}
+          />
+          {isPrepaid ? (
+            <p id="pod-cod-prepaid" className="text-xs text-emerald-700">{LABELS.staff.POD_PREPAID}</p>
+          ) : null}
+        </div>
 
         <TextareaCommon
           id="pod-shipper-notes"
