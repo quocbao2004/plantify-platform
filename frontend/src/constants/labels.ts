@@ -2103,8 +2103,10 @@ export const LABELS = {
     COMPARE_DONE: "VNPay đã hoàn",
     COMPARE_FAILED: "VNPay không hoàn",
     CUSTOMER_ACCOUNT: "Tài khoản nhận tiền của khách",
-    NO_CUSTOMER_ACCOUNT:
-      "Khách chưa gửi tài khoản nhận tiền. Hệ thống nhắc khách khi VNPay hoàn thất bại; vui lòng liên hệ khách nếu cần.",
+    NO_CUSTOMER_ACCOUNT: "Khách hàng chưa nhập thông tin tài khoản chuyển riêng !",
+    COPY_ACCOUNT: "Sao chép STK",
+    COPIED_ACCOUNT: "Đã sao chép số tài khoản.",
+    MANUAL_SECTION_TITLE: "Chuyển khoản tay & Tải biên lai",
     RECEIPT: "Ảnh biên lai chuyển khoản",
     RECEIPT_LINK: "Xem biên lai",
     DONE: (method: string, date: string) => `Đã hoàn tiền (${method}) lúc ${date}`,
