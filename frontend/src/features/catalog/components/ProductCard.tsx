@@ -104,11 +104,18 @@ export function ProductCard({ product, onQuickView, badge }: ProductCardProps) {
         )}
         {description && <p className="product-description">{description}</p>}
         <div className="product-price-row">
-          <span className="product-price">
-            {product.min_sale_price_vnd
-              ? formatCurrencyVND(product.min_sale_price_vnd)
-              : LABELS.common.CONTACT}
-          </span>
+          <div className="flex items-baseline gap-2 min-w-0">
+            <span className="product-price">
+              {product.min_sale_price_vnd
+                ? formatCurrencyVND(product.min_sale_price_vnd)
+                : LABELS.common.CONTACT}
+            </span>
+            {(product.units_sold ?? 0) > 0 && (
+              <span className="text-[11px] text-surface-500 whitespace-nowrap">
+                {LABELS.catalog.SOLD_COUNT(product.units_sold ?? 0)}
+              </span>
+            )}
+          </div>
           {onQuickView ? (
             <ButtonCommon
               variant="unstyled"
