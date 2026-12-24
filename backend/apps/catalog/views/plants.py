@@ -129,19 +129,21 @@ class PlantsListCreateView(generics.ListCreateAPIView):
             if max_price is not None:
                 queryset = queryset.filter(min_sale_price__lte=max_price)
 
+        # Always annotate completed-order quantity so bestseller badge & popular sort stay consistent.
+        completed_filter = Q(
+            details__purchase_order_details__purchase_order__status=PurchaseOrder.OrderStatus.COMPLETED
+        )
+        queryset = queryset.annotate(
+            units_sold=Sum("details__purchase_order_details__quantity", filter=completed_filter, default=0),
+        )
+
         if sort_by == "price_asc":
             return queryset.order_by("min_sale_price", "-created_at", "id")
         if sort_by == "price_desc":
             return queryset.order_by("-min_sale_price", "-created_at", "id")
 
         if sort_by == "popular":
-            order_status = PurchaseOrder.OrderStatus
-            purchased = Q(details__purchase_order_details__purchase_order__status__in=[
-                order_status.PAID, order_status.PROCESSING, order_status.DELIVERING, order_status.COMPLETED,
-            ])
-            return queryset.annotate(
-                units_sold=Sum("details__purchase_order_details__quantity", filter=purchased, default=0),
-            ).order_by("-units_sold", "-created_at", "id")
+            return queryset.order_by("-units_sold", "-created_at", "id")
 
         # Ordering
         ordering = params.get("ordering", "-created_at")
