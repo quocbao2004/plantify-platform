@@ -62,11 +62,15 @@ class RentalRequestApiTests(RentalApiTestCase):
 
     def test_small_rentals_pay_for_delivery_and_monthly_amounts_add_up(self):
         odd = self.make_variant("Cây lẻ", "S", 33_333, 0, stock=5)
-        quote = self.quote((odd, 1), months=12).data
-        self.assertEqual(Decimal(quote["delivery_fee"]), 150_000)
+        quote = self.quote((odd, 1), months=12, district="Quận 3").data
+        self.assertEqual(Decimal(quote["delivery_fee"]), 20_000)
         self.assertEqual(
             Decimal(quote["first_period_amount"]) * 12, Decimal(quote["total_rental_amount"])
         )
+        outer_quote = self.quote((odd, 1), months=12, district="Quận 7").data
+        self.assertEqual(Decimal(outer_quote["delivery_fee"]), 30_000)
+        suburban_quote = self.quote((odd, 1), months=12, district="Huyện Cần Giờ").data
+        self.assertEqual(Decimal(suburban_quote["delivery_fee"]), 40_000)
 
     def test_days_beyond_full_months_are_charged_by_the_day(self):
         # Kim tiền 150.000đ/tháng, tức 5.000đ/ngày trước ưu đãi.

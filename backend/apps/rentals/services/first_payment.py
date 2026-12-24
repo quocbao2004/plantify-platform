@@ -6,6 +6,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 
+from apps.orders.constants.shipping import extract_hcmc_district_from_address
 from apps.payments.models import Transaction
 from apps.payments.providers.vnpay import PAYMENT_WINDOW
 from apps.rentals.constants.orders import PaymentPlan
@@ -48,7 +49,8 @@ def first_payment_for(order: RentalOrder) -> FirstPayment:
         # Kỳ 1 tính giống báo giá lúc đặt: làm tròn từng dòng sau khi giảm giá.
         rate = discount_rate_for(months, PaymentPlan.MONTHLY)
         rent = sum(to_dong(line.rental_price * line.quantity * (1 - rate)) for line in lines)
-    return FirstPayment(contract.deposit_amount, rent, delivery_fee_for(monthly))
+    district = extract_hcmc_district_from_address(order.delivery_address)
+    return FirstPayment(contract.deposit_amount, rent, delivery_fee_for(monthly, district))
 
 
 def open_payment_filter(now=None) -> dict:

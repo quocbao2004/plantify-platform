@@ -70,11 +70,11 @@ class FirstPaymentTests(RentalApiTestCase):
     def test_prepaid_pays_deposit_whole_rent_and_delivery(self):
         order = self.signed_order()
         amounts = first_payment_for(order)
-        # 2 cây Kim tiền 150.000đ x 3 tháng, giảm 5%; cọc 2 x 180.000đ; tiền thuê < 1 triệu nên tính phí giao.
+        # 2 cây Kim tiền 150.000đ x 3 tháng, giảm 5%; cọc 2 x 180.000đ; tiền thuê < 1 triệu nên tính phí giao Quận 3 (20k).
         self.assertEqual(amounts.rent, Decimal("855000"))
         self.assertEqual(amounts.deposit, Decimal("360000"))
-        self.assertEqual(amounts.delivery_fee, Decimal("150000"))
-        self.assertEqual(self.listed(order)["first_payment"]["total"], "1365000.00")
+        self.assertEqual(amounts.delivery_fee, Decimal("20000"))
+        self.assertEqual(self.listed(order)["first_payment"]["total"], "1235000.00")
 
     def test_monthly_pays_only_the_first_month(self):
         order = self.signed_order(payment_plan="MONTHLY", total_rental_amount="877500")
@@ -88,7 +88,7 @@ class FirstPaymentTests(RentalApiTestCase):
         self.assertEqual(response.status_code, 200, response.data)
         query = parse_qs(urlsplit(response.data["payment_url"]).query)
         payment = Transaction.objects.get(transaction_code=query["vnp_TxnRef"][0])
-        self.assertEqual(query["vnp_Amount"], ["136500000"])
+        self.assertEqual(query["vnp_Amount"], ["123500000"])
         self.assertEqual(query["vnp_TxnRef"], [payment.transaction_code])
         self.assertEqual(payment.transaction_type, Transaction.TransactionType.RENTAL_DEPOSIT)
 

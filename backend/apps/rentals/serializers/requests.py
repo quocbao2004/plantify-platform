@@ -52,6 +52,7 @@ class RentalQuoteInputSerializer(serializers.Serializer):
     start_date = serializers.DateField()
     end_date = serializers.DateField()
     payment_plan = serializers.ChoiceField(choices=PaymentPlan.choices)
+    delivery_district = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
 
     def validate_items(self, items):
         if len({item["plant_detail"] for item in items}) != len(items):

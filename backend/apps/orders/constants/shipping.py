@@ -64,6 +64,24 @@ def is_valid_hcmc_district(district: str) -> bool:
     return normalized in HCMC_DISTRICT_SHIPPING_FEES
 
 
+HCMC_ALL_DISTRICTS_SORTED = sorted(
+    (*HCMC_INNER_DISTRICTS, *HCMC_OUTER_DISTRICTS, *HCMC_SUBURBAN_DISTRICTS),
+    key=len,
+    reverse=True,
+)
+
+
+def extract_hcmc_district_from_address(address: str | None = None) -> str:
+    """Extract canonical HCMC district name from a full delivery address string."""
+    normalized_addr = _normalize_text(address or "")
+    if not normalized_addr:
+        return ""
+    for district in HCMC_ALL_DISTRICTS_SORTED:
+        if _normalize_text(district) in normalized_addr:
+            return district
+    return ""
+
+
 def resolve_hcmc_shipping_fee(district: str | None = None) -> Decimal:
     """
     Resolve shipping fee by HCMC district constant table.
