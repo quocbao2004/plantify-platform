@@ -599,6 +599,12 @@ export const LABELS = {
     PAYMENT_VNPAY_EXPIRED: "Phiên VNPay đã hết hạn. Đơn đang chờ đối soát.",
     PAYMENT_VNPAY_FAILED: "Thanh toán VNPay chưa thành công.",
     RESUME_VNPAY: "Tiếp tục thanh toán VNPay",
+    SWITCH_COD_ACTION: "Chuyển sang COD (Trả khi nhận)",
+    SWITCH_COD_TITLE: "Chuyển sang thanh toán khi nhận hàng?",
+    SWITCH_COD_CONFIRM_TEXT: (code: string, amount: string) =>
+      `Đơn hàng #${code} sẽ chuyển sang trả ${amount} tiền mặt khi nhận cây (COD). Bạn không cần thanh toán VNPay nữa.`,
+    SWITCH_COD_CONFIRM: "Xác nhận chuyển sang COD",
+    SWITCH_COD_DISMISS: "Quay lại",
     ACTION_CANCEL_ORDER: "Hủy đơn",
     ACTION_REQUEST_RETURN: "Yêu cầu đổi / trả",
     ACTION_CANCEL_RETURN: "Hủy yêu cầu",

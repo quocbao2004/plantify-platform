@@ -13,7 +13,7 @@ from apps.orders.models import PurchaseOrder, PurchaseOrderDetail
 from apps.orders.serializers import PurchaseOrderDetailSerializer, PurchaseOrderSerializer
 from apps.orders.services.checkout import update_order_status
 from apps.payments.models import Transaction
-from apps.payments.services.vnpay import expire_unpaid_purchase_orders
+from apps.payments.services.vnpay import expire_unpaid_purchase_orders, switch_purchase_order_to_cod
 from config.exceptions import ConflictError
 
 
@@ -151,4 +151,15 @@ class CustomerCancelOrderView(APIView):
             or not update_order_status(order.pk, PurchaseOrder.OrderStatus.CANCELLED)
         ):
             raise ConflictError(CANCEL_ORDER_ONLY_PENDING_ERROR)
+        return Response(PurchaseOrderSerializer(order_queryset().get(pk=order.pk)).data)
+
+
+class CustomerSwitchToCodView(APIView):
+    """Khách chuyển đơn mua VNPay chưa thanh toán sang trả tiền mặt khi nhận hàng (COD)."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        order = get_object_or_404(PurchaseOrder, pk=pk, user=request.user)
+        switch_purchase_order_to_cod(order)
         return Response(PurchaseOrderSerializer(order_queryset().get(pk=order.pk)).data)

@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.orders.constants import SWITCH_COD_NOT_ALLOWED_ERROR
 from apps.orders.models import PurchaseOrder
 from apps.orders.services.checkout import restore_stock
 from apps.payments.models import Transaction
@@ -89,6 +90,40 @@ def start_purchase_payment(order, ip_address):
             amount=order.total_amount, payment_method=Transaction.PaymentMethod.VNPAY,
         )
     return payment_url(payment, ip_address)
+
+
+def switch_purchase_order_to_cod(order):
+    """Switch an unpaid PENDING VNPay purchase order to Cash-on-Delivery (COD)."""
+    now = timezone.now()
+    with transaction.atomic():
+        order = PurchaseOrder.objects.select_for_update().get(pk=order.pk)
+        latest = purchase_payment(order)
+        if (
+            order.checkout_key is None
+            or order.status != PurchaseOrder.OrderStatus.PENDING
+            or latest is None
+            or latest.payment_method != Transaction.PaymentMethod.VNPAY
+            or latest.status == Transaction.TransactionStatus.SUCCESS
+            or purchase_deadline(order) <= now
+        ):
+            raise ConflictError(SWITCH_COD_NOT_ALLOWED_ERROR)
+
+        # Cancel any open VNPay attempts so a late IPN cannot revive them.
+        order.transactions.filter(
+            transaction_type=Transaction.TransactionType.PURCHASE,
+            payment_method=Transaction.PaymentMethod.VNPAY,
+            status=Transaction.TransactionStatus.PENDING,
+        ).update(status=Transaction.TransactionStatus.CANCELLED, updated_at=now)
+
+        return Transaction.objects.create(
+            user=order.user,
+            purchase_order=order,
+            transaction_code=f"{order.order_code}-COD-{uuid4().hex[:6].upper()}",
+            amount=order.total_amount,
+            transaction_type=Transaction.TransactionType.PURCHASE,
+            payment_method=Transaction.PaymentMethod.CASH,
+            status=Transaction.TransactionStatus.PENDING,
+        )
 
 
 def valid_callback(payload):
