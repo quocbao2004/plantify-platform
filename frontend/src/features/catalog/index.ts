@@ -8,3 +8,4 @@ export * from "./components/ProductGrid";
 export * from "./components/ProductFilters";
 export * from "./pages/ProductListPage";
 export * from "./pages/ProductDetailPage";
+export * from "./pages/PlantCarePage";

@@ -2703,6 +2703,59 @@ export const LABELS = {
     PREV_PAGE: "Trang trước",
     NEXT_PAGE: "Trang sau",
   },
+  plantCare: {
+    EYEBROW: "CẨM NANG CHĂM CÂY K&B PLANTS",
+    TITLE: "Chăm cây khỏe mạnh từ những điều nhỏ",
+    DESCRIPTION:
+      "Hướng dẫn ánh sáng, tưới nước, xử lý nhanh các vấn đề thường gặp và gợi ý cây phù hợp với không gian của bạn.",
+    BASICS_TITLE: "3 nguyên tắc vàng mỗi ngày",
+    BASICS_SUBTITLE: "Nắm vững ánh sáng, độ ẩm đất và vệ sinh lá để cây luôn xanh tốt.",
+    ISSUES_TITLE: "Chẩn đoán & xử lý nhanh vấn đề thường gặp",
+    ISSUES_SUBTITLE:
+      "Quan sát dấu hiệu trên lá và đất để kịp thời điều chỉnh trước khi cây suy yếu.",
+    SIGN_LABEL: "Dấu hiệu",
+    ACTION_LABEL: "Cách xử lý",
+    PREVENTION_LABEL: "Phòng tránh",
+    ISSUE_YELLOW_LEAF_TITLE: "Lá vàng hàng loạt hoặc rũ mềm",
+    ISSUE_YELLOW_LEAF_SIGN: "Lá dưới ngả vàng, thân hơi mềm, mặt đất ẩm lâu ngày.",
+    ISSUE_YELLOW_LEAF_ACTION:
+      "Ngưng tưới 3–5 ngày, kiểm tra lỗ thoát nước đáy chậu và cắt bỏ lá vàng sát gốc.",
+    ISSUE_YELLOW_LEAF_PREVENTION:
+      "Chỉ tưới khi lớp đất mặt sâu 2–3cm đã khô ráo.",
+    ISSUE_ROOT_ROT_TITLE: "Thối rễ do úng nước",
+    ISSUE_ROOT_ROT_SIGN: "Đất có mùi chua ẩm, rễ sẫm màu mềm nhũn, cây rụng lá nhanh.",
+    ISSUE_ROOT_ROT_ACTION:
+      "Nhấc cây ra khỏi chậu, cắt sạch rễ hư, ngâm rễ với dung dịch kích rễ rồi thay đất tơi xốp.",
+    ISSUE_ROOT_ROT_PREVENTION:
+      "Dùng giá thể trộn perlite/xơ dừa và đổ bỏ nước thừa trong đĩa lót sau 15 phút.",
+    ISSUE_LEAF_BURN_TITLE: "Cháy đầu lá, mép lá khô giòn",
+    ISSUE_LEAF_BURN_SIGN: "Đầu hoặc viền lá chuyển nâu khô, đặc biệt ở cây đặt gần điều hòa hoặc nắng gắt.",
+    ISSUE_LEAF_BURN_ACTION:
+      "Dời cây ra khỏi luồng gió máy lạnh trực tiếp hoặc nắng gắt buổi trưa, tỉa gọn phần lá cháy.",
+    ISSUE_LEAF_BURN_PREVENTION:
+      "Ưu tiên ánh sáng gián tiếp qua rèm và phun sương nhẹ tăng ẩm không khí.",
+    ISSUE_PEST_TITLE: "Nấm trắng hoặc rệp sáp bám thân lá",
+    ISSUE_PEST_SIGN: "Xuất hiện đốm bông trắng ở nách lá, gân lá hoặc bề mặt đất.",
+    ISSUE_PEST_ACTION:
+      "Cách ly cây, dùng tăm bông thấm cồn nhẹ hoặc dung dịch neem oil lau sạch từng kẽ lá.",
+    ISSUE_PEST_PREVENTION:
+      "Đặt cây nơi thoáng khí và lau bụi mặt lá định kỳ mỗi tuần.",
+    SHORTCUTS_TITLE: "Chọn cây hợp không gian nhà bạn",
+    SHORTCUTS_SUBTITLE: "Lọc nhanh những dòng cây dễ thích nghi với điều kiện sống của bạn.",
+    SHORTCUT_EASY_BADGE: "Người mới bắt đầu",
+    SHORTCUT_EASY_TITLE: "Cây dễ chăm sóc",
+    SHORTCUT_EASY_DESC: "Chịu hạn nhẹ, ít sâu bệnh, phù hợp người bận rộn.",
+    SHORTCUT_EASY_CTA: "Xem cây dễ chăm",
+    SHORTCUT_LOW_LIGHT_BADGE: "Ít ánh sáng",
+    SHORTCUT_LOW_LIGHT_TITLE: "Cây hợp góc ít nắng",
+    SHORTCUT_LOW_LIGHT_DESC: "Sống khỏe trong phòng ngủ, hành lang hoặc bàn làm việc.",
+    SHORTCUT_LOW_LIGHT_CTA: "Xem cây ít nắng",
+    CONSULT_CTA_TITLE: "Cây đang gặp vấn đề khó xử lý?",
+    CONSULT_CTA_DESC:
+      "Gửi mô tả tình trạng cây để chuyên viên K&B Plants tư vấn cách cứu cây và chăm sóc miễn phí.",
+    CONSULT_CTA_BTN: "Hỏi chuyên viên chăm cây",
+    CATALOG_CTA_BTN: "Khám phá tất cả cây",
+  },
 } as const;
 
 export const PRODUCT_LABELS = {

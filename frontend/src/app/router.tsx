@@ -4,7 +4,7 @@ import { AuthGuard, GuestGuard, AdminGuard, StaffGuard } from "./guards";
 
 // Feature Pages
 import { HomePage } from "@/features/catalog/pages/HomePage";
-import { ProductListPage, ProductDetailPage } from "@/features/catalog";
+import { ProductListPage, ProductDetailPage, PlantCarePage } from "@/features/catalog";
 import { PublicPlantAssetPage } from "@/features/catalog/pages/PublicPlantAssetPage";
 import { ForgotPasswordPage, LoginPage, ProfilePage, RegisterPage, ResetPasswordPage } from "@/features/auth";
 import { CartPage } from "@/features/cart";
@@ -65,6 +65,7 @@ export const router = createBrowserRouter([
       { path: "catalog", element: <ProductListPage /> },
       { path: "catalog/:idOrSlug", element: <ProductDetailPage /> },
       { path: "rentals", element: <RentalListPage /> },
+      { path: "plant-care", element: <PlantCarePage /> },
       { path: "consult", element: <ConsultRequestPage /> },
       { path: "qr/:assetCode", element: <PublicPlantAssetPage /> },
       // Mở từ email: vào được cả khi đang đăng nhập tài khoản khác.
