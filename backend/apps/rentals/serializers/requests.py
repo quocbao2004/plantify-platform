@@ -462,6 +462,8 @@ class HandoverInputSerializer(serializers.Serializer):
 
 class FailedDeliveryInputSerializer(serializers.Serializer):
     reason = serializers.ChoiceField(choices=FailureReason.choices)
+    # Ngày khách hẹn; bỏ trống thì hệ thống tự chọn ngày làm việc kế tiếp.
+    next_date = serializers.DateField(required=False, allow_null=True, default=None)
     note = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
 
 

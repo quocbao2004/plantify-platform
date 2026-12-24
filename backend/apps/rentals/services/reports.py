@@ -77,7 +77,7 @@ def _money_events(date_from: date, date_to: date):
         transaction_date__gte=start,
         transaction_date__lt=end,
         rental_contract__isnull=False,
-    ).select_related("rental_contract__rental_order").prefetch_related("rental_contract__rental_order__details")
+    ).select_related("rental_contract__rental_order").prefetch_related("rental_contract__rental_order__details", "rental_contract__transactions")
     for payment in paid:
         when = payment.transaction_date
         if payment.transaction_type == TType.RENTAL_DEPOSIT:

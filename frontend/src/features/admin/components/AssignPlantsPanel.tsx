@@ -7,11 +7,13 @@ import { SelectCommon } from "@/components/common/SelectCommon";
 import { TextFieldCommon } from "@/components/common/TextFieldCommon";
 import { LABELS } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
+import { formatCurrencyVND } from "@/utils";
 import { todayInputValue } from "@/utils/formatDate";
 import { getApiErrorMessage } from "@/utils/apiError";
 import { adminRentalsApi } from "../api/adminRentalsApi";
 import type { AdminRentalOrderDetail, DeliverySlot } from "../types";
 import { RENTAL_ORDERS_KEY } from "../hooks/rentalQueryKeys";
+import { ADMIN_SHIPPING_QUERY_KEY } from "../hooks/useAdminShipping";
 import { LoadState } from "./contracts/LoadState";
 
 const T = LABELS.adminRentals;
@@ -39,12 +41,20 @@ export function AssignPlantsPanel({ order, onDone, onBack }: AssignPlantsPanelPr
   const [picked, setPicked] = useState<Set<string>>(
     () => new Set(order.assigned_assets.map((asset) => asset.id)),
   );
-  const [day, setDay] = useState(order.delivery?.scheduled_date.slice(0, 10) ?? order.start_date);
+  const redelivering = order.status === "PREPARED" && !order.delivery;
+  // Giao lại có thể rơi vào sau ngày bắt đầu thuê, nên ngày mặc định không được lùi về quá khứ.
+  const [day, setDay] = useState(
+    order.delivery?.scheduled_date.slice(0, 10) ??
+      (order.start_date < todayInputValue() ? todayInputValue() : order.start_date),
+  );
   const [slot, setSlot] = useState<DeliverySlot>(order.delivery?.slot || "MORNING");
   const assign = useMutation({
     mutationFn: () =>
       adminRentalsApi.assignAssets(order.id, { assets: [...picked], delivery_date: day, slot }),
     onSuccess: async () => {
+      for (const queryKey of [ADMIN_SHIPPING_QUERY_KEY, ["admin-inbox"]]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       await queryClient.invalidateQueries({ queryKey: RENTAL_ORDERS_KEY });
       onDone();
     },
@@ -70,7 +80,12 @@ export function AssignPlantsPanel({ order, onDone, onBack }: AssignPlantsPanelPr
 
   return (
     <div className="space-y-4">
-      <p className="text-surface-600">{T.ASSIGN_HELP}</p>
+      <p className="text-surface-600">{redelivering ? T.REDELIVER_HELP : T.ASSIGN_HELP}</p>
+      {redelivering && Number(choices.data.redelivery_fee) > 0 ? (
+        <p className="text-amber-700">
+          {T.REDELIVER_FEE(formatCurrencyVND(Number(choices.data.redelivery_fee)))}
+        </p>
+      ) : null}
       {lines.map((line) => (
         <fieldset key={line.detail} className="space-y-2 rounded-xl border border-surface-200 p-4">
           <legend className="px-1 font-medium text-surface-900">
@@ -105,7 +120,7 @@ export function AssignPlantsPanel({ order, onDone, onBack }: AssignPlantsPanelPr
           label={T.DELIVERY_DATE}
           required
           min={todayInputValue()}
-          max={order.start_date}
+          max={choices.data.latest_delivery_date}
           value={day}
           onChange={(event) => setDay(event.target.value)}
         />
@@ -129,7 +144,7 @@ export function AssignPlantsPanel({ order, onDone, onBack }: AssignPlantsPanelPr
         </ButtonCommon>
         <ButtonCommon disabled={!ready} isLoading={assign.isPending} onClick={() => assign.mutate()}>
           <Truck className="h-4 w-4" aria-hidden="true" />
-          {T.ASSIGN_CONFIRM}
+          {redelivering ? T.REDELIVER : T.ASSIGN_CONFIRM}
         </ButtonCommon>
       </div>
     </div>

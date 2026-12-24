@@ -11,6 +11,8 @@ export const ADMIN_SHIPPERS_QUERY_KEY = ["admin-shippers"] as const;
 export const useAdminShipments = (params?: AdminShipmentQueryParams) => {
   return useQuery({
     queryKey: [...ADMIN_SHIPPING_QUERY_KEY, params],
+    // Nhân viên đổi trạng thái từ máy khác, nên mở trang là tải mới.
+    staleTime: 0,
     queryFn: () => adminShippingApi.getShipments(params),
   });
 };

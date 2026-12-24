@@ -34,8 +34,7 @@ RENTAL_DISCOUNTS = {
 # Cọc mỗi cây = mức cao hơn giữa 1 tháng thuê và 30% giá bán (mục 4.1).
 DEPOSIT_SALE_PRICE_RATE = Decimal("0.30")
 
-# BR-23
-DELIVERY_FEE = Decimal("150000")
+# BR-23: phí giao tính theo quận (orders.constants.shipping), miễn phí từ mức này.
 FREE_DELIVERY_MONTHLY_AMOUNT = Decimal("1000000")
 
 # BR-03

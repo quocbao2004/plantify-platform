@@ -6,8 +6,11 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.catalog.models import PlantAsset
+from apps.notifications.models import Notification
 from apps.payments.models import Refund, Transaction
 from apps.rentals.models import RentalContract, RentalOrder, ShipPlants
+from apps.rentals.services.admin_inbox import admin_inbox
+from apps.rentals.services.delivery_failure import latest_delivery_date
 from apps.rentals.services.first_payment import first_payment_for
 from apps.rentals.services.rental_requests import to_dong
 from apps.rentals.tests.test_handover import DeliveryTestCase
@@ -48,7 +51,7 @@ class FailedDeliveryTests(DeliveryTestCase):
             ShipPlants.objects.filter(pk=self.shipment.pk).update(staff=self.shipper, status=ShipStatus.SHIPPING)
         return response
 
-    def test_first_failure_keeps_the_plants_and_waits_for_a_new_date(self):
+    def test_first_failure_keeps_the_plants_and_books_again_by_itself(self):
         response = self.fail(note="Gọi 3 lần không nghe máy")
         self.assertEqual(response.status_code, 200, response.data)
 
@@ -59,10 +62,37 @@ class FailedDeliveryTests(DeliveryTestCase):
         self.assertEqual(set(PlantAsset.objects.values_list("status", flat=True)), {AssetStatus.RESERVED})
         listed = self.listed()
         self.assertEqual(listed["last_failure_reason"], "Khách vắng mặt: Gọi 3 lần không nghe máy")
-        self.assertIsNone(listed["delivery"])
+        booked = ShipPlants.objects.exclude(status=ShipStatus.CANCELLED).get()
+        self.assertEqual(listed["delivery"]["ship_code"], booked.ship_code)
+        self.assertGreater(timezone.localdate(booked.scheduled_date), timezone.localdate())
+        self.assertLessEqual(timezone.localdate(booked.scheduled_date), latest_delivery_date(self.order))
 
         self.assertEqual(self.rebook().status_code, 200)
         self.assertEqual(self.shipment.cod_amount, 0)
+
+    def test_wrong_address_waits_for_the_admin_to_book_again(self):
+        shipment_url = self.url("ship-plants-detail", self.shipment.pk)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.fail("WRONG_ADDRESS")
+        self.assertTrue(Notification.objects.filter(kind="RENTAL_DELIVERY_FAILED", user=self.order.user).exists())
+        self.assertEqual([item["kind"] for item in admin_inbox()["items"] if item["code"] == self.order.order_code], ["REDELIVER"])
+        self.assertEqual(self.admin_client.get(shipment_url).data["redeliver_order"], str(self.order.pk))
+
+        self.rebook()
+        self.assertNotIn("REDELIVER", [item["kind"] for item in admin_inbox()["items"]])
+        self.assertIsNone(self.admin_client.get(shipment_url).data["redeliver_order"])
+
+    def test_customer_chooses_the_next_day_within_the_limit(self):
+        day = latest_delivery_date(self.order) + timedelta(days=30)
+        url = self.url("ship-plants-failed", self.shipment.pk)
+        payload = {"reason": "CUSTOMER_POSTPONED", "next_date": str(day)}
+        self.assertEqual(self.staff_client.post(url, payload, format="json").status_code, 400)
+        self.shipment.refresh_from_db()
+        self.assertNotEqual(self.shipment.status, ShipStatus.CANCELLED)
+
+        payload["next_date"] = str(timezone.localdate() + timedelta(days=1))
+        self.assertEqual(self.staff_client.post(url, payload, format="json").status_code, 200)
+        self.assertEqual(str(timezone.localdate(ShipPlants.objects.exclude(status=ShipStatus.CANCELLED).get().scheduled_date)), payload["next_date"])
 
     def test_second_redelivery_collects_the_fee_at_handover(self):
         self.fail()

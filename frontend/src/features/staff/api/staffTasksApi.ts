@@ -61,7 +61,7 @@ export const staffTasksApi = {
     await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/recall/`, payload);
   },
 
-  failDelivery: async (shipmentId: string, payload: { reason: string; note: string }): Promise<void> => {
+  failDelivery: async (shipmentId: string, payload: { reason: string; note: string; next_date?: string }): Promise<void> => {
     await httpClient.post(`${API_ENDPOINTS.RENTALS.SHIP_PLANTS}${shipmentId}/failed/`, payload);
   },
 

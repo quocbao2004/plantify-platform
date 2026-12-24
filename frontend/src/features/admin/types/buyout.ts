@@ -24,6 +24,8 @@ export interface RentalBuyout {
 
 export interface BuyoutQuotePlant extends BuyoutItem {
   bought_out: boolean;
+  /** Chưa mua và cây không thuộc loại chỉ cho thuê. */
+  can_buy: boolean;
 }
 
 export interface ContractBuyouts {

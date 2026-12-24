@@ -3,6 +3,7 @@ from collections import defaultdict
 from datetime import date, datetime
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 
 from apps.catalog.models import PlantAsset
@@ -48,6 +49,14 @@ def delivery_shipment(order: RentalOrder) -> ShipPlants | None:
         .select_related("staff__user")
         .first()
     )
+
+
+def awaiting_redelivery():
+    """Đơn đã gán cây nhưng không còn vận đơn giao nào: giao không thành hoặc khách không nhận, chờ hẹn lại."""
+    active = ShipPlants.objects.filter(
+        rental_contract__rental_order=OuterRef("pk"), ship_type=ShipPlants.ShipType.DELIVERY
+    ).exclude(status=ShipPlants.ShipStatus.CANCELLED)
+    return RentalOrder.objects.filter(status=RentalStatus.PREPARED).exclude(Exists(active))
 
 
 def slot_of(scheduled: datetime | None) -> str:

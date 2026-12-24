@@ -29,6 +29,9 @@ export interface AssetChoice {
 }
 
 export interface AssetChoices {
+  /** Ngày giao muộn nhất (yyyy-mm-dd); giao lại được phép sau ngày bắt đầu thuê. */
+  latest_delivery_date: string;
+  redelivery_fee: string;
   lines: {
     detail: string;
     plant_name: string;

@@ -3,6 +3,7 @@ import hmac
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.core.management import call_command
@@ -14,7 +15,7 @@ from django.utils import timezone
 from apps.payments.models import Transaction
 from apps.rentals.models import RentalContract, RentalOrder
 from apps.rentals.services.contracts import change_contract_status
-from apps.rentals.services.first_payment import first_payment_for
+from apps.rentals.services.first_payment import choose_cod, first_payment_for
 from apps.rentals.tests.base import RentalApiTestCase
 
 TEST_SECRET = "test-only-vnpay-secret"
@@ -75,6 +76,14 @@ class FirstPaymentTests(RentalApiTestCase):
         self.assertEqual(amounts.deposit, Decimal("360000"))
         self.assertEqual(amounts.delivery_fee, Decimal("20000"))
         self.assertEqual(self.listed(order)["first_payment"]["total"], "1235000.00")
+
+    def test_agreed_cod_amount_survives_a_delivery_fee_change(self):
+        order = self.signed_order()
+        choose_cod(order)
+        with patch("apps.rentals.services.first_payment.delivery_fee_for", return_value=Decimal("150000")):
+            first = self.listed(order)["first_payment"]
+        self.assertEqual(Decimal(first["total"]), Transaction.objects.get().amount)
+        self.assertEqual(Decimal(first["delivery_fee"]), Decimal("20000"))
 
     def test_monthly_pays_only_the_first_month(self):
         order = self.signed_order(payment_plan="MONTHLY", total_rental_amount="877500")

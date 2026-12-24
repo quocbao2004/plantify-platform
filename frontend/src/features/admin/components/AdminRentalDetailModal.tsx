@@ -125,12 +125,15 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
     [
       T.FIRST_PAYMENT,
       order.first_payment
-        ? order.status !== "CONTRACT_SIGNED"
-          ? T.PAID_AT(
-              formatCurrencyVND(Number(order.first_payment.total)),
-              order.first_payment.paid_at ? formatDateTime(order.first_payment.paid_at) : "",
-            )
-          : T.UNPAID(formatCurrencyVND(Number(order.first_payment.total)))
+        ? order.status === "CONTRACT_SIGNED"
+          ? T.UNPAID(formatCurrencyVND(Number(order.first_payment.total)))
+          : order.first_payment.cod && order.first_payment.status !== "SUCCESS"
+            ? // Khách hẹn trả tiền mặt: đơn đi tiếp nhưng cửa hàng chưa nhận tiền.
+              T.PAYMENT_COD(formatCurrencyVND(Number(order.first_payment.total)))
+            : T.PAID_AT(
+                formatCurrencyVND(Number(order.first_payment.total)),
+                order.first_payment.paid_at ? formatDateTime(order.first_payment.paid_at) : "",
+              )
         : undefined,
     ],
     [
@@ -269,9 +272,7 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
 
       <div className="space-y-3 border-t border-surface-200 pt-4">
         {step === "approve" ? (
-          <p className="text-surface-600">
-            {order.needs_survey && !trimmedNotes ? T.APPROVE_WITHOUT_SURVEY : T.APPROVE_TEXT}
-          </p>
+          <p className="text-surface-600">{T.APPROVE_WITHOUT_SURVEY}</p>
         ) : null}
         {step === "cancel" ? (
           <TextareaCommon
@@ -305,13 +306,21 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
                 <ButtonCommon
                   variant="ghost"
                   className="text-red-600"
+                  disabled={approve.isPending}
                   onClick={() => setStep("cancel")}
                 >
                   {isPending ? T.REJECT : T.CANCEL_ORDER}
                 </ButtonCommon>
               ) : null}
               {isPending ? (
-                <ButtonCommon disabled={hasShortage} onClick={() => setStep("approve")}>
+                <ButtonCommon
+                  disabled={hasShortage}
+                  isLoading={approve.isPending}
+                  // Chỉ hỏi lại khi đơn cần khảo sát mà chưa có ghi chú; còn lại bấm là duyệt.
+                  onClick={() =>
+                    order.needs_survey && !trimmedNotes ? setStep("approve") : approve.mutate(review)
+                  }
+                >
                   <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
                   {T.APPROVE}
                 </ButtonCommon>
@@ -327,11 +336,11 @@ function RentalReview({ order, onViewContract }: RentalReviewProps) {
               ) : null}
               {canAssign ? (
                 <ButtonCommon
-                  variant={order.status === "PAID" ? "primary" : "outline"}
+                  variant={order.delivery ? "outline" : "primary"}
                   onClick={() => setStep("assign")}
                 >
                   <Truck className="h-4 w-4" aria-hidden="true" />
-                  {order.status === "PAID" ? T.ASSIGN : T.REASSIGN}
+                  {order.status === "PAID" ? T.ASSIGN : order.delivery ? T.REASSIGN : T.REDELIVER}
                 </ButtonCommon>
               ) : null}
               {contract ? (

@@ -9,6 +9,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from apps.rentals.constants.orders import SURVEY_MIN_PLANTS
+from apps.rentals.services.asset_assignment import awaiting_redelivery
 from apps.rentals.models import (
     DepositSettlement,
     MaintenanceTask,
@@ -27,6 +28,7 @@ CARE_ASSIGN_HORIZON_DAYS = 7
 LINKS = {
     "REVIEW_ORDER": "/admin/rentals",
     "ASSIGN_PLANTS": "/admin/rentals",
+    "REDELIVER": "/admin/rentals",
     "ASSIGN_SHIPMENT": "/admin/shipping",
     "ASSIGN_CARE": "/admin/maintenance",
     "OVERDUE_CARE": "/admin/maintenance",
@@ -86,6 +88,11 @@ def _rent_items(now):
                 _item("ASSIGN_PLANTS", GROUP_RENT, code=order.order_code, subject=_customer(order),
                       deadline=order.start_date, order_id=order.pk)
             )
+    for order in awaiting_redelivery().select_related("user").order_by("updated_at"):
+        items.append(
+            _item("REDELIVER", GROUP_RENT, code=order.order_code, subject=_customer(order),
+                  deadline=order.start_date, order_id=order.pk, urgent=True)
+        )
     shipments = (
         ShipPlants.objects.filter(
             ship_type__in=(ShipPlants.ShipType.DELIVERY, ShipPlants.ShipType.RETURN, ShipPlants.ShipType.REPLACEMENT),

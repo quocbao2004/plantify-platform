@@ -42,7 +42,7 @@ describe("rentalNextStep", () => {
   it("follows the delivery until the customer confirms the handover", () => {
     expect(rentalNextStep(order({ status: "PAID" })).key).toBe("ASSIGN_PLANTS");
     // Khách từ chối bàn giao: vận đơn bị hủy, quản lý gán lại.
-    expect(rentalNextStep(order({ status: "PREPARED" })).key).toBe("ASSIGN_PLANTS");
+    expect(rentalNextStep(order({ status: "PREPARED" })).key).toBe("REDELIVER");
     expect(rentalNextStep(order({ status: "PREPARED", delivery: delivery("PENDING") })).key).toBe("ASSIGN_STAFF");
     expect(rentalNextStep(order({ status: "PREPARED", delivery: delivery("ASSIGNED") }))).toMatchObject({
       key: "WAIT_DELIVERY",

@@ -41,7 +41,8 @@ export function BuyoutPanel({ contractId }: { contractId: string }) {
 
   const data = quote.data;
   if (!data) return null;
-  const available = data.plants.filter((plant) => !plant.bought_out);
+  const available = data.plants.filter((plant) => plant.can_buy);
+  const rentOnly = data.plants.filter((plant) => !plant.bought_out && !plant.can_buy);
   const total = data.plants
     .filter((plant) => chosen.includes(plant.asset))
     .reduce((sum, plant) => sum + Number(plant.price), 0);
@@ -57,7 +58,7 @@ export function BuyoutPanel({ contractId }: { contractId: string }) {
     <section aria-label={T.BUYOUT_TITLE} className="space-y-3 rounded-xl border border-surface-200 bg-white p-4 text-sm">
       <div>
         <h3 className="font-semibold text-surface-900">{T.BUYOUT_TITLE}</h3>
-        <p className="text-xs text-surface-500">{T.BUYOUT_HELP}</p>
+        {available.length > 0 ? <p className="text-xs text-surface-500">{T.BUYOUT_HELP}</p> : null}
       </div>
 
       {completed.map((buyout) => (
@@ -73,6 +74,12 @@ export function BuyoutPanel({ contractId }: { contractId: string }) {
             {T.BUYOUT_PAY}
           </ButtonCommon>
         </div>
+      ) : null}
+
+      {rentOnly.length > 0 ? (
+        <p className="text-xs text-surface-600">
+          {T.BUYOUT_RENT_ONLY(rentOnly.map((plant) => plant.asset_code).join(", "))}
+        </p>
       ) : null}
 
       {available.length === 0 ? null : !open ? (

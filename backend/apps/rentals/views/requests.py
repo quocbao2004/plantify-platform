@@ -22,10 +22,16 @@ from apps.rentals.serializers.requests import (
 )
 from apps.chat.limits import client_address
 from apps.payments.services.rental_payments import start_rental_payment
+from apps.rentals.constants.delivery_failure import REDELIVERY_FEE
 from apps.rentals.models import ShipPlants
 from apps.rentals.permissions.contracts import IsAssignedStaffOrAdmin
 from apps.rentals.services.asset_assignment import assign_assets, assignable_assets
-from apps.rentals.services.delivery_failure import complete_refund, report_failed_delivery
+from apps.rentals.services.delivery_failure import (
+    complete_refund,
+    latest_delivery_date,
+    pays_redelivery_fee,
+    report_failed_delivery,
+)
 from apps.rentals.services.first_payment import choose_cod
 from apps.rentals.services.handover import confirm_handover, create_handover, reject_handover
 from apps.rentals.services.rental_requests import (
@@ -95,6 +101,8 @@ class RentalOrderAssetsView(APIView):
     def get(self, request, pk):
         order = get_object_or_404(RentalOrder, pk=pk)
         return Response({
+            "latest_delivery_date": latest_delivery_date(order),
+            "redelivery_fee": str(REDELIVERY_FEE) if pays_redelivery_fee(order) else "0",
             "lines": [
                 {
                     "detail": str(line.pk),

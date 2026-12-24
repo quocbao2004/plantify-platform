@@ -110,5 +110,10 @@ export function shipmentCod(shipment: Pick<AdminShipment, "cod_amount" | "cod_co
     /** Đơn trả trước, không thu gì thì không cần dòng "đã thu". */
     showCollected: isReported && (amount > 0 || collected > 0),
     isMismatch: isReported && amount !== collected,
+    /** Còn phải thu khi giao, trống nếu đã giao, đã hủy hoặc không thu gì. */
+    pendingText:
+      amount > 0 && !isReported && shipment.status !== "CANCELLED"
+        ? LABELS.admin.SHIPPING_COD_TO_COLLECT(formatCurrencyVND(amount))
+        : "",
   };
 }

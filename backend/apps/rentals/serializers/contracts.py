@@ -312,7 +312,8 @@ class ContractPreviewSerializer(serializers.Serializer):
         return ContractData(
             order=data["rental_order"],
             code=data["contract_code"],
-            sign_date=data["signed_date"],
+            # Chưa ký thì ghi ngày hôm nay, giống bản hợp đồng khách sẽ xem.
+            sign_date=data["signed_date"] or timezone.localdate(),
             start_date=data["start_date"],
             end_date=data["end_date"],
             total_value=data["total_value"],

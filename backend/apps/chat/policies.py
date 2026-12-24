@@ -13,7 +13,7 @@ STORE_POLICIES = {
     ),
     "shipping": (
         "Cửa hàng giao cây tận nơi theo địa chỉ khách nhập khi đặt hàng, khung giờ 08:00-17:30, khách chọn buổi sáng hoặc chiều. "
-        "Với đơn thuê: phí giao lần đầu 150.000đ nội thành, miễn phí khi tiền thuê từ 1.000.000đ/tháng; thu hồi khi hết hạn miễn phí. "
+        "Với đơn thuê: phí giao lần đầu tính theo quận/huyện tại TP. Hồ Chí Minh, từ 20.000đ đến 40.000đ, miễn phí khi tiền thuê từ 1.000.000đ/tháng; thu hồi khi hết hạn miễn phí. "
         "Khách vắng mặt được hẹn lại tối đa 2 lần, lần hẹn lại thứ 2 tính phí 100.000đ."
     ),
     "rental_service": (
@@ -27,7 +27,7 @@ STORE_POLICIES = {
         "Khách tự chọn ngày bắt đầu và ngày kết thúc, thuê tối thiểu 7 ngày, tối đa 36 tháng. Tiền thuê tính theo tháng, ngày lẻ = giá tháng ÷ 30 × số ngày. Ngày bắt đầu sớm nhất là 2 ngày sau ngày đặt. "
         "Ưu đãi theo mốc thời hạn đã đạt: từ 3 tháng giảm 5% nếu trả trước / 2,5% nếu trả theo tháng; từ 6 tháng giảm 10% / 5%; từ 12 tháng giảm 15% / 7,5%. "
         "Giá được chốt khi đặt, không đổi trong hợp đồng và khi gia hạn. Gia hạn phải gửi trước 3 ngày; không phản hồi thì cây được thu hồi. "
-        "Mua lại cây đang thuê: giá mua = giá bán - 50% tổng tiền thuê đã trả cho cây đó, tối thiểu 30% giá bán."
+        "Mua lại cây đang thuê: giá mua = giá bán - 50% tổng tiền thuê đã trả cho cây đó, tối thiểu 30% giá bán. Cây chỉ cho thuê thì không mua lại được."
     ),
     "rental_deposit": (
         "Tiền cọc mỗi cây = mức lớn hơn giữa 1 tháng tiền thuê và 30% giá bán của cây đó. Cọc giữ nguyên suốt kỳ thuê, không trừ vào tiền thuê. "
@@ -40,7 +40,7 @@ STORE_POLICIES = {
     ),
     "rental_damage": (
         "Hư hỏng do nguyên nhân tự nhiên: cửa hàng xử lý hoặc đổi cây miễn phí. Do khách: nhẹ (gãy cành nhỏ, rụng dưới 30% lá, nứt chậu) "
-        "bồi thường 20% giá bán; nặng (gãy thân chính, mất trên 50% lá, thối rễ do tưới sai) 50%; chết hoặc mất 100%. "
+        "bồi thường 20% giá trị cây ghi trong hợp đồng; nặng (gãy thân chính, mất trên 50% lá, thối rễ do tưới sai) 50%; chết hoặc mất 100%. "
         "Kết luận do khách phải có ảnh và biên bản; khách được khiếu nại trong 3 ngày."
     ),
     "rental_cancellation": (

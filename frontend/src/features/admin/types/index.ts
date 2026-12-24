@@ -454,6 +454,8 @@ export interface AdminShipment {
   purchase_order?: string;
   rental_contract?: string;
   order_code?: string;
+  /** Đơn thuê cần hẹn giao lại vì chuyến này không thành. */
+  redeliver_order?: string | null;
   order_total?: number | string;
   shipper?: string | null;
   staff?: string | null;
