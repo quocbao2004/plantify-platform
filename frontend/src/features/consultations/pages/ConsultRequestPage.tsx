@@ -52,6 +52,12 @@ const T = LABELS.consultations;
 export const ConsultRequestPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const plantSlug = searchParams.get("plant") ?? "";
+  const topicParam = searchParams.get("topic") ?? "";
+  const initialTopic: ConsultationTopic = CONSULTATION_TOPIC_OPTIONS.some(
+    (opt) => opt.value === topicParam
+  )
+    ? (topicParam as ConsultationTopic)
+    : CONSULTATION_DEFAULT_TOPIC;
   const { user, isAuthenticated } = useAuthStore();
   const openedAtRef = useRef<number>(Date.now());
   const [submitted, setSubmitted] = useState<ConsultationRequestItem | null>(null);
@@ -70,7 +76,7 @@ export const ConsultRequestPage: React.FC = () => {
       customer_name: user?.full_name ?? "",
       phone: user?.phone_number ?? "",
       email: user?.email ?? "",
-      topic: CONSULTATION_DEFAULT_TOPIC,
+      topic: initialTopic,
       space_type: "",
       light_condition: "",
       budget_range: "",
@@ -145,7 +151,7 @@ export const ConsultRequestPage: React.FC = () => {
       customer_name: user?.full_name ?? "",
       phone: user?.phone_number ?? "",
       email: user?.email ?? "",
-      topic: CONSULTATION_DEFAULT_TOPIC,
+      topic: initialTopic,
       space_type: "",
       light_condition: "",
       budget_range: "",

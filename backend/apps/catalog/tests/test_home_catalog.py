@@ -48,11 +48,12 @@ class HomeCatalogTests(TestCase):
             variant = item["variants"][0]
             self.assertEqual((variant["can_sell"], variant["can_rent"]), (can_buy, can_rent))
 
-    def test_popularity_counts_purchases_and_excludes_cancelled_orders(self):
+    def test_popularity_counts_completed_orders_only_and_ranks_descending(self):
         user = get_user_model().objects.create_user(email="buyer@example.com")
         other_variant = PlantsDetail.objects.create(plant=self.other, sku="BS-M", sale_price=549000)
         for status, variant, quantity in (
             (PurchaseOrder.OrderStatus.COMPLETED, self.variant, 2),
+            (PurchaseOrder.OrderStatus.PAID, other_variant, 4),
             (PurchaseOrder.OrderStatus.CANCELLED, other_variant, 5),
         ):
             order = PurchaseOrder.objects.create(user=user, order_code=status, status=status)

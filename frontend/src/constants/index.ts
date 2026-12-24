@@ -12,6 +12,9 @@ export const APP_ROUTES = {
   STAFF_TASKS: "/staff/tasks",
   CATALOG: "/catalog",
   CATALOG_ACCESSORIES: "/catalog?search=ch%E1%BA%ADu",
+  CATALOG_EASY_CARE: "/catalog?care_level=EASY",
+  CATALOG_LOW_LIGHT: "/catalog?light_requirement=LOW",
+  PLANT_CARE: "/plant-care",
   PLANT_CARE_ANCHOR: "/#plant-care",
   PLANT_CARE_HASH: "#plant-care",
   ACCESSORIES_SEARCH_QUERY: "chậu",
@@ -20,6 +23,7 @@ export const APP_ROUTES = {
   PROFILE: "/profile",
   PAYMENT_HISTORY: "/payments/history",
   CONSULT: "/consult",
+  CONSULT_CARE: "/consult?topic=CARE",
   MY_CONSULTS: "/consults",
   ADMIN_CONSULTS: "/admin/consults",
 } as const;

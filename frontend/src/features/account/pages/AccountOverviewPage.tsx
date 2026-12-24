@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2 } from "lucide-react";
 import { ButtonCommon, LinkCommon, LoadingOverlay } from "@/components/common";
 import { LABELS } from "@/constants/labels";
 import { rentalsApi } from "@/features/rentals/api/rentalsApi";
@@ -49,21 +48,14 @@ export function AccountOverviewPage() {
         </section>
       ) : null}
 
-      {overview.data ? (
+      {overview.data && todos.length > 0 ? (
         <section aria-label={T.TODO_TITLE(todos.length)} className="space-y-3">
           <h2 className="text-base font-semibold text-surface-900">{T.TODO_TITLE(todos.length)}</h2>
-          {todos.length ? (
-            <ul className="space-y-2">
-              {todos.map((todo) => (
-                <TodoItem key={`${todo.kind}-${todo.target_id ?? todo.order_id}`} todo={todo} />
-              ))}
-            </ul>
-          ) : (
-            <p className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-              {T.TODO_EMPTY}
-            </p>
-          )}
+          <ul className="space-y-2">
+            {todos.map((todo) => (
+              <TodoItem key={`${todo.kind}-${todo.target_id ?? todo.order_id}`} todo={todo} />
+            ))}
+          </ul>
         </section>
       ) : null}
 
