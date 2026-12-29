@@ -1246,6 +1246,7 @@ export const LABELS = {
     WORK_SCHEDULE_AUTO_ASSIGN: "Phân công tự động",
     WORK_SCHEDULE_EMPTY_CELL: "Trống",
     WORK_SCHEDULE_FULL: "Đã đủ",
+    WORK_SCHEDULE_OVERDUE_COUNT: (count: number) => `${count} trễ hẹn`,
     WORK_SCHEDULE_JOBS_IN_WEEK: (count: number) => `${count} việc trong tuần`,
     WORK_SCHEDULE_CURRENT_STAFF: "Người làm",
     WORK_SCHEDULE_PHONE: "Điện thoại",

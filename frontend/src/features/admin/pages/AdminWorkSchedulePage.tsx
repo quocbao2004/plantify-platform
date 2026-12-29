@@ -14,6 +14,10 @@ import { useAdminWorkSchedule, useAutoAssignWeek } from "../hooks/useAdminStaff"
 const T = LABELS.admin;
 const S = LABELS.staff;
 
+/** Nhiều việc thì kéo ngay trong khung, để một người bận không đẩy cả bảng xuống. Lề âm chừa chỗ cho viền khi chọn bằng bàn phím. */
+const SCROLL_AREA =
+  "-m-0.5 overflow-y-auto p-0.5 [scrollbar-color:#71717a_#e4e4e7] [scrollbar-width:thin]";
+
 /** Lịch tuần của cả đội: mỗi dòng một nhân viên, mỗi cột một ngày. */
 export function AdminWorkSchedulePage() {
   const [day, setDay] = useState<string | null>(null);
@@ -92,7 +96,7 @@ function UnassignedJobs({ schedule, onSelect }: JobListProps) {
           {T.WORK_SCHEDULE_AUTO_ASSIGN}
         </ButtonCommon>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <ul className={`grid max-h-60 gap-3 sm:grid-cols-2 lg:grid-cols-4 ${SCROLL_AREA}`}>
         {jobs.map((item) => (
           <li key={item.id}>
             <p className="mb-1 text-xs text-surface-600">{weekdayLabel(item.date)}, {dayMonth(item.date)}</p>
@@ -180,6 +184,7 @@ interface DayCellProps {
 
 function DayCell({ jobs, max, isToday, onSelect }: DayCellProps) {
   const full = jobs.length >= max;
+  const overdue = jobs.filter((item) => item.overdue).length;
   return (
     <td className={`border-l border-surface-200 px-1.5 py-2.5 align-top ${isToday ? "bg-brand-sage" : ""}`}>
       {jobs.length === 0 ? (
@@ -188,8 +193,11 @@ function DayCell({ jobs, max, isToday, onSelect }: DayCellProps) {
         <div className="space-y-1.5">
           <p className={full ? "font-bold text-[#744600]" : "text-surface-600"}>
             {T.WORK_SCHEDULE_LOAD(jobs.length, max)}{full ? ` · ${T.WORK_SCHEDULE_FULL}` : ""}
+            {overdue > 0 ? <span className="font-bold text-red-700"> · {T.WORK_SCHEDULE_OVERDUE_COUNT(overdue)}</span> : null}
           </p>
-          {jobs.map((item) => <JobChip key={item.id} item={item} onSelect={onSelect} />)}
+          <div className={`max-h-80 space-y-1.5 ${SCROLL_AREA}`}>
+            {jobs.map((item) => <JobChip key={item.id} item={item} onSelect={onSelect} />)}
+          </div>
         </div>
       )}
     </td>
@@ -207,7 +215,7 @@ function JobChip({ item, onSelect }: { item: ScheduleItem; onSelect: (id: string
     >
       <span className="block font-bold">{scheduleTypeLabel(item)}</span>
       <span className="block tabular-nums">{item.time ?? S.SCHEDULE_ANY_TIME}</span>
-      <span className="block break-words text-surface-800">{item.customer}</span>
+      <span className="line-clamp-2 break-words text-surface-800" title={item.customer}>{item.customer}</span>
       {note ? <span className={`block text-[11px] font-bold ${note.className}`}>{note.label}</span> : null}
     </button>
   );

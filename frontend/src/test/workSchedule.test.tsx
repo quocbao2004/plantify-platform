@@ -59,7 +59,7 @@ describe("AdminWorkSchedulePage", () => {
     expect(cells).toHaveLength(7);
     expect(cells[0].textContent).toContain("Chăm sóc định kỳ");
     expect(cells[0].textContent).toContain("Trễ hẹn");
-    expect(cells[0].textContent).toContain("1/1 việc · Đã đủ");
+    expect(cells[0].textContent).toContain("1/1 việc · Đã đủ · 1 trễ hẹn");
     expect(cells[2].textContent).toContain("Trong ngày");
 
     const unassigned = screen.getByRole("region", { name: "1 việc chưa có người làm" });
@@ -126,6 +126,15 @@ describe("AdminWorkSchedulePage", () => {
     show(<AdminWorkSchedulePage />);
     fireEvent.click(await screen.findByRole("button", { name: "Phân công tự động" }));
     await waitFor(() => expect(auto.mock.calls[0][0]).toBe("2026-12-28"));
+  });
+
+  it("keeps every job of a crowded day in one cell and counts the overdue ones on top", async () => {
+    const crowd = Array.from({ length: 6 }, (_, index) => ({ ...items[0], id: `c${index}`, customer: `Khách ${index}`, overdue: index > 3 }));
+    vi.spyOn(adminStaffApi, "getWorkSchedule").mockResolvedValue({ ...week, items: crowd });
+    show(<AdminWorkSchedulePage />);
+    const cell = (await screen.findByText("Khách 5")).closest("td")!;
+    expect(within(cell).getAllByRole("button")).toHaveLength(6);
+    expect(cell.textContent).toContain("6/1 việc · Đã đủ · 2 trễ hẹn");
   });
 
   it("moves between weeks", async () => {
