@@ -2,6 +2,7 @@ import {
   BadgeCheck,
   Boxes,
   CalendarClock,
+  CalendarDays,
   ClipboardList,
   FileSignature,
   FileStack,
@@ -48,7 +49,7 @@ export const ADMIN_SIDEBAR_GROUPS = [
   },
   { key: "catalog", label: LABELS.admin.SIDEBAR_GROUP_CATALOG, icon: Leaf, items: ["plants", "assets", "categories", "reviews"] },
   { key: "customers", label: LABELS.admin.SIDEBAR_GROUP_CUSTOMERS, icon: Users, items: ["accounts", "consult"] },
-  { key: "staff", label: LABELS.admin.SIDEBAR_GROUP_STAFF, icon: BadgeCheck, items: ["staff"] },
+  { key: "staff", label: LABELS.admin.SIDEBAR_GROUP_STAFF, icon: BadgeCheck, items: ["staff", "workSchedule"] },
   { key: "system", label: LABELS.admin.SIDEBAR_GROUP_SYSTEM, icon: Wrench, items: ["contractTemplates", "settings"] },
 ] as const;
 
@@ -101,6 +102,12 @@ export const ADMIN_SIDEBAR_ITEMS = {
     match: "/admin/accounts",
     icon: UserCog,
     tab: ACCOUNT_TABS.STAFF,
+  },
+  workSchedule: {
+    label: LABELS.admin.SIDEBAR_WORK_SCHEDULE,
+    path: "/admin/work-schedule",
+    match: "/admin/work-schedule",
+    icon: CalendarDays,
   },
   contractTemplates: {
     label: LABELS.admin.SIDEBAR_CONTRACT_TEMPLATES,

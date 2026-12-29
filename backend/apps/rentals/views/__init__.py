@@ -68,6 +68,13 @@ from .requests import (
     RentalRequestPreviewView,
 )
 from .signing import ContractSigningCodeView, ContractSignView
+from .work_schedule import (
+    AdminAutoAssignWeekView,
+    AdminPlanCareView,
+    AdminPlanShipmentView,
+    AdminWorkScheduleView,
+    StaffMyScheduleView,
+)
 
 from apps.rentals.views.returns import (
     AdminClosingListView,
@@ -147,7 +154,12 @@ __all__ = [
     "RentalOrderListCreateView",
     "ShipPlantsDetailView",
     "ShipPlantsListCreateView",
+    "AdminAutoAssignWeekView",
+    "AdminPlanCareView",
+    "AdminPlanShipmentView",
+    "AdminWorkScheduleView",
     "StaffMyReportView",
+    "StaffMyScheduleView",
     "StaffMyTasksView",
     "AdminClosingListView",
     "AdminReturnResolveView",

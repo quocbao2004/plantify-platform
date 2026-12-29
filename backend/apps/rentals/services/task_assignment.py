@@ -53,7 +53,7 @@ def extract_district_from_address(address: str) -> str | None:
     return None
 
 
-def _staff_matches_district(staff: Staff, normalized_district: str | None) -> bool:
+def staff_matches_district(staff: Staff, normalized_district: str | None) -> bool:
     if not normalized_district or not staff.service_areas:
         return False
     normalized_areas = {_normalize_text(area) for area in staff.service_areas if area}
@@ -154,7 +154,7 @@ def pick_best_staff(
     epoch = datetime(1970, 1, 1, tzinfo=timezone.get_current_timezone())
 
     def sort_key(staff: Staff):
-        area_match = 0 if _staff_matches_district(staff, district) else 1
+        area_match = 0 if staff_matches_district(staff, district) else 1
         return (
             area_match,
             daily_loads.get(staff.id, 0),
