@@ -44,6 +44,7 @@ export * from "./constants/shipping";
 export * from "./api/adminShippingApi";
 export * from "./hooks/useAdminShipping";
 export * from "./pages/AdminMaintenancePage";
+export * from "./pages/AdminWorkSchedulePage";
 export * from "./pages/AdminDamageReportsPage";
 export * from "./pages/AdminExtensionsPage";
 export * from "./pages/AdminInvoicesPage";

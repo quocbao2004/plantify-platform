@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffTasksApi } from "../api/staffTasksApi";
 import { CheckPlantPayload, CompleteCarePayload, RecallPayload, StaffReportPeriod, SubmitPODPayload } from "../types";
 import { MESSAGES } from "@/constants/messages";
@@ -17,6 +17,16 @@ export const useStaffMyReport = (period: StaffReportPeriod, enabled = true) => {
     queryKey: ["staff-my-report", period],
     queryFn: () => staffTasksApi.getMyReport(period),
     enabled,
+  });
+};
+
+/** Cùng nhóm khóa với danh sách việc nên nhận đơn, giao xong... là lịch tự tải lại. */
+export const useStaffMySchedule = (day: string | null) => {
+  return useQuery({
+    queryKey: [...STAFF_TASKS_QUERY_KEY, "schedule", day],
+    queryFn: () => staffTasksApi.getMySchedule(day),
+    placeholderData: keepPreviousData,
+    refetchOnMount: "always",
   });
 };
 

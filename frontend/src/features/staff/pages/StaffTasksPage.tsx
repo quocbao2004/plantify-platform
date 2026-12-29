@@ -1,6 +1,6 @@
 import { nowDate } from "@/utils/clock";
 import React, { useState } from "react";
-import { CalendarCheck, ClipboardList, RefreshCw, Truck } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardList, RefreshCw, Truck } from "lucide-react";
 import { LABELS } from "@/constants/labels";
 import { MESSAGES } from "@/constants/messages";
 import { ButtonCommon } from "@/components/common/ButtonCommon";
@@ -25,6 +25,7 @@ import { StaffCompleteCareModal } from "../components/StaffCompleteCareModal";
 import { StaffReplacementModal } from "../components/StaffReplacementModal";
 import { StaffRecallModal } from "../components/StaffRecallModal";
 import { StaffWorkReport } from "../components/StaffWorkReport";
+import { StaffWorkSchedule } from "../components/StaffWorkSchedule";
 
 const T = LABELS.staff;
 const formatDay = (value: Date) => new Intl.DateTimeFormat("vi-VN").format(value);
@@ -45,7 +46,7 @@ function startLabel(shipment: AdminShipment) {
 }
 
 export const StaffTasksPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<"SHIPMENTS" | "MAINTENANCE" | "REPORT">("SHIPMENTS");
+  const [activeTab, setActiveTab] = useState<"SHIPMENTS" | "MAINTENANCE" | "SCHEDULE" | "REPORT">("SHIPMENTS");
   const [statusFilter, setStatusFilter] = useState<"OPEN" | "ALL">("OPEN");
   const [podTarget, setPodTarget] = useState<AdminShipment | null>(null);
   const [careTarget, setCareTarget] = useState<AdminMaintenanceTask | null>(null);
@@ -117,7 +118,7 @@ export const StaffTasksPage: React.FC = () => {
         ))}
       </div>
 
-      <div className="flex items-center gap-2 border-b border-surface-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-surface-200 pb-3">
         <ButtonCommon
           variant={activeTab === "SHIPMENTS" ? "primary" : "ghost"}
           size="sm"
@@ -135,6 +136,14 @@ export const StaffTasksPage: React.FC = () => {
           <span>{LABELS.staff.TAB_MAINTENANCE} ({maintenanceTasks.length})</span>
         </ButtonCommon>
         <ButtonCommon
+          variant={activeTab === "SCHEDULE" ? "primary" : "ghost"}
+          size="sm"
+          onClick={() => setActiveTab("SCHEDULE")}
+        >
+          <CalendarClock className="w-4 h-4" />
+          <span>{T.TAB_SCHEDULE}</span>
+        </ButtonCommon>
+        <ButtonCommon
           variant={activeTab === "REPORT" ? "primary" : "ghost"}
           size="sm"
           onClick={() => setActiveTab("REPORT")}
@@ -146,6 +155,8 @@ export const StaffTasksPage: React.FC = () => {
 
       {activeTab === "REPORT" ? (
         <StaffWorkReport />
+      ) : activeTab === "SCHEDULE" ? (
+        <StaffWorkSchedule />
       ) : activeTab === "SHIPMENTS" ? (
         shipments.length === 0 ? (
           <EmptyState title={LABELS.staff.EMPTY_SHIPMENTS} />

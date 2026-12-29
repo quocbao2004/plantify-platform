@@ -40,6 +40,9 @@ EXTENSION_STATUS = {
 
 SHIPMENT_ASSIGNED = lambda kind, code: f"Bạn được giao {kind.lower()} {code}"  # noqa: E731
 SHIPMENT_ACCEPTED = "Nhân viên {name} đã nhận vận đơn {code}".format
+TASK_RESCHEDULED = "Việc {code} của bạn đổi lịch sang {moment}".format
+VISIT_RESCHEDULED = "Lịch {job} của {code} đổi sang {moment}".format
+VISIT_RESCHEDULED_BODY = "Lịch cũ: {old}. Nếu không tiện, vui lòng liên hệ cửa hàng để hẹn lại.".format
 CARE_ASSIGNED = lambda code, day: f"Bạn được giao lượt chăm sóc {code} ngày {day}"  # noqa: E731
 
 INVOICE_ISSUED = "Hóa đơn tiền thuê kỳ {period} ({amount}), hạn {due}".format

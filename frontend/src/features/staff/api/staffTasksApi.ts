@@ -10,6 +10,7 @@ import {
   StaffReportPeriod,
   SubmitPODPayload,
 } from "../types";
+import type { WeekSchedule } from "../types/schedule";
 
 export const staffTasksApi = {
   getMyTasks: async (status?: "OPEN" | "ALL"): Promise<StaffMyTasksResponse> => {
@@ -23,6 +24,14 @@ export const staffTasksApi = {
   getMyReport: async (period: StaffReportPeriod): Promise<StaffReport | null> => {
     const { data } = await httpClient.get<{ data: StaffReport | null }>(API_ENDPOINTS.RENTALS.STAFF_MY_REPORT, {
       params: { period },
+    });
+    return data.data;
+  },
+
+  /** `day`: một ngày trong tuần cần xem; null là tuần này. */
+  getMySchedule: async (day: string | null): Promise<WeekSchedule | null> => {
+    const { data } = await httpClient.get<{ data: WeekSchedule | null }>(API_ENDPOINTS.RENTALS.STAFF_MY_SCHEDULE, {
+      params: day ? { date: day } : undefined,
     });
     return data.data;
   },

@@ -67,7 +67,7 @@ def staff_work_report(staff: Staff, period: str) -> dict:
             "code": s.ship_code,
             "type": s.ship_type,
             "type_display": s.get_ship_type_display(),
-            "reference": _reference(s),
+            "reference": shipment_reference(s),
             "customer": s.recipient_name,
             "done_at": s.done_at,
             "result": s.get_status_display(),
@@ -110,7 +110,7 @@ def staff_work_report(staff: Staff, period: str) -> dict:
     }
 
 
-def _reference(shipment: ShipPlants) -> str:
+def shipment_reference(shipment: ShipPlants) -> str:
     if shipment.rental_contract_id:
         return shipment.rental_contract.contract_code
     if shipment.purchase_order_id:

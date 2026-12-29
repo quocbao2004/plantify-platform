@@ -76,6 +76,9 @@ export const MESSAGES = {
   SHIPMENT_AUTO_ASSIGN_SUCCESS: (assigned: number, total: number) =>
     `Đã tự động phân công ${assigned}/${total} vận đơn.`,
   SHIPMENT_AUTO_ASSIGN_NONE: "Không có vận đơn chờ phân công hoặc chưa có nhân viên giao hàng rảnh.",
+  JOB_PLANNED_SUCCESS: "Đã lưu phân công.",
+  WEEK_AUTO_ASSIGN_SUCCESS: (assigned: number, total: number) => `Đã tự động phân công ${assigned}/${total} việc.`,
+  WEEK_AUTO_ASSIGN_NONE: "Chưa phân công được việc nào: không còn nhân viên rảnh vào các ngày đó.",
   MAINTENANCE_UPDATED_SUCCESS: "Đã cập nhật nhiệm vụ chăm sóc cây.",
   MAINTENANCE_AUTO_ASSIGN_SUCCESS: (assigned: number, total: number) =>
     `Đã tự động phân công ${assigned}/${total} lịch chăm sóc.`,
